@@ -4,7 +4,7 @@
  * @author Ludovic Autin <autin@scripps.edu>
  */
 
-import { createStemRunner, DemucsYieldEveryPieces } from '../stem-models';
+import { createStemRunner, createWarmStemRunner, DemucsYieldEveryPieces } from '../stem-models';
 
 /** HTDemucs' runner with fake onnxruntime sessions: how often it yields to the renderer between its 21 pieces */
 describe('HTDemucs runner: yields to the renderer', () => {
@@ -50,6 +50,36 @@ describe('HTDemucs runner: yields to the renderer', () => {
             await runner.run(new Float32Array(L), new Float32Array(L), 0, false, true);
             expect(at).toEqual([]);
             expect(counter.runs).toBe(pieces);
+            await runner.dispose();
+        } finally {
+            restore();
+        }
+    });
+
+    it('a warmed runner has run once on silence when it is handed over (the first real run is not the one that compiles the shaders)', async () => {
+        const { ort, counter, restore } = fakes();
+        try {
+            const runner = await createWarmStemRunner('htdemucs', { ort, baseUrl: 'x/', executionProvider: 'webgpu', yieldToRenderer: async () => { } });
+            expect(counter.runs).toBe(pieces);
+            await runner.run(new Float32Array(L), new Float32Array(L));
+            expect(counter.runs).toBe(2 * pieces);
+            await runner.dispose();
+        } finally {
+            restore();
+        }
+    });
+
+    it('a warm-up that fails does not fail the load', async () => {
+        const { ort, restore } = fakes();
+        try {
+            let n = 0;
+            const create = ort.InferenceSession.create;
+            ort.InferenceSession.create = async (...a: any[]) => {
+                const s = await create(...a);
+                return { ...s, run: async () => { if (n++ === 0) throw new Error('boom'); return s.run(); } };
+            };
+            const runner = await createWarmStemRunner('htdemucs', { ort, baseUrl: 'x/', executionProvider: 'webgpu', yieldToRenderer: async () => { } });
+            expect(runner).toBeDefined();
             await runner.dispose();
         } finally {
             restore();

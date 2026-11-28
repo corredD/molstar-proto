@@ -8,7 +8,7 @@
  */
 
 import * as ort from 'onnxruntime-web/webgpu';
-import { createStemRunner } from './stem-models';
+import { createWarmStemRunner } from './stem-models';
 import { StemWorkerCore } from './stem-worker-core';
 import type { StemWorkerRequest, StemWorkerResponse } from './stem-worker-protocol';
 
@@ -37,7 +37,7 @@ const core = new StemWorkerCore({
         ort.env.logLevel = 'error';
         return executionProvider === 'webgpu' && !(navigator as { gpu?: unknown }).gpu ? 'wasm' : executionProvider;
     },
-    createRunner: (id, baseUrl, executionProvider) => createStemRunner(id, { ort, baseUrl, executionProvider, yieldToRenderer }),
+    createRunner: (id, baseUrl, executionProvider) => createWarmStemRunner(id, { ort, baseUrl, executionProvider, yieldToRenderer }),
     now: () => performance.now(),
 });
 

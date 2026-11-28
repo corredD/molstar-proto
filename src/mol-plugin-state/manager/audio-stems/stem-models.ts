@@ -498,3 +498,17 @@ export function createStemRunner(id: StemModelId, ctx: StemRunnerContext): Promi
         case 'scnet': return createSCNet(ctx);
     }
 }
+
+/**
+ * `createStemRunner`, run once on silence before it is handed over: the first run of a model on WebGPU compiles its shaders
+ * and takes up to twice as long as the next ones (15 s against 8 s, HTDemucs), and a slow first run is audio the stream
+ * has to carry. A failed warm-up is not a failed load: the first real run reports it if the model is broken
+ */
+export async function createWarmStemRunner(id: StemModelId, ctx: StemRunnerContext): Promise<StemRunner> {
+    const runner = await createStemRunner(id, ctx);
+    const n = StemModels[id].windowSamples;
+    try {
+        await runner.run(new Float32Array(n), new Float32Array(n), 0, false, true);
+    } catch (e) { /* the real run reports it */ }
+    return runner;
+}
