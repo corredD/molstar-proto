@@ -46,7 +46,7 @@ function loadPlaywright() {
 const { chromium } = loadPlaywright();
 
 async function once() {
-    const browser = await chromium.launch({ headless: !headed, args: ['--use-angle=metal', '--autoplay-policy=no-user-gesture-required'] });
+    const browser = await chromium.launch({ headless: !headed, args: ['--use-angle=metal', '--autoplay-policy=no-user-gesture-required', '--disable-renderer-backgrounding', '--disable-backgrounding-occluded-windows', '--disable-background-timer-throttling'] });
     try {
         const page = await browser.newPage();
         page.on('pageerror', e => console.error('pageerror', e.message));
