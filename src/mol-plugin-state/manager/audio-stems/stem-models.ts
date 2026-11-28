@@ -335,8 +335,9 @@ export function demucsStemEnergies(x: Float32Array, xt: Float32Array, length: nu
  * (getData waits for the GPU anyway). After every piece the GPU idled while the CPU encoded the next one and the CPU while the
  * GPU ran it. Headed Chrome, WebGPU, 21 pieces, a machine at load ~40 (the figures compare settings, not machines): yield every
  * piece 8.4-9.8 s a run, every 3 pieces 6.0-7.1 s, every 21 5.6 s; the page's frames 51 ms median in all three and with the
- * model off, on a scene not bound by the GPU there (not shown for a GPU-bound one). 3 and not 21: a hedge for the renderer's gaps,
- * under the ~7.4 s a run may take before the window loses audio; 21 is faster and unmeasured for frames
+ * model off, so the frames could not tell the settings apart (a scene not bound by the GPU there; not shown for a GPU-bound one).
+ * 3 and not 21: a hedge for the renderer's gaps; its worst run was 7.08 s against the ~7.45 s a run may take before the window loses
+ * audio (21 leaves 1.8 s): a machine 1.2 times slower would lose audio again at 3
  */
 export const DemucsYieldEveryPieces = 3;
 

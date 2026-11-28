@@ -269,9 +269,8 @@ Two of the three fixes; the third is parked (see Learned). Test first each.
    and not after the last. Headed Chrome, WebGPU, a lighter machine than the first measurement (the figures compare settings), per run
    (`measure.mjs` with a runtime knob, 6 phases of 30 s, in the scratchpad `se3/`): yield every piece 8.4-9.8 s (steady ~9.6; status
    127 %, 2.4 s of audio lost per run); every 3 pieces 6.0-7.1 s (median 6.8; status 98 %, nothing lost); every 21 pieces 5.6 s.
-   Per piece, every 1: `session.run` 0.185 s + wait for the GPU 0.20 s; every 3: 0.205 s + 0.07 s; every 21: 0.21 s + 0.01 s (the CPU
-   encode is unchanged, the GPU wait overlaps it). Frames 51 ms median in every phase and with the model off (p99 68-78 ms), on a scene
-   not bound by the GPU there: not shown for a GPU-bound scene. 3 and not 21 is a hedge for the renderer's gaps.
+   Per piece, every 1: `session.run` 0.185 s + wait for the GPU 0.20 s; every 3: 0.205 s + 0.07 s; every 21: 0.21 s + 0.01 s (the wait is a fixed ~0.2 s lag of the GPU behind the CPU, paid once per yield; `session.run` itself slows 0.185 to 0.205 s as the GPU overlaps it). Frames 51 ms median in every phase and with the model off (p99 68-78 ms), on a scene
+   not bound by the GPU there: not shown for a GPU-bound scene. 3 and not 21 is a hedge for the renderer's gaps (unsupported by the frames, which could not tell the settings apart); the margin is thin: worst run 7.08 s against the 7.45 s a run may take (every 21: 1.8 s spare), and the status's load factor reads ~100 % for any run between 5 and 7.8 s, so it shows no headroom.
 
 ### Learned (round 2)
 
@@ -316,4 +315,5 @@ Reviewer (Opus) 0 must-fix, 6 should-fix, 3 nit; skeptic (Opus) 7 confirmed, 1 p
 | X3: an errored run leaves the window's loss undercounted | nit | confirmed | open |
 | X4: Off clears loadFactor, not lostMs | nit | confirmed, no visible effect | open |
 | X2: Safari's 'interrupted' state not resumed on a native play | low | plausible | open (the resume is unconditional now) |
-| HTDemucs speed | - | parked on the coordinator's word | open: headed runs |
+| HTDemucs speed (round 2b: ea0f2b1e5): reviewer 0 must-fix, 3 should-fix, 4 nit; skeptic: nothing must-fix | - | frames claim could not separate settings (narrowed); test had no lower bound (now pins [3,6,...,18], fails on 1, 2, 21, 22); docs missing; wasted yield after the last piece; doc comment placement | 7ac3b0c61 |
+| HTDemucs every-3 margin thin (7.08 s worst vs 7.45 s) | minor | plausible | open (documented; 21 is the roomier setting, frames unmeasured for a GPU-bound scene) |
