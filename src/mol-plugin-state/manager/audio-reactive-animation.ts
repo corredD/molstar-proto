@@ -527,6 +527,7 @@ export class AudioReactiveAnimationManager {
             const delay = getAudioDelaySeconds(params);
             if (Math.abs(this.delayNode.delayTime.value - delay) > 1e-3) {
                 this.delayNode.delayTime.setValueAtTime(delay, this.audioContext.currentTime);
+                this.separator?.setDelay(delay);
                 this.separator?.reset();
                 // while playing, what the lines hold was delayed by the old D (a jump back or a skip, a click): flushed,
                 // the next tick primes, so the new D is heard after its silence. In the tail of the end of the file the tail moves instead
@@ -547,6 +548,7 @@ export class AudioReactiveAnimationManager {
                 this.updateStatus(void 0, true);
             }, this.stemPlayer);
             this.separator.setListening(StemNames.some(s => this.state.stemListen.value[s]));
+            this.separator.setDelay(getAudioDelaySeconds(params));
         }
         void this.separator.setModel(params.stemModel === 'off' ? undefined : params.stemModel, params.stemExecutionProvider);
     }

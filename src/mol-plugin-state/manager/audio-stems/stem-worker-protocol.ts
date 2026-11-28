@@ -15,6 +15,8 @@ export type StemWorkerRequest =
     | { type: 'reset', epoch?: number }
     /** whether any stem is being listened to: each run then also returns the four stems' audio (StemWorkerListen) */
     | { type: 'listen', on: boolean }
+    /** the audio delay the listener hears, seconds: the stream the worker keeps waiting is bounded by it (and the window starts again) */
+    | { type: 'delay', seconds: number }
     /** captured audio at the context's rate; `time`: the audio-context time of its first sample */
     | { type: 'audio', left: Float32Array, right: Float32Array, sampleRate: number, time: number };
 

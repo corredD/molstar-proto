@@ -127,6 +127,21 @@ describe('stem separator', () => {
             expect(workers[0].messages[2].on).toBe(false);
         });
 
+        it('the audio delay goes to the worker as it changes, and after each load', async () => {
+            const { sep, modules } = make();
+            sep.setDelay(25);
+            const p = sep.setModel('htdemucs', 'wasm');
+            await flush();
+            modules[0].resolve();
+            await p;
+            expect(types()).toEqual(['load', 'delay']);
+            expect(workers[0].messages[1].seconds).toBe(25);
+            sep.setDelay(25);
+            sep.setDelay(12);
+            expect(types()).toEqual(['load', 'delay', 'delay']);
+            expect(workers[0].messages[2].seconds).toBe(12);
+        });
+
         it('a failed tap setup retries when the model is picked again after Off', async () => {
             const { sep, modules, statuses } = make();
             const p1 = sep.setModel('htdemucs', 'wasm');

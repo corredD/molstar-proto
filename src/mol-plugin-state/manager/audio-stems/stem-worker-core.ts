@@ -37,15 +37,19 @@ export class StemWorkerCore {
      */
     private inflight: Promise<void> = Promise.resolve();
 
-    // the window: the last `windowSamples` samples at 44.1 kHz, zeros before the first audio
-    private left = new Float32Array(0);
-    private right = new Float32Array(0);
-    /** samples written since the last run */
-    private pending = 0;
-    /** samples written since the last run, uncapped by the window: what `pending` lost past it */
-    private pendingTotal = 0;
-    /** whether a run has started since the window began: before one there is no region to have left a hole after */
-    private ranSinceReset = false;
+    /**
+     * The stream buffer: the captured audio at 44.1 kHz in a ring, the newest `ringL.length` samples, bounded by the heard
+     * delay and not by the window (a slow run leaves audio waiting, and the runs after it take it oldest first). Samples are
+     * counted from the start of the stream since the last reset (`totalSamples`): absolute indexes, zeros before the first
+     */
+    private ringL = new Float32Array(0);
+    private ringR = new Float32Array(0);
+    /** the absolute sample the next run's region starts at: the regions tile, each ends where the next starts */
+    private done = 0;
+    /** the audio delay the listener hears, seconds (0: not told): the backlog a run can still deliver in time is bounded by it */
+    private delayS = 0;
+    /** the runs' compute time lately, seconds: the part of the delay a run in flight takes */
+    private computeS = 0;
     /** audio-context time just after the window's last sample */
     private windowEndTime = 0;
     private expectedInputTime = -1;
@@ -97,6 +101,10 @@ export class StemWorkerCore {
             case 'listen':
                 this.listening = msg.on;
                 break;
+            case 'delay':
+                this.delayS = msg.seconds;
+                this.resetWindow();
+                break;
             case 'audio': {
                 if (!this.model) return;
                 if (msg.sampleRate !== this.inputSampleRate || !this.resamplers) {
@@ -115,13 +123,23 @@ export class StemWorkerCore {
         }
     }
 
+    /** the backlog the stream may hold, samples: the delay less the run that has to deliver it and the hold-back, at least a chunk */
+    private backlogLimit(info: typeof StemModels[StemModelId]) {
+        const H = Math.round(EventHoldBackS * StemSampleRate);
+        if (this.delayS <= 0) return info.windowSamples - H;
+        return Math.max(info.chunkSamples, Math.round((this.delayS - this.computeS) * StemSampleRate) - H);
+    }
+
     private resetWindow() {
-        const n = this.model ? StemModels[this.model].windowSamples : 0;
-        this.left = new Float32Array(n);
-        this.right = new Float32Array(n);
-        this.pending = 0;
-        this.pendingTotal = 0;
-        this.ranSinceReset = false;
+        const info = this.model ? StemModels[this.model] : undefined;
+        const H = Math.round(EventHoldBackS * StemSampleRate);
+        const cap = info ? info.windowSamples + H + Math.round(EventContextS * StemSampleRate) + 2 * 4096
+            + (this.delayS > 0 ? Math.max(info.chunkSamples, Math.round(this.delayS * StemSampleRate)) : info.windowSamples) : 0;
+        if (this.ringL.length !== cap) {
+            this.ringL = new Float32Array(cap);
+            this.ringR = new Float32Array(cap);
+        }
+        this.done = -H;
         this.expectedInputTime = -1;
         this.resamplers?.forEach(r => r.reset());
         this.totalSamples = 0;
@@ -130,16 +148,33 @@ export class StemWorkerCore {
     }
 
     private append(l: Float32Array, r: Float32Array) {
-        const n = this.left.length;
-        if (n === 0) return;
-        const k = Math.min(l.length, n);
-        this.left.copyWithin(0, k);
-        this.right.copyWithin(0, k);
-        this.left.set(l.subarray(l.length - k), n - k);
-        this.right.set(r.subarray(r.length - k), n - k);
-        this.pending = Math.min(n, this.pending + l.length);
-        this.pendingTotal += l.length;
+        const cap = this.ringL.length;
+        if (cap === 0) return;
+        // longer than the ring (never: a tap block is 4096 samples): its newest part
+        const k = Math.min(l.length, cap), skip = l.length - k;
+        let at = (this.totalSamples + skip) % cap;
+        for (let i = 0; i < k;) {
+            const n = Math.min(k - i, cap - at);
+            this.ringL.set(l.subarray(skip + i, skip + i + n), at);
+            this.ringR.set(r.subarray(skip + i, skip + i + n), at);
+            i += n;
+            at = (at + n) % cap;
+        }
         this.totalSamples += l.length;
+    }
+
+    /** the stream's samples [from, from + out.length) into `out`: zeros where there are none (before the stream, or past the ring) */
+    private readWindow(from: number, outL: Float32Array, outR: Float32Array) {
+        const cap = this.ringL.length, end = from + outL.length;
+        const first = Math.max(from, 0, this.totalSamples - cap);
+        outL.fill(0, 0, Math.max(0, first - from));
+        outR.fill(0, 0, Math.max(0, first - from));
+        for (let a = first; a < end;) {
+            const at = a % cap, n = Math.min(end - a, cap - at);
+            outL.set(this.ringL.subarray(at, at + n), a - from);
+            outR.set(this.ringR.subarray(at, at + n), a - from);
+            a += n;
+        }
     }
 
     private async load(id: StemModelId, baseUrls: string[], executionProvider: StemExecutionProvider, wasmPath: string) {
@@ -189,24 +224,39 @@ export class StemWorkerCore {
     private async maybeRun() {
         if (this.busy || !this.runner || !this.model) return;
         const info = StemModels[this.model];
-        if (this.pending < info.chunkSamples) return;
+        const sr = StemSampleRate, W = info.windowSamples;
+        // the events of the peaks in [done, done + len) look EventHoldBackS ahead: the samples that wait are those before
+        // the newest hold-back
+        const holdBack = Math.round(EventHoldBackS * sr);
+        let backlog = this.totalSamples - holdBack - this.done;
+        if (backlog < info.chunkSamples) return;
         this.busy = true;
         const gen = this.generation;
         const model = this.model;
-        const consumed = this.pending, arrived = this.pendingTotal;
-        this.pending = this.pendingTotal = 0;
-        const endTime = this.windowEndTime;
-        const total = this.totalSamples, epoch = this.windowEpoch, requestEpoch = this.requestEpoch;
-        const W = info.windowSamples;
-        // the events of the peaks in [W - consumed, W) less the hold-back, from frames of the context before them on
-        const holdBack = Math.round(EventHoldBackS * StemSampleRate);
-        const eventsFrom = Math.max(0, W - consumed - holdBack), eventsTo = W - holdBack;
-        // the audio between the last run's region and this one's that the window no longer holds (a run longer than the
-        // window less the hold-back: more arrived than it keeps): no events there
-        const lostMs = this.ranSinceReset ? Math.max(0, arrived - eventsTo) / StemSampleRate * 1000 : 0;
-        this.ranSinceReset = true;
-        const audioFrom = Math.max(0, eventsFrom - Math.round(EventContextS * StemSampleRate));
-        const l = this.left.slice(), r = this.right.slice();
+        // the audio that could not be delivered in time (the delay less a run's compute) is dropped, oldest first: no events
+        // there, and the run reports it
+        const limit = this.backlogLimit(info);
+        const lost = Math.max(0, backlog - limit);
+        this.done += lost;
+        backlog -= lost;
+        const lostSamples = lost;
+        // the region: at most the window less the hold-back; the window starts a context before it where the backlog leaves
+        // room (the events' detector warms up on it), as late as the newest audio allows
+        const len = Math.min(backlog, W - holdBack);
+        const ctx = Math.max(0, Math.min(Math.round(EventContextS * sr), W - holdBack - len));
+        const rs = this.done, re = rs + len;
+        const total = this.totalSamples, endTime = this.windowEndTime;
+        const windowEnd = Math.min(rs - ctx + W, total), ws = windowEnd - W;
+        this.done = re;
+        const epoch = this.windowEpoch, requestEpoch = this.requestEpoch;
+        const consumed = len;
+        const eventsFrom = rs - ws, eventsTo = re - ws;
+        // the audio-context time of an absolute sample
+        const timeOf = (abs: number) => endTime - (total - abs) / sr;
+        const lostMs = lostSamples / sr * 1000;
+        const audioFrom = Math.max(0, eventsFrom - Math.round(EventContextS * sr));
+        const l = new Float32Array(W), r = new Float32Array(W);
+        this.readWindow(ws, l, r);
         const listening = this.listening;
         const t0 = this.ports.now();
         try {
@@ -217,35 +267,36 @@ export class StemWorkerCore {
             let events: StemWorkerEvents | undefined;
             const audio = result.audio;
             if (audio?.drums && audio.bass && this.events && epoch === this.windowEpoch) {
-                const absStart = total - W;
-                const batch = this.events.run(audio.drums, audio.bass, absStart, eventsFrom, eventsTo, audioFrom);
+                const batch = this.events.run(audio.drums, audio.bass, ws, eventsFrom, eventsTo, audioFrom);
                 const times = new Float64Array(batch.count);
-                for (let i = 0; i < batch.count; i++) times[i] = endTime - (W - (batch.at[i] - absStart)) / StemSampleRate;
+                for (let i = 0; i < batch.count; i++) times[i] = timeOf(batch.at[i]);
                 events = {
-                    from: endTime - (W - eventsFrom) / StemSampleRate,
-                    until: endTime - (W - eventsTo) / StemSampleRate,
+                    from: timeOf(rs),
+                    until: timeOf(re),
                     times, dbfs: batch.dbfs.slice(0, batch.count), kinds: batch.kinds.slice(0, batch.count),
                 };
             }
-            const listen = listening && epoch === this.windowEpoch ? this.listenChunk(audio, eventsFrom, eventsTo, endTime - (W - eventsFrom) / StemSampleRate) : undefined;
-            const from = W - consumed;
+            const listen = listening && epoch === this.windowEpoch ? this.listenChunk(audio, eventsFrom, eventsTo, timeOf(rs)) : undefined;
+            // the levels' frames are the events' region's, EventHoldBackS later (they reach the window's end)
+            const from = eventsFrom + holdBack, to = eventsTo + holdBack;
             const keep: number[] = [];
             for (let i = 0; i < result.centers.length; i++) {
                 const c = result.centers[i];
-                if (c >= from && c < W) keep.push(i);
+                if (c >= from && c < to) keep.push(i);
             }
             const times = new Float64Array(keep.length);
             const energies = {} as Record<typeof StemNames[number], Float32Array>;
             for (const s of StemNames) energies[s] = new Float32Array(keep.length);
             keep.forEach((i, j) => {
-                times[j] = endTime - (W - result.centers[i]) / StemSampleRate;
+                times[j] = timeOf(ws + result.centers[i]);
                 for (const s of StemNames) energies[s][j] = result.energies[s][i];
             });
             const computeMs = this.ports.now() - t0;
+            this.computeS = this.computeS > 0 ? (this.computeS + computeMs / 1000) / 2 : computeMs / 1000;
             const transfer: Transferable[] = [times.buffer, ...StemNames.map(s => energies[s].buffer)];
             if (events) transfer.push(events.times.buffer, events.dbfs.buffer, events.kinds.buffer);
             if (listen) transfer.push(...StemNames.map(s => listen.samples[s].buffer));
-            this.ports.post({ type: 'stems', model, times, energies, computeMs, audioMs: consumed / StemSampleRate * 1000, epoch: requestEpoch, events, lostMs, listen }, transfer);
+            this.ports.post({ type: 'stems', model, times, energies, computeMs, audioMs: consumed / sr * 1000, epoch: requestEpoch, events, lostMs, listen }, transfer);
         } catch (e) {
             // a run cancelled by a newer load or Off says nothing; an error is its own model's, never the next one's
             if (gen === this.generation) this.ports.post({ type: 'status', state: 'error', model, message: `${e}` });

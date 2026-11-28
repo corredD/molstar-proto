@@ -6,7 +6,7 @@
 
 import { mulberry32 } from '../../_spec/audio-pipeline-helper';
 import { LinearResampler } from '../dsp';
-import { StemEventDetector, StemEventKinds } from '../stem-events';
+import { EventHoldBackS, StemEventDetector, StemEventKinds } from '../stem-events';
 import { StemModelId, StemModels, StemNames, StemRunResult } from '../stem-models';
 import { StemWorkerCore } from '../stem-worker-core';
 import type { StemWorkerRequest, StemWorkerResponse } from '../stem-worker-protocol';
@@ -513,5 +513,129 @@ describe('stem worker core: listening', () => {
         buf.fill(0.75);
         const first = posted.flatMap(m => m.type === 'stems' && m.listen ? [m.listen] : [])[0];
         expect(first.samples.drums[0]).toBe(0.25);
+    });
+});
+
+/**
+ * the worker as a stream buffer (lane stem-live): audio waits in a FIFO bounded by the heard delay and the runs take it
+ * oldest first, so a slow run eats headroom and the next ones catch up, with nothing dropped inside the delay
+ */
+describe('stem worker core: the stream buffer', () => {
+    const SR = 44100, block = 4096;
+    const model: StemModelId = 'htdemucs';
+    const W = StemModels[model].windowSamples;
+    const H = Math.round(EventHoldBackS * SR);
+
+    /** a runner whose runs the test finishes, each with the window as drums and bass (zeros: no events, but the regions) and a frame every hop */
+    function streamSetup(delayS?: number) {
+        const posted: StemWorkerResponse[] = [];
+        const pending: { resolve(r: StemRunResult): void, left: Float32Array }[] = [];
+        let nowMs = 0;
+        const core = new StemWorkerCore({
+            post: m => posted.push(m),
+            prepare: (_, ep) => ep,
+            createRunner: async () => ({
+                run(left: Float32Array) {
+                    return new Promise<StemRunResult>(resolve => pending.push({ resolve, left }));
+                },
+                async dispose() { },
+            }),
+            now: () => nowMs,
+        });
+        core.handle({ type: 'load', model, baseUrls: ['local/'], executionProvider: 'wasm', wasmPath: '' });
+        if (delayS !== undefined) core.handle({ type: 'delay', seconds: delayS });
+        let time = 0;
+        const frames = Math.floor((W - 512) / 1024) + 1;
+        const full = (): StemRunResult => ({
+            centers: Float64Array.from({ length: frames }, (_, i) => i * 1024 + 512),
+            energies: Object.fromEntries(StemNames.map(s => [s, new Float32Array(frames).fill(1)])) as StemRunResult['energies'],
+            audio: { drums: new Float32Array(W), bass: new Float32Array(W) },
+        });
+        return {
+            core, posted, pending,
+            /** `seconds` of audio arrive (the clock of the context and of the worker's `now` move with them) */
+            async feed(seconds: number) {
+                for (let n = 0; n < Math.round(seconds * SR); n += block) {
+                    core.handle({ type: 'audio', left: new Float32Array(block), right: new Float32Array(block), sampleRate: SR, time });
+                    time += block / SR;
+                    nowMs += block / SR * 1000;
+                    await flush();
+                }
+            },
+            /** the oldest run in flight finishes, `computeS` after it started: the clock stands for it */
+            async finish() {
+                const run = pending.shift()!;
+                run.resolve(full());
+                await flush();
+            },
+            stems: () => posted.filter((m): m is Extract<StemWorkerResponse, { type: 'stems' }> => m.type === 'stems'),
+        };
+    }
+
+    it('a slow run (1.5 windows) then fast ones: nothing is dropped, the next run takes the oldest audio, regions and frames tile', async () => {
+        const s = streamSetup(25);
+        await flush();
+        await s.feed(5 + 0.1);
+        expect(s.pending.length).toBe(1);
+        // the first run takes 1.5 windows: that much audio arrives meanwhile
+        await s.feed(1.5 * W / SR);
+        await s.finish();
+        await flush();
+        // the next run starts at once, on the audio the first left
+        expect(s.pending.length).toBe(1);
+        await s.finish();
+        await s.feed(1);
+        while (s.pending.length) await s.finish();
+        const stems = s.stems();
+        expect(stems.length).toBeGreaterThanOrEqual(3);
+        for (const m of stems) expect(m.lostMs ?? 0).toBe(0);
+        for (let i = 1; i < stems.length; i++) {
+            expect(Math.abs(stems[i].events!.from - stems[i - 1].events!.until)).toBeLessThan(1e-9);
+            // the levels' frames tile too (each run's grid is its window's: a hop, give or take one): in order, none missing
+            const prev = stems[i - 1].times, cur = stems[i].times;
+            const step = cur[0] - prev[prev.length - 1];
+            expect(step).toBeGreaterThan(0);
+            expect(step).toBeLessThanOrEqual(2 * 1024 / SR + 1e-9);
+        }
+        // no run advances more than the window less the hold-back
+        for (const m of stems) expect(m.events!.until - m.events!.from).toBeLessThanOrEqual((W - H) / SR + 1e-9);
+    });
+
+    it('a backlog past the delay less a run\'s compute drops its oldest audio once, as a hole the run reports', async () => {
+        const s = streamSetup(14);
+        await flush();
+        await s.feed(5.1);
+        // each run takes 10 s (the worker's clock): the budget is 14 - 10 s
+        await s.feed(10);
+        await s.finish();
+        await s.feed(10);
+        await s.finish();
+        await s.feed(0.2);
+        const stems = s.stems();
+        expect(stems.length).toBe(2);
+        const gap = stems[1].events!.from - stems[0].events!.until;
+        expect(gap).toBeGreaterThan(1);
+        expect(Math.abs((stems[1].lostMs ?? 0) / 1000 - gap)).toBeLessThan(0.05);
+        // what it kept is what the delay can still use: the run's start is within the delay of the newest audio
+        expect(s.pending.length).toBe(1);
+    });
+
+    it('a reset in the middle of a backlog drops all of it', async () => {
+        const s = streamSetup(25);
+        await flush();
+        await s.feed(5.1);
+        await s.feed(12);
+        s.core.handle({ type: 'reset', epoch: 1 });
+        await s.finish();
+        await flush();
+        // the run in flight was started under the old epoch; no run follows it on the old audio
+        expect(s.pending.length).toBe(0);
+        const before = s.stems().length;
+        await s.feed(5.2);
+        expect(s.pending.length).toBe(1);
+        await s.finish();
+        const m = s.stems()[before];
+        expect(m.epoch).toBe(1);
+        expect(m.lostMs ?? 0).toBe(0);
     });
 });

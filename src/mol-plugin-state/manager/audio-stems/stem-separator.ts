@@ -216,6 +216,8 @@ export class StemSeparator {
 
     /** whether any stem is listened to: the worker returns the stems' audio (sent again after each load) */
     private listening = false;
+    /** the audio delay the listener hears, seconds (0: none): the worker's stream buffer is bounded by it (sent again after each load) */
+    private delayS = 0;
 
     /** `player`: plays the stems the worker returns while listening; reset with the timeline */
     constructor(private context: AudioContext, private source: AudioNode, private options: StemSeparatorOptions, private onStatus: (s: StemSeparatorStatus) => void, private player?: Pick<StemPlayer, 'schedule' | 'reset'>) { }
@@ -300,6 +302,7 @@ export class StemSeparator {
         const baseUrls = [...this.options.localBaseUrls.map(u => `${u}${id}/`), StemModels[id].remoteBaseUrl];
         this.post({ type: 'load', model: id, baseUrls, executionProvider, wasmPath: this.options.wasmPath, epoch: this.epoch });
         if (this.listening) this.post({ type: 'listen', on: true });
+        if (this.delayS > 0) this.post({ type: 'delay', seconds: this.delayS });
         this.tap?.port.postMessage({ on: true });
     }
 
@@ -308,6 +311,16 @@ export class StemSeparator {
         if (on === this.listening) return;
         this.listening = on;
         this.post({ type: 'listen', on });
+    }
+
+    /**
+     * the audio delay the listener hears: the audio the worker keeps waiting for a run (the stream buffer) is bounded by it.
+     * The worker starts its window again: call `reset` with it when the delay changes
+     */
+    setDelay(seconds: number) {
+        if (seconds === this.delayS) return;
+        this.delayS = seconds;
+        this.post({ type: 'delay', seconds });
     }
 
     /** forget the separated audio (a new source, a seek) */
