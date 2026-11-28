@@ -527,7 +527,7 @@ describe('stem worker core: the stream buffer', () => {
     const H = Math.round(EventHoldBackS * SR);
 
     /** a runner whose runs the test finishes, each with the window as drums and bass (zeros: no events, but the regions) and a frame every hop */
-    function streamSetup(delayS?: number) {
+    function streamSetup(delayS?: number, hurried?: (boolean | undefined)[]) {
         const posted: StemWorkerResponse[] = [];
         const pending: { resolve(r: StemRunResult): void, left: Float32Array }[] = [];
         let nowMs = 0;
@@ -535,7 +535,8 @@ describe('stem worker core: the stream buffer', () => {
             post: m => posted.push(m),
             prepare: (_, ep) => ep,
             createRunner: async () => ({
-                run(left: Float32Array) {
+                run(left: Float32Array, _r?: Float32Array, _a?: number, _all?: boolean, hurry?: boolean) {
+                    hurried?.push(hurry);
                     return new Promise<StemRunResult>(resolve => pending.push({ resolve, left }));
                 },
                 async dispose() { },
@@ -618,6 +619,19 @@ describe('stem worker core: the stream buffer', () => {
         expect(Math.abs((stems[1].lostMs ?? 0) / 1000 - gap)).toBeLessThan(0.05);
         // what it kept is what the delay can still use: the run's start is within the delay of the newest audio
         expect(s.pending.length).toBe(1);
+    });
+
+    it('a run hurries (no pauses for the renderer) while another waits behind it, and not when it has caught up', async () => {
+        const hurried: (boolean | undefined)[] = [];
+        const s = streamSetup(60, hurried);
+        await flush();
+        await s.feed(5.1);
+        // 14 s arrive while the first run goes: the second takes 7.45 s of them with 6.5 s still waiting, the third the rest
+        await s.feed(14);
+        await s.finish();
+        await s.finish();
+        expect(s.pending.length).toBe(1);
+        expect(hurried).toEqual([false, true, false]);
     });
 
     it('a reset in the middle of a backlog drops all of it', async () => {

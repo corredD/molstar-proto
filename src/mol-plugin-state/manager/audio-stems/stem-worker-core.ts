@@ -258,9 +258,11 @@ export class StemWorkerCore {
         const l = new Float32Array(W), r = new Float32Array(W);
         this.readWindow(ws, l, r);
         const listening = this.listening;
+        // another run is already waiting after this one: no pauses for the renderer, catch up
+        const hurry = this.totalSamples - holdBack - this.done >= info.chunkSamples;
         const t0 = this.ports.now();
         try {
-            const run = this.runner.run(l, r, audioFrom, listening);
+            const run = this.runner.run(l, r, audioFrom, listening, hurry);
             this.inflight = run.then(() => { }, () => { });
             const result = await run;
             if (gen !== this.generation) return;

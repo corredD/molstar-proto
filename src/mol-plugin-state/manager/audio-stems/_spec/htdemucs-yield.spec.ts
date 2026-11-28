@@ -41,4 +41,18 @@ describe('HTDemucs runner: yields to the renderer', () => {
             restore();
         }
     });
+
+    it('not at all when it hurries (the stream is behind: the renderer waits, the audio does not)', async () => {
+        const { ort, counter, restore } = fakes();
+        try {
+            const at: number[] = [];
+            const runner = await createStemRunner('htdemucs', { ort, baseUrl: 'x/', executionProvider: 'webgpu', yieldToRenderer: async () => { at.push(counter.runs); } });
+            await runner.run(new Float32Array(L), new Float32Array(L), 0, false, true);
+            expect(at).toEqual([]);
+            expect(counter.runs).toBe(pieces);
+            await runner.dispose();
+        } finally {
+            restore();
+        }
+    });
 });

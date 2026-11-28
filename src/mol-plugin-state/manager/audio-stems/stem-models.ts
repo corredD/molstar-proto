@@ -90,9 +90,10 @@ export type StemRunResult = {
 export type StemRunner = {
     /**
      * `audioFrom`: the window-local sample from which the stem audio is needed (the stem events' context); 0 by default.
-     * `allStems`: the audio of other and vocals too, not only drums and bass (listening to the stems)
+     * `allStems`: the audio of other and vocals too, not only drums and bass (listening to the stems).
+     * `hurry`: the stream is behind (more audio waits than a chunk): no pauses for the renderer between the GPU submissions
      */
-    run(left: Float32Array, right: Float32Array, audioFrom?: number, allStems?: boolean): Promise<StemRunResult>,
+    run(left: Float32Array, right: Float32Array, audioFrom?: number, allStems?: boolean, hurry?: boolean): Promise<StemRunResult>,
     dispose(): Promise<void>,
 };
 
@@ -371,7 +372,7 @@ async function createHTDemucs(ctx: StemRunnerContext): Promise<StemRunner> {
     const le = Math.ceil(L / StemHop); // 336 frames
     const audio: Record<StemName, Float32Array> = { drums: new Float32Array(L), bass: new Float32Array(L), other: new Float32Array(L), vocals: new Float32Array(L) };
     return {
-        async run(left, right, _audioFrom = 0, allStems = false) {
+        async run(left, right, _audioFrom = 0, allStems = false, hurry = false) {
             const mix = new Float32Array(2 * L);
             mix.set(left.subarray(0, L), 0);
             mix.set(right.subarray(0, L), L);
@@ -392,7 +393,7 @@ async function createHTDemucs(ctx: StemRunnerContext): Promise<StemRunner> {
                         values.set(k, v);
                         produced.push(v);
                     }
-                    if (i + 1 < sessions.length && (i + 1) % DemucsYieldEveryPieces === 0) await ctx.yieldToRenderer();
+                    if (!hurry && i + 1 < sessions.length && (i + 1) % DemucsYieldEveryPieces === 0) await ctx.yieldToRenderer();
                 }
                 const x = await values.get(freqName)!.getData() as Float32Array;
                 const xt = await values.get(timeName)!.getData() as Float32Array;
