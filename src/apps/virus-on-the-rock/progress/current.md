@@ -8,9 +8,9 @@ queue ([TODO.md](../TODO.md)).
 
 ## Waiting on Ludo
 
-- `stem-listen`: PR #78 into `votr/stem-events` (a speaker per stem, heard through the delay; port 1354). Open:
-  HTDemucs and SCNet not heard headed (only Spleeter measured), the tail before a pause or the end, D changed in a
-  pause's drain un-mutes the mix.
+- `stem-listen`: PR #78 into `votr/stem-events` (a speaker per stem, heard through the delay; port 1354). Headed:
+  HTDemucs drums in time with the mix (median 0.02 ms), SCNet 2.7 ms (seams unmeasured). Open: by ear, the tail
+  before a pause or the end, D changed in a pause's drain un-mutes the mix.
 
 - `stem-events`: PR #77 into `votr/lookahead-sync` (retarget to `votr/overnight` once #76 merges). Kick, snare/hat and
   bass-note events from all three models; Drums & Bass Burst hits symAxis on each kick. Open: 48 kHz snare/hats ~85 %
