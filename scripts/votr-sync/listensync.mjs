@@ -6,7 +6,7 @@
  * the mix as heard (through its mute gain) and the drums stem (after its gain). Reported: each kick's onset on the drums
  * stem minus its onset in the mix (PASS within one render quantum, 3 ms; a stem a few ms early is the STFT's pre-echo
  * on the attack, reported as measured), the mix's peak after the first stem chunk plays (PASS under 0.01: muted), the
- * mix gain 50 ms after the toggles go off (1: back), and the largest sample-to-sample step of the bass stem at each chunk
+ * mix gain 50 ms after the toggles go off (1: back), and the largest sample-to-sample step of the bass, other and vocals stems at each chunk
  * seam against its largest step elsewhere (a click shows as a ratio well over 1).
  *
  * node scripts/votr-sync/listensync.mjs --port 1354 [--model spleeter|htdemucs|scnet] [--delay 12] [--seconds 30]
@@ -110,13 +110,15 @@ const result = await page.evaluate(async ([model, delay, seconds, provider]) => 
         proc.connect(ctx.destination);
         return rec;
     };
-    const mixTap = tap(m['delayNode']), heardTap = tap(m['mixGain']), drumsTap = tap(player['gains'].drums), bassTap = tap(player['gains'].bass, true);
+    const mixTap = tap(m['delayNode']), heardTap = tap(m['mixGain']), drumsTap = tap(player['gains'].drums), bassTap = tap(player['gains'].bass, true), otherTap = tap(player['gains'].other, true), vocalsTap = tap(player['gains'].vocals, true);
     // the chunk seams, in context time: each chunk's start + D
     const schedule = player.schedule.bind(player);
     player.schedule = chunk => { seams.push(chunk.time + delay); schedule(chunk); };
-    for (const t of [mixTap, heardTap, drumsTap, bassTap]) t.on = true;
+    for (const t of [mixTap, heardTap, drumsTap, bassTap, otherTap, vocalsTap]) t.on = true;
     m.setStemListen('drums', true);
     m.setStemListen('bass', true);
+    m.setStemListen('other', true);
+    m.setStemListen('vocals', true);
     await m.play();
     const a = m.state.audioPlayer.value;
     await new Promise(done => { const f = () => a.currentTime < seconds + delay ? setTimeout(f, 200) : done(); f(); });
@@ -127,13 +129,15 @@ const result = await page.evaluate(async ([model, delay, seconds, provider]) => 
     heardTap.on = false;
     m.setStemListen('drums', false);
     m.setStemListen('bass', false);
+    m.setStemListen('other', false);
+    m.setStemListen('vocals', false);
     await new Promise(r => setTimeout(r, 80));
     const gainAfter = m['mixGain'].gain.value;
-    for (const t of [mixTap, heardTap, drumsTap, bassTap]) t.on = false;
+    for (const t of [mixTap, heardTap, drumsTap, bassTap, otherTap, vocalsTap]) t.on = false;
     m.stop();
-    bassTap.stepAt = [...bassTap.stepAt.entries()];
-    for (const t of [mixTap, heardTap, drumsTap, bassTap]) t.peakAfter = t.peakAfter.filter((_, i) => i % 8 === 0);
-    return { firstHeardAt, mix: mixTap, heard: heardTap, drums: drumsTap, bass: bassTap, seams, status: `${status.state} ${status.message || ''}`, gainBefore, gainAfter };
+    for (const t of [bassTap, otherTap, vocalsTap]) t.stepAt = [...t.stepAt.entries()];
+    for (const t of [mixTap, heardTap, drumsTap, bassTap, otherTap, vocalsTap]) t.peakAfter = t.peakAfter.filter((_, i) => i % 8 === 0);
+    return { firstHeardAt, mix: mixTap, heard: heardTap, drums: drumsTap, bass: bassTap, other: otherTap, vocals: vocalsTap, seams, status: `${status.state} ${status.message || ''}`, gainBefore, gainAfter };
 }, [model, delay, seconds, provider]);
 
 const med = a => { if (!a.length) return NaN; const s = [...a].sort((x, y) => x - y); return s[Math.floor(s.length / 2)]; };
@@ -152,11 +156,13 @@ const sorted = [...diffs].sort((x, y) => x - y), p90 = Math.max(Math.abs(sorted[
 console.log(`  ${Math.abs(med(diffs)) <= 3 && p90 <= 6 ? 'PASS' : 'FAIL'} (median within one render quantum, 3 ms; 90% of the kicks within 6 ms: ${p90.toFixed(2)})`);
 const heardPeak = Math.max(0, ...result.heard.peakAfter.filter(([t]) => t > firstStem + 0.05).map(([, p]) => p));
 console.log(`mix as heard, after the first stem chunk plays: peak ${heardPeak.toFixed(4)} (${heardPeak < 0.01 ? 'PASS: muted' : 'FAIL: audible'}); mix gain at the end ${result.gainBefore.toFixed(2)}, 80 ms after the toggles off ${result.gainAfter.toFixed(2)} (${result.gainAfter > 0.99 ? 'PASS' : 'FAIL'})`);
-// the bass stem's step at each seam against its largest step elsewhere
-const normal = result.bass.stepAway;
-const atSeams = result.bass.stepAt.map(([, v]) => v);
-const worst = Math.max(0, ...atSeams);
-console.log(`bass stem: largest step away from seams ${normal.toFixed(4)}; at ${atSeams.length} seams: max ${worst.toFixed(4)} (ratio ${(worst / normal).toFixed(2)}; ${worst / normal < 2 ? 'PASS' : 'seams click'})`);
+// each of bass, other and vocals: the step at each chunk seam against its largest step elsewhere (a stem with no signal reads 0)
+for (const name of ['bass', 'other', 'vocals']) {
+    const normal = result[name].stepAway;
+    const atSeams = result[name].stepAt.map(([, v]) => v);
+    const worst = Math.max(0, ...atSeams);
+    console.log(`${name} stem: largest step away from seams ${normal.toFixed(4)}; at ${atSeams.length} seams: max ${worst.toFixed(4)} (ratio ${(normal > 0 ? worst / normal : NaN).toFixed(2)}; ${normal === 0 ? 'no signal' : worst / normal < 2 ? 'PASS' : 'seams click'})`);
+}
 await browser.close();
 }
 

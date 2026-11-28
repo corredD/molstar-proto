@@ -126,6 +126,13 @@ Written by the lane (Sonnet) with the Opus advisor; the brief's proposal, refine
 
 ## Learned
 
+- **Headed, WebGPU, delay 25 s, 40 s of click track + 80 Hz tone, after merging stem-events' HTDemucs speed cut** (`listensync.mjs`):
+  HTDemucs: drums stem's kick onsets minus the mix's over 62 kicks: median 0.02 ms, max 0.54 ms; the mix as heard after
+  the first stem chunk 0.0000, back to 1 after the toggles off; step at 5 chunk seams over its largest step elsewhere:
+  bass 0.02, other 0.20, vocals 0.03 (no click). First run (same code, before the seam taps covered other and vocals):
+  59 kicks, median 0.06 ms, max 2.79 ms. SCNet: 40 kicks, median 2.69 ms, max 2.94 ms (inside one render quantum, near its
+  edge: not explained), mix muted, but the 40 s run reached no chunk seam in its taps (6 s chunks), so SCNet seams are
+  unmeasured.
 - **Numbers** (Spleeter on wasm, headless, delay 8 s, `listensync.mjs`): drums stem's kick onsets minus the mix's over
   18 kicks: median 0.08 ms, max 0.37 ms; the mix as heard after the first stem chunk: peak 0.0000; the mix gain back
   to 1 after the toggles go off; bass stem's largest step at 2 chunk seams 0.0004 against 0.044 elsewhere (seams
@@ -139,10 +146,8 @@ Written by the lane (Sonnet) with the Opus advisor; the brief's proposal, refine
   as heard is exactly 0 after the first stem chunk. The first version compared two separate runs at 5 ms resolution
   and could not show either.
 - A tap left on while the toggles go off hears the mix come back (the 0.05 "audible" peak was that): stop the tap first.
-- The headed HTDemucs run on WebGPU in this Mac's Playwright did not finish here: it stayed `warming` through 39 s
-  of audio and the page then closed (the GPU process; the closing page's `dispose` threw `disconnect ... not connected`
-  in `flushDelayLine`, a teardown order that predates this lane). HTDemucs and SCNet were not heard here; Ludo's check
-  below is the one that does.
+- The first headed HTDemucs run on WebGPU (before stem-events' speed cut) stayed `warming` through 39 s of audio and the
+  page closed (its `dispose` threw `disconnect ... not connected` in `flushDelayLine`, a teardown order that predates this lane); after the cut it keeps up.
 
 ## Size
 
