@@ -331,17 +331,20 @@ export function demucsStemEnergies(x: Float32Array, xt: Float32Array, length: nu
 }
 
 /**
+ * The runner yields to the renderer (awaits the GPU, then a frame's sleep) once every this many pieces, not after the last
+ * (getData waits for the GPU anyway). After every piece the GPU idled while the CPU encoded the next one and the CPU while the
+ * GPU ran it. Headed Chrome, WebGPU, 21 pieces, a machine at load ~40 (the figures compare settings, not machines): yield every
+ * piece 8.4-9.8 s a run, every 3 pieces 6.0-7.1 s, every 21 5.6 s; the page's frames 51 ms median in all three and with the
+ * model off, on a scene not bound by the GPU there (not shown for a GPU-bound one). 3 and not 21: a hedge for the renderer's gaps,
+ * under the ~7.4 s a run may take before the window loses audio; 21 is faster and unmeasured for frames
+ */
+export const DemucsYieldEveryPieces = 3;
+
+/**
  * HTDemucs in 21 chained pieces: waveform and complex spectrogram in, a frequency branch [1, 4, 4, 2048, 336] and a
  * time branch [1, 4, 2, 343980] out (both denormalized in the graph). A stem's energy is that of its audio, both branches
  * summed (demucsStemEnergies).
  */
-/**
- * The runner yields to the renderer once every this many pieces (awaits the GPU, then a frame's sleep). After every piece
- * (1) the GPU idled while the CPU encoded the next one and the CPU while the GPU ran it, 9.6 s a run headed on WebGPU;
- * every 3: 6.8 s, every 21: 5.6 s, the page's frames unchanged (51 ms median) in all three (stem-events round 2)
- */
-export const DemucsYieldEveryPieces = 3;
-
 async function createHTDemucs(ctx: StemRunnerContext): Promise<StemRunner> {
     const { ort } = ctx;
     const manifest = await (await fetch(`${ctx.baseUrl}htdemucs_split_manifest.json`)).json() as DemucsManifest;
@@ -380,7 +383,7 @@ async function createHTDemucs(ctx: StemRunnerContext): Promise<StemRunner> {
                         values.set(k, v);
                         produced.push(v);
                     }
-                    if ((i + 1) % DemucsYieldEveryPieces === 0) await ctx.yieldToRenderer();
+                    if (i + 1 < sessions.length && (i + 1) % DemucsYieldEveryPieces === 0) await ctx.yieldToRenderer();
                 }
                 const x = await values.get(freqName)!.getData() as Float32Array;
                 const xt = await values.get(timeName)!.getData() as Float32Array;

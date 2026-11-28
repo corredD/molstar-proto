@@ -159,6 +159,7 @@ manager has no audio and no Who.
 - **`audio-stems/`** (DSP tested): Spleeter, HTDemucs, SCNet runners, worker, separator. *votr only*; weights on
   Hugging Face `resolve/main` (not pinned). `StemSeparator.onWorkerMessage` stores a non-finite worker energy as 0 (a NaN
   in the model output stuck the running peaks and every stem level for good; router-nan-guard, 2026-11-26).
+  HTDemucs yields to the renderer once every 3 pieces (`DemucsYieldEveryPieces`), not after each: 9.6 s to 6.8 s a run on WebGPU (stem-events round 2).
   `setModel` returns after the tap await when a newer request (a request counter) came meanwhile (Off during the load
   no longer posts `load` and turns the tap on), and a failed tap setup clears `tapLoading` so picking the model again
   after Off retries (stem-separator-edges, 2026-11-27). Stem study (2026-11-27,

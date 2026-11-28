@@ -265,7 +265,13 @@ Two of the three fixes; the third is parked (see Learned). Test first each.
    resume it. `frozen`: no tail deadline and no priming from the pause's length. The pipeline helper's fake context
    freezes clock, line and media while suspended. Tail tests now use the end of the file; the pause rows of the routing
    spec and architecture §2 are rewritten.
-3. **HTDemucs speed**: measured once (below), no cut built.
+3. **HTDemucs speed** (ea0f2b1e5 and its review fixes): the runner yields once every 3 pieces (`DemucsYieldEveryPieces`), not after each
+   and not after the last. Headed Chrome, WebGPU, a lighter machine than the first measurement (the figures compare settings), per run
+   (`measure.mjs` with a runtime knob, 6 phases of 30 s, in the scratchpad `se3/`): yield every piece 8.4-9.8 s (steady ~9.6; status
+   127 %, 2.4 s of audio lost per run); every 3 pieces 6.0-7.1 s (median 6.8; status 98 %, nothing lost); every 21 pieces 5.6 s.
+   Per piece, every 1: `session.run` 0.185 s + wait for the GPU 0.20 s; every 3: 0.205 s + 0.07 s; every 21: 0.21 s + 0.01 s (the CPU
+   encode is unchanged, the GPU wait overlaps it). Frames 51 ms median in every phase and with the model off (p99 68-78 ms), on a scene
+   not bound by the GPU there: not shown for a GPU-bound scene. 3 and not 21 is a hedge for the renderer's gaps.
 
 ### Learned (round 2)
 
@@ -277,11 +283,9 @@ Two of the three fixes; the third is parked (see Learned). Test first each.
   5.4 s (0.255 s each), the 12 ms sleeps 0.30 s, the two `getData` reads 0.58 s, `demucsStemEnergies` 0.31 s; frames 62 ms
   median (p95 69 ms) while it runs. The sleeps are not the cost (0.3 s of 11.6); each piece waits for the GPU to drain
   before the next one is encoded, so the GPU idles while the CPU encodes (about 0.24 s a piece) and the CPU idles while
-  the GPU works (about 0.25 s). Hypothesis, not measured: yielding every 2-3 pieces overlaps the two and could take a
-  run to about half, at the price of fewer gaps for the renderer (the acceptance is the frame rate too). The comparison
+  the GPU works (about 0.25 s). Confirmed by the later measurement (Built, item 3): yielding every 3 pieces overlaps the two. The comparison
   (every 1 / 3 / 21 pieces, run time and frames; `measure.mjs`, `retry2.sh` in the builder's scratchpad `se3/`, not
-  durable) was stopped on the coordinator's word (Ludo on a call, no audio runs): **parked**, about 4 minutes of headed
-  Chrome once the coordinator says "resume live tests". Also seen: headed Chrome's renderer died at random 1-80 s after
+  durable) was stopped on the coordinator's word (Ludo on a call, no audio runs): parked, then run on the coordinator's "resume live tests". Also seen: headed Chrome's renderer died at random 1-80 s after
   load on this loaded machine ("Render process gone"), most runs; not the app.
 - Browser evidence for the holes fix: in that before-run the status reported `lostMs` of 4.4-4.6 s per run at 152 %,
   which is what arrived less (W less the hold-back) gives (11.6 s of audio arrived, 7.45 s kept).
