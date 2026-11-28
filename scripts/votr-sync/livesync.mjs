@@ -170,7 +170,7 @@ function analyse(r) {
         else if (gapsIn) cause = 'tap input gap: the window started again';
         else if (before) cause = 'before the first run\'s coverage (warm-up)';
         else if (late) cause = 'late: the run covering it had not arrived';
-        return { fromAt: +(lo - t0).toFixed(3), toAt: +(hi - t0).toFixed(3), heardS: +(hi - lo).toFixed(2), wallMs: Math.round(fr[b].w - fr[a].w), live, frames: seg.length, restarts, tapGaps: gapsIn, headroom: [Math.min(...seg.map(f => f.head ?? 99)).toFixed(2), Math.max(...seg.map(f => f.head ?? -99)).toFixed(2)], cause };
+        return { fromAt: +(lo - t0).toFixed(3), toAt: +(hi - t0).toFixed(3), heardS: +(hi - lo).toFixed(2), wallMs: Math.round(fr[b].w - fr[a].w), live, frames: seg.length, restarts, tapGaps: gapsIn, headroom: [Math.min(...seg.map(f => (f.head === undefined ? 99 : f.head))).toFixed(2), Math.max(...seg.map(f => (f.head === undefined ? -99 : f.head))).toFixed(2)], cause };
     });
     const byCause = {};
     for (const s of out.stretches) byCause[s.cause] = (byCause[s.cause] || 0) + 1;
