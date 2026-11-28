@@ -53,13 +53,23 @@ at 60, 120 or 144 Hz, a clock in audio quanta) the picture stays one entry behin
 alternate hold and skip; the newest entry is exempt (never held back: latency 0, or a latency that drops below a frame, follows the analyser); inside an interval it follows the rule (heard-phase: the earlier one-sided rule stayed one
 entry behind for good after a single late tick, ≈ 95 ms instead of ≈ 49 ms at 49 ms frames, L = 32 ms). What reads
 the presented frame as sound (beat cycle, song detection) gates on the status's `heardPlaying`, not on the live
-`playing` (the transport). The presented objects keep their identity and nothing is allocated per frame. No flush on pause, stop or clear: the device still plays the last `outputLatency`.
+`playing` (the transport). The presented objects keep their identity and nothing is allocated per frame. No flush of the ring on stop or clear: the device still plays the last `outputLatency` (a pause suspends the context: the latency reads 0 and the presented frame stops at once, below).
 
-**When the sound stops** (sound-stops, 2026-11-27). Heard = playing, or after a pause or the end of the file until the
+**Pause freezes the line** (stem-events round 2, Ludo 2026-11-28). The element's pause event, from playing and not the
+end of the file (`audio.ended` is already set when the file's pause event fires), suspends the AudioContext: the delay
+line, the analysis branch and the stem tap freeze with the clock, so what is heard stops at once and a play (the manager's
+or the element's own controls: the play event resumes the context) goes on where it stopped, with nothing lost, nothing
+replayed and no priming (`frozen`: no deadline `heardUntil`, no `primedUntil` from the pause's length; the tap's blocks keep
+their context time, so the worker's gap rule does not reset). Not heard while the context is not running (`heardAt`), and
+the output clock's latency is 0 then, so what is presented stops on the pause's frame and holds its last entry the output
+latency after a play. Stop, a new source and Clear flush the line as before; a change of the delay during a pause flushes it
+(its content was delayed by the old D, the next play primes). A seek (the element's `seeking` event, once per gesture until `seeked`) flushes the line too and restarts the bands and stems: the next play primes D of silence. The rest of this section is the tail of the end of the file.
+
+**When the sound stops** (sound-stops, 2026-11-27). Heard = after the end of the file (a pause, until round 2) until the
 stem delay line has drained (`heardUntil`: the stop + the delay node's time now, each tick; the stop is the element's
 pause or ended event, or the first tick not playing as a fallback, so stalled ticks do not stretch the tail and a delay
 changed in the tail moves it). Not heard either while the line hands over the silence it held at a (re)start with an
-empty line (`primedUntil` = the start + D; the first play, after a flush, after a pause whose tail has drained): no
+empty line (`primedUntil` = the start + D; the first play, after a flush, after the end of the file's tail has drained): no
 blocked analysis counted, no `heardPlaying`, no floor, no stem sample. A resume inside the tail is heard at once (the
 silence of the pause, shorter than D, is read as heard: open, see the sound-stops progress). While heard, the analyser is read (the tail) and the stems are sampled at
 t − D; once not, the silent analysis, the band stand-ins and `router.update(…, heard = false)`: every route releases to
@@ -100,7 +110,12 @@ frame after the tick, about half a frame on median): lookahead and its trim are 
 mixes band or level routes with event routes can show the former up to a frame behind. A frame not heard skips them and a resume reads no backlog. Events are live while `t − D` is within
 what the runs covered (from the first run's `from` after a clear: a model switched with the delay kept has no events
 for the audio still in the line) and, once live, 0.5 s (`EventHoldBackS` + 0.15 s) past its end, so a model that only
-just keeps up does not flip the stand-ins each run; stand-in routes act only while events are not live. The rings keep
+just keeps up does not flip the stand-ins each run; stand-in routes act only while events are not live. The runs' regions are
+intervals, not one span: the worker's window holds W samples (HTDemucs 7.8 s) and a run that took longer than W less the
+hold-back (about 7.4 s) leaves the audio past that without events, so the next run's `from` lies after the last one's `until`.
+That stretch is a hole: not live inside it (the stand-ins carry it; the grace applies only past the last run's end, never
+across a hole), and the worker reports the lost audio (`lostMs` on the `'stems'` message; the status line says "behind: x s lost
+per run"). The stem levels are interpolated across a hole as before (open). The rings keep
 time order across runs (a run's last event can be dated after the next run's first) and nothing is dropped at a seam.
 The separator bumps an epoch at each clear and sends it with load and reset; the worker echoes the one a run started
 under, and a run posted before the clear (in transit) is dropped. Cost per run, node on the M-series: the detector
@@ -116,7 +131,7 @@ model and lookahead on the slider, else 0.25 s; else 0. The analyser has a branc
 heard delay node keeps its meaning (heardUntil, primedUntil, the separator reset) and a lead change (lookahead, trim,
 a preset's window or attack) moves only the analysis branch, no click, no separator reset; a D change moves both and
 resets the separator, and while playing flushes both lines (what they held was delayed by the old D: a jump back or a
-skip), so the new D is heard after its silence, as after stop (gate S3; in a pause's tail the tail moves instead). Stop, a new source and Clear flush both. `tick` decides heard at now (the router's floor, the
+skip), so the new D is heard after its silence, as after stop (gate S3; a frozen pause flushes it too; the tail moves only after the end of the file). Stop, a new source and Clear flush both. `tick` decides heard at now (the router's floor, the
 ring) and analysed at now + lead (whether the analyser is read, the blocked count), so in the tail
 [stop + D − lead, stop + D) the analysis reads silence while the floor holds and the routes release, and at a
 (re)start the analysis warms from D − lead (a kick in the first lead of a song is partly lost). The stems are sampled

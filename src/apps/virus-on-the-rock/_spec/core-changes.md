@@ -153,6 +153,9 @@ manager has no audio and no Who.
   `update(…, heard, events = NoStemEvents)`; `getDefaultAudioRoutes` makes today's drums and bass routes stand-ins and
   adds `stemKick` Level 6.5/120 and `stemBassNote` Level 3/120 on symAxis. `audio-routing-inspired.ts` writes the two
   fields. `audio-reactive-animation.ts` reads the separator's events at t − D while heard and hands them to the router.
+  Pause (stem-events round 2): the element's pause event (not the end of the file) suspends the AudioContext and a play
+  resumes it (`frozen`: no tail, no priming), so a pause is heard at once; the end of the file keeps its tail.
+  A seek flushes the line (the `seeking` event). The stem status gains `lostMs`; `describeStemStatus` moved to `ui/cards/stem-status.ts`.
 - **Listening to the stems** (stem-listen, 2026-11-28): additive. Protocol `{ type: 'listen', on }` and the `listen`
   field of the `stems` response; `StemRunner.run(…, allStems)` (other and vocals audio too); `audio-stems/stem-player.ts`;
   the manager's mix gain (delay → gain → destination in `ensureAnalyser` and `flushDelayLine`), `state.stemListen` and

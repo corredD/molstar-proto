@@ -109,9 +109,15 @@ Written by the lane (Sonnet) with the Opus advisor; the brief's proposal, refine
 - **The mix mutes from the first stem chunk's heard time, not from the click (advisor).** A click-time mute at Audio
   Delay 25 s would be up to 25 s of silence. The mix is heard until then.
 - **All four stems always come back while listening** (the brief): adding a stem is instant; each stem's gain switches it.
-- **A seek stops nothing (departure from the brief).** A seek is a jump on the context clock the delay line already
-  follows, and the manager does not flush it; the stems follow it the same way. Stop, clear, a new source and a change
-  of D reset the player (they reset the separator).
+- **A seek stops the stems (the brief's rule holds again after the merge).** stem-events round 2 flushes the delay line on
+  a seek (`onSeeking`) and resets the separator, which resets the player: the stem nodes stop with the line, the mix is back
+  and the next chunk mutes it again. Stop, clear, a new source and a change of D do the same. A pause suspends the
+  AudioContext: its clock stands, so the scheduled nodes and the gains' ramps freeze with the delay line and go on together
+  at the resume; the player reads only `context.currentTime`, so nothing to change (checked by reading, no headed run).
+- **Merge of origin/votr/stem-events (round 2), 2026-11-28:** conflicts in the protocol (`lostMs` and `listen` both kept on
+  the `stems` response), `maybeRun`'s post (both fields), ui.md and core-changes.md (both kept); the status line text moved to
+  `ui/cards/stem-status.ts` without a conflict. A run that lost audio (`lostMs`) still posts its listening chunk: the gap before its region
+  is a gap in the tiling, so the player leaves it as silence.
 - **Listening is off with no model and cleared by Off; not in `params`** (not saved), in `state.stemListen` with one write path.
 - **"Agrees with the study's reference stems" is not tested per model** (departure): other and vocals go through the same
   loops as drums and bass, which the events' tests (and the study's comparison) cover; the tests added are the sums and

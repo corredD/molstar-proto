@@ -369,11 +369,20 @@ export class AudioReactiveAnimationManager {
     private stoppedAt = NaN;
     /**
      * Until when (context time, s) the delay line hands over only the silence it held at a (re)start with an empty line:
-     * the first play, after a flush, after a pause whose tail has drained (heardUntil passed). Known empty, so not
-     * heard: no blocked analysis counted, no heardPlaying, no floor. A resume inside the tail leaves it: the line still
+     * the first play, after a flush, after the end of the file's tail has drained (heardUntil passed). Known empty, so not
+     * heard: no blocked analysis counted, no heardPlaying, no floor. A play inside that tail leaves it: the line still
      * holds sound
      */
     private primedUntil = -Infinity;
+    /**
+     * Whether the context is suspended by a pause (lane stem-events round 2): the clock stands and the delay line, the
+     * analysis branch and the stem tap freeze with it, so nothing drains and nothing is heard. heardUntil stays Infinity
+     * (no deadline, no tail): the next play resumes the context and the line goes on where it stopped, with no priming.
+     * Not the end of the file (its tail still plays out), stop, a new source or clear (they flush the line)
+     */
+    private frozen = false;
+    /** a seek is in progress: its first seeking event flushed, the rest of the gesture do not */
+    private seeking = false;
     /** this tick's clock: read once at its top (`readClock`) */
     private clockNow = 0;
     private clockLatency = 0;
@@ -520,7 +529,7 @@ export class AudioReactiveAnimationManager {
                 this.delayNode.delayTime.setValueAtTime(delay, this.audioContext.currentTime);
                 this.separator?.reset();
                 // while playing, what the lines hold was delayed by the old D (a jump back or a skip, a click): flushed,
-                // the next tick primes, so the new D is heard after its silence. In a pause's tail the tail moves instead
+                // the next tick primes, so the new D is heard after its silence. In the tail of the end of the file the tail moves instead
                 if (this.heardUntil === Infinity) this.flushDelayLine();
             }
             // a lead change (lookahead, trim, the reactor's window or attack) moves only the analysis branch: no click
@@ -627,14 +636,54 @@ export class AudioReactiveAnimationManager {
     }
 
     private bindAudioEvents(audio: HTMLAudioElement) {
-        audio.addEventListener('play', () => this.updateStatus(void 0, true));
+        audio.addEventListener('play', () => this.onPlay());
         audio.addEventListener('pause', () => this.onStopped());
         audio.addEventListener('ended', () => this.onStopped());
+        audio.addEventListener('seeking', () => this.onSeeking());
+        audio.addEventListener('seeked', () => { this.seeking = false; });
     }
 
-    /** the element's pause or ended event: the tail starts now. Only from playing (a flush comes before the queued event) */
+    /**
+     * the element's pause or ended event, only from playing (a flush comes before the queued event). A pause suspends the
+     * context: what is heard stops at once. The end of the file fires pause with `ended` already set: its tail starts now
+     */
     private onStopped() {
-        if (this.heardUntil === Infinity && Number.isNaN(this.stoppedAt) && this.audioContext) this.stoppedAt = this.getOutputClock(this.audioContext).now();
+        const ctx = this.audioContext;
+        if (this.heardUntil === Infinity && Number.isNaN(this.stoppedAt) && ctx) {
+            if (!this.state.audioPlayer.value?.ended) {
+                // every pause from playing suspends, whatever `frozen` or the state read: a pause, a play and a pause before a
+                // tick (a hidden tab, media keys) and a state that settles late must still end suspended. A rejected suspend
+                // (a closed context) falls back to the tail
+                this.frozen = true;
+                ctx.suspend().catch(() => {
+                    this.frozen = false;
+                    if (Number.isNaN(this.stoppedAt)) this.stoppedAt = this.getOutputClock(ctx).now();
+                });
+            } else if (!this.frozen) {
+                this.stoppedAt = this.getOutputClock(ctx).now();
+            }
+        }
+        this.updateStatus(void 0, true);
+    }
+
+    /**
+     * a seek (the element's own controls): what the delay line holds is of the old position, so it is flushed and the
+     * stems and the bands start again; a frozen line would otherwise play the old position after the next play
+     */
+    private onSeeking() {
+        // once per gesture: a scrubber drag fires seeking for every move, each flush making two 30 s delay nodes
+        if (this.seeking) return;
+        this.seeking = true;
+        if (this.heardUntil !== -Infinity) this.flushDelayLine();
+        this.reactor.reset();
+        this.separator?.reset();
+        this.updateStatus(void 0, true);
+    }
+
+    /** the element's play event (a play of its own controls too): the context goes on, the line where it froze */
+    private onPlay() {
+        // unconditional: a suspend not yet settled (the state still reads running) is followed by this resume, in order
+        this.audioContext?.resume().catch(() => { });
         this.updateStatus(void 0, true);
     }
 
@@ -714,6 +763,7 @@ export class AudioReactiveAnimationManager {
     private flushDelayLine() {
         const ctx = this.audioContext, source = this.sourceNode, old = this.delayNode, oldAnalysis = this.analysisDelayNode, analyser = this.analyser;
         this.heardUntil = -Infinity;
+        this.frozen = false;
         if (!ctx || !source || !old || !oldAnalysis || !analyser) return;
         source.disconnect(old);
         old.disconnect();
@@ -908,7 +958,7 @@ export class AudioReactiveAnimationManager {
      */
     private heardAt(playing: boolean, offsetS: number) {
         const t = this.clockNow + offsetS;
-        return (playing || (this.audioContext!.state === 'running' && t < this.heardUntil)) && t >= this.primedUntil;
+        return (playing || (!this.frozen && this.audioContext!.state === 'running' && t < this.heardUntil)) && t >= this.primedUntil;
     }
 
     /** the frame as heard now (`frame`); the analysis runs on what the analyser hands over now (the lead ahead) */
@@ -939,9 +989,13 @@ export class AudioReactiveAnimationManager {
         const playing = !audio.paused && !audio.ended;
         const delayS = this.delayNode?.delayTime.value ?? 0;
         if (playing) {
-            if (this.heardUntil !== Infinity && this.clockNow >= this.heardUntil) this.primedUntil = this.clockNow + delayS;
+            // a frozen line has no deadline: it holds sound however long the pause lasted
+            if (!this.frozen && this.heardUntil !== Infinity && this.clockNow >= this.heardUntil) this.primedUntil = this.clockNow + delayS;
             this.heardUntil = Infinity;
             this.stoppedAt = NaN;
+            this.frozen = false;
+        } else if (this.frozen) {
+            // paused with the context suspended: the line is frozen, not draining (heardAt: a suspended context hears nothing)
         } else if (this.heardUntil !== -Infinity) {
             if (Number.isNaN(this.stoppedAt)) this.stoppedAt = this.clockNow;
             this.heardUntil = this.stoppedAt + delayS;

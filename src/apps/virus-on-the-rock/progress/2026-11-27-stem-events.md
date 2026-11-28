@@ -250,3 +250,66 @@ stems, not Spleeter's or SCNet's own separation (the browser check, step 5).
 - **Steps:** 1. holes (Opus, test first) 2. pause (Opus, test first) 3. measure (Sonnet runs the headed harness) then
   cut (Opus) 4. checks (Sonnet) 5. gate on the round's commits (reviewer + skeptic, Opus) 6. PR #77's body: a Round 2
   section and the numbers.
+
+### Built (round 2, 2026-11-28)
+
+Two of the three fixes; the third is parked (see Learned). Test first each.
+
+1. **Holes** (bd0f11b3e): the worker counts the samples that arrived since its last run uncapped and posts `lostMs` =
+   what the window could not hold past the run's region (none before a first run); the separator keeps the stretches
+   between runs as holes (a run starting more than 1 ms after the last one's end; 64 kept, none allocated per frame):
+   `sampleEvents` is not live inside one and the grace never carries across it; the status line says "(behind: x s lost
+   per run)" (`ui/cards/stem-status.ts`, `describeStemStatus` moved out of the tsx so jest can reach it; same name).
+2. **Pause** (2f7d3d947): the element's pause event, when playing and not the end of the file (`ended` is already true
+   when the file's pause event fires), suspends the AudioContext; the play event (the native controls) and `play()`
+   resume it. `frozen`: no tail deadline and no priming from the pause's length. The pipeline helper's fake context
+   freezes clock, line and media while suspended. Tail tests now use the end of the file; the pause rows of the routing
+   spec and architecture §2 are rewritten.
+3. **HTDemucs speed**: measured once (below), no cut built.
+
+### Learned (round 2)
+
+- Headed measurement, HTDemucs on WebGPU (the "before"), this machine at a load average of ~40 (other lanes running), so
+  slower than Ludo's: a run took 11.6 s and covered the window's 7.8 s (the status read 152 %: the load factor is the
+  run's time over the audio it consumed, capped at W once the model is behind). Ludo's 100-127 % is runs of 7.8-9.9 s, so
+  the target of under ~7.4 s is a cut of about a quarter or more from his, and this run was about 1.2-1.5 times his. Per
+  run: `demucsSpec` 0.09 s, the 21 pieces' `session.run` 4.95 s (0.235 s each, piece 0 0.275 s), `onSubmittedWorkDone`
+  5.4 s (0.255 s each), the 12 ms sleeps 0.30 s, the two `getData` reads 0.58 s, `demucsStemEnergies` 0.31 s; frames 62 ms
+  median (p95 69 ms) while it runs. The sleeps are not the cost (0.3 s of 11.6); each piece waits for the GPU to drain
+  before the next one is encoded, so the GPU idles while the CPU encodes (about 0.24 s a piece) and the CPU idles while
+  the GPU works (about 0.25 s). Hypothesis, not measured: yielding every 2-3 pieces overlaps the two and could take a
+  run to about half, at the price of fewer gaps for the renderer (the acceptance is the frame rate too). The comparison
+  (every 1 / 3 / 21 pieces, run time and frames; `measure.mjs`, `retry2.sh` in the builder's scratchpad `se3/`, not
+  durable) was stopped on the coordinator's word (Ludo on a call, no audio runs): **parked**, about 4 minutes of headed
+  Chrome once the coordinator says "resume live tests". Also seen: headed Chrome's renderer died at random 1-80 s after
+  load on this loaded machine ("Render process gone"), most runs; not the app.
+- Browser evidence for the holes fix: in that before-run the status reported `lostMs` of 4.4-4.6 s per run at 152 %,
+  which is what arrived less (W less the hold-back) gives (11.6 s of audio arrived, 7.45 s kept).
+- A seek had no handler (the element's own controls): before this round a pause longer than D drained the line, now it
+  stays frozen, so the `seeking` event flushes the line and resets the bands and stems (own commit).
+- Before this round the status said "behind" only by its percentage; with `lostMs` the cause of the 14 s cycle shows.
+- Open: `sample()` interpolates the stem levels across a hole (the stand-ins read them). The end of the file's tail
+  drained, then a play (the priming path) has no offline test since the helper's ended state does not resume.
+
+### Size (round 2)
+
+About 120 production lines added and 25 removed (14 of them the status function moved to `ui/cards/stem-status.ts`) in six files, against the brief's ~150; the third fix (HTDemucs) is not built. 190 test lines more than the fixes' hunks, plus the pipeline helper's frozen-context model.
+
+### Review (round 2)
+
+Reviewer (Opus) 0 must-fix, 6 should-fix, 3 nit; skeptic (Opus) 7 confirmed, 1 plausible, 1 refuted, 4 new.
+
+| Finding | Severity | Verdict | Commit / open |
+| ------- | -------- | ------- | ------------- |
+| S2: pause, play, pause before a tick left the context running, heard with no end, the line drained (hidden tab, media keys) | should-fix (skeptic: high) | confirmed (probe, D 6 s: heard while paused, wiggle held, analysisBlocked after the play) | fix commit after 299e0e48e: suspend on every pause from playing, resume on every play, `heardAt` needs `!frozen`; test failed before |
+| S1: a native play skipped the resume when the state still read running, then the suspend landed | should-fix | plausible (Chromium sets state synchronously, others later) | same commit; late-settling fake test failed before |
+| S3: a rejected suspend left frozen with no deadline | should-fix | confirmed, low (unreachable: clear flushes before close) | same commit: falls back to the tail; test failed before |
+| S4: a flush per seeking event in a scrubber drag | should-fix | confirmed | same commit: once per gesture until `seeked`; test failed before |
+| S5: seek and pause wording missing from the specs | should-fix | confirmed | docs commit (routing spec seek row, architecture §2, stale pause-tail wording N2/X1) |
+| S6: the fake context too ideal, no seek-while-playing test | should-fix | confirmed, overstated | tests for S1-S4 above (late-settling and rejecting fakes); seek-while-playing counted by flushes |
+| N1: "behind: 0.0 s lost" | nit | confirmed | same commit (>= 50 ms) |
+| N3: lostMs for errored runs | nit | refuted as worded (the error path posts no lostMs) | - |
+| X3: an errored run leaves the window's loss undercounted | nit | confirmed | open |
+| X4: Off clears loadFactor, not lostMs | nit | confirmed, no visible effect | open |
+| X2: Safari's 'interrupted' state not resumed on a native play | low | plausible | open (the resume is unconditional now) |
+| HTDemucs speed | - | parked on the coordinator's word | open: headed runs |
