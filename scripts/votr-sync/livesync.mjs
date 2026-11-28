@@ -185,6 +185,7 @@ function analyse(r) {
 }
 const median = a => { if (!a.length) return NaN; const s = [...a].sort((x, y) => x - y); return s[s.length >> 1]; };
 
+async function main() {
 let result;
 if (inFile) result = JSON.parse(readFileSync(inFile, 'utf8'));
 for (let t = 1; t <= tries && !result; t++) {
@@ -199,3 +200,6 @@ console.log(`${a.stretches.length} stretches over ${gapS} s with no kick:`);
 for (const s of a.stretches) console.log(' ', JSON.stringify(s));
 console.log('runs (arrival, compute/audio, lost):', result.runs.map(r => `${(r.w / 1000).toFixed(1)}s ${(r.computeMs / 1000).toFixed(2)}/${(r.audioMs / 1000).toFixed(2)}${r.lostMs ? ' LOST ' + Math.round(r.lostMs) : ''}`).join(' | '));
 if (result.inputs.length) console.log('tap input gaps:', JSON.stringify(result.inputs.slice(0, 20)));
+}
+
+main().catch(e => { console.error(e); process.exit(1); });
