@@ -335,6 +335,13 @@ export function demucsStemEnergies(x: Float32Array, xt: Float32Array, length: nu
  * time branch [1, 4, 2, 343980] out (both denormalized in the graph). A stem's energy is that of its audio, both branches
  * summed (demucsStemEnergies).
  */
+/**
+ * The runner yields to the renderer once every this many pieces (awaits the GPU, then a frame's sleep). After every piece
+ * (1) the GPU idled while the CPU encoded the next one and the CPU while the GPU ran it, 9.6 s a run headed on WebGPU;
+ * every 3: 6.8 s, every 21: 5.6 s, the page's frames unchanged (51 ms median) in all three (stem-events round 2)
+ */
+export const DemucsYieldEveryPieces = 3;
+
 async function createHTDemucs(ctx: StemRunnerContext): Promise<StemRunner> {
     const { ort } = ctx;
     const manifest = await (await fetch(`${ctx.baseUrl}htdemucs_split_manifest.json`)).json() as DemucsManifest;
@@ -373,7 +380,7 @@ async function createHTDemucs(ctx: StemRunnerContext): Promise<StemRunner> {
                         values.set(k, v);
                         produced.push(v);
                     }
-                    await ctx.yieldToRenderer();
+                    if ((i + 1) % DemucsYieldEveryPieces === 0) await ctx.yieldToRenderer();
                 }
                 const x = await values.get(freqName)!.getData() as Float32Array;
                 const xt = await values.get(timeName)!.getData() as Float32Array;
