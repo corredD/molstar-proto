@@ -15,6 +15,13 @@ import { EventContextS, EventHoldBackS, StemEventDetector } from './stem-events'
 import { StemModelId, StemModels, StemNames, StemRunner, StemRunResult } from './stem-models';
 import type { StemWorkerEvents, StemWorkerListen, StemWorkerRequest, StemWorkerResponse } from './stem-worker-protocol';
 
+/**
+ * a run is counted to deliver this much sooner than its measured compute (a frame stall, a slower run than the last ones):
+ * the backlog is bounded by the delay less the compute less this. Measured: without it the stream ran at 0.3-0.7 s past
+ * its deadline (headed, HTDemucs, delay 25 s)
+ */
+const DeliverySlackS = 1;
+
 export type StemExecutionProvider = 'webgpu' | 'wasm';
 
 export type StemWorkerPorts = {
@@ -123,11 +130,11 @@ export class StemWorkerCore {
         }
     }
 
-    /** the backlog the stream may hold, samples: the delay less the run that has to deliver it and the hold-back, at least a chunk */
+    /** the backlog the stream may hold, samples: the delay less the run that has to deliver it, the slack and the hold-back, at least a chunk */
     private backlogLimit(info: typeof StemModels[StemModelId]) {
         const H = Math.round(EventHoldBackS * StemSampleRate);
         if (this.delayS <= 0) return info.windowSamples - H;
-        return Math.max(info.chunkSamples, Math.round((this.delayS - this.computeS) * StemSampleRate) - H);
+        return Math.max(info.chunkSamples, Math.round((this.delayS - this.computeS - DeliverySlackS) * StemSampleRate) - H);
     }
 
     private resetWindow() {

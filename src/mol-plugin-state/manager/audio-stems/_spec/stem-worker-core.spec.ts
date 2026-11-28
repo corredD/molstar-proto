@@ -574,7 +574,7 @@ describe('stem worker core: the stream buffer', () => {
     }
 
     it('a slow run (1.5 windows) then fast ones: nothing is dropped, the next run takes the oldest audio, regions and frames tile', async () => {
-        const s = streamSetup(25);
+        const s = streamSetup(30);
         await flush();
         await s.feed(5 + 0.1);
         expect(s.pending.length).toBe(1);
@@ -632,6 +632,21 @@ describe('stem worker core: the stream buffer', () => {
         await s.finish();
         expect(s.pending.length).toBe(1);
         expect(hurried).toEqual([false, true, false]);
+    });
+
+    it('the delay keeps a second of slack: a backlog that would arrive with no time to spare is dropped', async () => {
+        const s = streamSetup(14);
+        await flush();
+        await s.feed(5.1);
+        // the first run takes 6.5 s (the clock moves with the audio): 6.5 s wait; 14 - 6.5 - the hold-back leaves 7.15 s, less the slack 6.15
+        await s.feed(6.5);
+        await s.finish();
+        await s.feed(0.1);
+        const m = s.stems()[0];
+        expect(m).toBeDefined();
+        expect(s.pending.length).toBe(1);
+        await s.finish();
+        expect(s.stems()[1].lostMs ?? 0).toBeGreaterThan(0);
     });
 
     it('a reset in the middle of a backlog drops all of it', async () => {
