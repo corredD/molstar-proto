@@ -13,5 +13,7 @@ describe('stem status line', () => {
         expect(describeStemStatus({ ...running, lostMs: 1400 }, true)).toContain('behind: 1.4 s lost per run');
         expect(describeStemStatus({ ...running, lostMs: 0 }, true)).not.toContain('lost');
         expect(describeStemStatus(running, true)).not.toContain('lost');
+        // a few samples over the window less the hold-back is not a loss worth saying
+        expect(describeStemStatus({ ...running, lostMs: 0.4 }, true)).not.toContain('lost');
     });
 });

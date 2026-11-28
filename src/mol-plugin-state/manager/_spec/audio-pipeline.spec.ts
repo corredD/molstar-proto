@@ -596,6 +596,67 @@ describe('audio pipeline (offline, 16 ms frames at 48 kHz)', () => {
             expect(after.time - before.time).toBeLessThan(3 * F / 1000 + 1e-9);
         });
 
+        it('pause, play and pause again before a tick: the context ends suspended, nothing is heard, the pause is not a tail (hidden tab, media keys)', () => {
+            const heard: boolean[] = [], state: string[] = [];
+            runAudioPipeline(kickTrack(48000, 20), getDefaultAudioRoutes(), {
+                analysis: burst, stemDelayS: 6, durationS: 16, paused: [[8, 14]],
+                onFrame: ({ index, fire, contextState, manager }) => {
+                    if (index === frameAt(10)) { fire('play'); fire('pause'); }
+                    heard.push(manager.state.status.value.heardPlaying); state.push(contextState);
+                },
+            });
+            expect(state.slice(frameAt(10) + 1, frameAt(14)).every(x => x === 'suspended')).toBe(true);
+            expect(heard.slice(frameAt(8) + 3, frameAt(14)).some(h => h)).toBe(false);
+        });
+
+        it('a suspend that settles a frame late (a browser\'s state lags) is followed by the resume of a quick play: the context ends running', () => {
+            let ctx: any, frame = 0;
+            const queued: { to: 'suspended' | 'running', due: number }[] = [];
+            const state: string[] = [];
+            runAudioPipeline(kickTrack(48000, 20), getDefaultAudioRoutes(), {
+                analysis: burst, stemDelayS: 1, durationS: 8, paused: [[3, 3.02]],
+                onFrame: ({ index, manager, contextState }) => {
+                    frame = index;
+                    if (index === 0) {
+                        ctx = (manager as any).audioContext;
+                        // the control messages apply in order, three frames after they are sent
+                        ctx.suspend = async () => { queued.push({ to: 'suspended', due: frame + 3 }); };
+                        ctx.resume = async () => { queued.push({ to: 'running', due: frame + 3 }); };
+                    }
+                    while (queued.length && queued[0].due <= index) ctx.state = queued.shift()!.to;
+                    state.push(contextState);
+                },
+            });
+            expect(state[state.length - 1]).toBe('running');
+        });
+
+        it('a suspend that rejects falls back to the tail: not heard once the delay has passed', () => {
+            const heard: boolean[] = [];
+            runAudioPipeline(kickTrack(48000, 20), getDefaultAudioRoutes(), {
+                analysis: burst, stemDelayS: 1, durationS: 8, paused: [[3, 10]],
+                onFrame: ({ index, manager }) => {
+                    // the run is synchronous: a thenable whose catch runs at once stands for the rejected promise
+                    if (index === 0) (manager as any).audioContext.suspend = () => ({ catch: (cb: () => void) => cb() });
+                    heard.push(manager.state.status.value.heardPlaying);
+                },
+            });
+            expect(heard.slice(frameAt(3) + 2, frameAt(4) - 1).every(h => h)).toBe(true);
+            expect(heard.slice(frameAt(4) + 4).some(h => h)).toBe(false);
+        });
+
+        it('seeking events in a row (a scrubber drag) flush the line once per gesture, not per event', () => {
+            let flushes = 0;
+            runAudioPipeline(kickTrack(48000, 20), getDefaultAudioRoutes(), {
+                analysis: burst, stemDelayS: 1, durationS: 6,
+                onFrame: ({ index, manager, fire }) => {
+                    if (index === 0) { const m = manager as any, orig = m.flushDelayLine.bind(m); m.flushDelayLine = () => { flushes++; orig(); }; }
+                    if (index >= frameAt(3) && index < frameAt(3) + 30) fire('seeking');
+                    if (index === frameAt(3) + 30) fire('seeked');
+                },
+            });
+            expect(flushes).toBe(1);
+        });
+
         it('a seek or a delay change while paused flushes the frozen line: after the play it is silence for the delay, not the old position', () => {
             for (const change of ['seek', 'delay'] as const) {
                 const heard: boolean[] = [];
