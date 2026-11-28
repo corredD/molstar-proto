@@ -4,12 +4,12 @@
  * it, generated in the page) plays with a stem model and an audio delay. Per frame it records what the kick route is
  * given (the stem events' kick value, whether events are live, the separator's coverage and holes, the headroom, the
  * frame step), per worker run its arrival, compute time and lost audio, and per tap block the input gaps. Reported: every
- * stretch over --gap seconds (0.5 by default) in which the heard time moved with no kick fired, with its cause named (the
+ * stretch over --gap seconds (0.6 by default: the kicks are 0.5 s apart) in which the heard time moved with no kick fired, with its cause named (the
  * stand-in because events were not live; a frame skipped or restarted the read span; the events not in the ring; ...).
  * Every kick of the track is a kick event, so a stretch with none is a stop of the signal.
  *
  * node scripts/votr-sync/livesync.mjs --port 1354 [--model htdemucs] [--delay 25] [--seconds 120] [--provider webgpu]
- *     [--headed] [--gap 0.5] [--out file.json]
+ *     [--headed] [--gap 0.6] [--out file.json]
  * `--in file.json` analyses a saved run again. A headed Chrome renderer on this machine dies at random: the run is retried (--tries, 3 by default).
  * @author Ludovic Autin <autin@scripps.edu>
  */
@@ -26,7 +26,7 @@ const model = arg('model', 'htdemucs');
 const delay = +arg('delay', 25);
 const seconds = +arg('seconds', 120);
 const provider = arg('provider', 'webgpu');
-const gapS = +arg('gap', 0.5);
+const gapS = +arg('gap', 0.6);
 const tries = +arg('tries', 3);
 const outFile = arg('out', '');
 const inFile = arg('in', '');
@@ -109,6 +109,8 @@ async function once() {
                 expected = time + left.length / sampleRate;
                 tm(e);
             };
+            // as a listener does: the model is ready (loaded and warmed up) before the song plays
+            for (let i = 0; i < 1200 && !['warming', 'running', 'error'].includes(m.state.status.value.stemStatus.state); i++) await new Promise(r => setTimeout(r, 100));
             await m.play();
             const a = m.state.audioPlayer.value;
             const startCtx = ctx.currentTime, startMedia = a.currentTime;
