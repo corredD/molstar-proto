@@ -6,6 +6,9 @@ queue ([TODO.md](../TODO.md)).
 
 ## In flight
 
+- `stem-live` ([brief](2026-11-28-stem-live.md), branch `votr/stem-live`, port 1354): the one branch Ludo tests
+  (#76 + #77 + #78); the worker as a stream buffer, every stop of the kick signal named and fixed.
+
 ## Waiting on Ludo
 
 - `stem-listen`: PR #78 into `votr/stem-events` (a speaker per stem, heard through the delay; port 1354). Headed:
