@@ -297,4 +297,19 @@ About 120 production lines added and 25 removed (14 of them the status function 
 
 ### Review (round 2)
 
-Filled after the gate.
+Reviewer (Opus) 0 must-fix, 6 should-fix, 3 nit; skeptic (Opus) 7 confirmed, 1 plausible, 1 refuted, 4 new.
+
+| Finding | Severity | Verdict | Commit / open |
+| ------- | -------- | ------- | ------------- |
+| S2: pause, play, pause before a tick left the context running, heard with no end, the line drained (hidden tab, media keys) | should-fix (skeptic: high) | confirmed (probe, D 6 s: heard while paused, wiggle held, analysisBlocked after the play) | fix commit after 299e0e48e: suspend on every pause from playing, resume on every play, `heardAt` needs `!frozen`; test failed before |
+| S1: a native play skipped the resume when the state still read running, then the suspend landed | should-fix | plausible (Chromium sets state synchronously, others later) | same commit; late-settling fake test failed before |
+| S3: a rejected suspend left frozen with no deadline | should-fix | confirmed, low (unreachable: clear flushes before close) | same commit: falls back to the tail; test failed before |
+| S4: a flush per seeking event in a scrubber drag | should-fix | confirmed | same commit: once per gesture until `seeked`; test failed before |
+| S5: seek and pause wording missing from the specs | should-fix | confirmed | docs commit (routing spec seek row, architecture §2, stale pause-tail wording N2/X1) |
+| S6: the fake context too ideal, no seek-while-playing test | should-fix | confirmed, overstated | tests for S1-S4 above (late-settling and rejecting fakes); seek-while-playing counted by flushes |
+| N1: "behind: 0.0 s lost" | nit | confirmed | same commit (>= 50 ms) |
+| N3: lostMs for errored runs | nit | refuted as worded (the error path posts no lostMs) | - |
+| X3: an errored run leaves the window's loss undercounted | nit | confirmed | open |
+| X4: Off clears loadFactor, not lostMs | nit | confirmed, no visible effect | open |
+| X2: Safari's 'interrupted' state not resumed on a native play | low | plausible | open (the resume is unconditional now) |
+| HTDemucs speed | - | parked on the coordinator's word | open: headed runs |
