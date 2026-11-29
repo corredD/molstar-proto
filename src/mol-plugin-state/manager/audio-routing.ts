@@ -9,6 +9,7 @@
  */
 
 import type { AudioReactiveFrame, DefaultAudioBandKey } from './audio-reactor';
+import type { StemName } from './audio-stems/stem-models';
 import type { StemLevels } from './audio-stems/stem-separator';
 
 /**
@@ -182,6 +183,28 @@ export function isStemEventSource(source: AudioRouteSource) {
     return source === 'stemKick' || source === 'stemSnare' || source === 'stemBassNote';
 }
 
+const SourceStems: Partial<Record<AudioRouteSource, StemName>> = {
+    stemDrums: 'drums', stemKick: 'drums', stemSnare: 'drums',
+    stemBass: 'bass', stemBassNote: 'bass',
+    stemOther: 'other',
+    stemVocals: 'vocals',
+};
+
+/** the stem a route's source belongs to (undefined: a mix source, a band or the beat) */
+export function routeSourceStem(source: AudioRouteSource): StemName | undefined {
+    return SourceStems[source];
+}
+
+/**
+ * whether a route's source is heard: with no stem listened to, every route is (the mix is heard); with any, only the routes of
+ * the stems on (the mix is muted: its bands, the beat and the loudness are not heard)
+ */
+export function isRouteHeard(source: AudioRouteSource, listen: Readonly<Record<StemName, boolean>>) {
+    if (!listen.drums && !listen.bass && !listen.other && !listen.vocals) return true;
+    const stem = SourceStems[source];
+    return stem !== undefined && listen[stem];
+}
+
 export function getAudioRouteSourceValue(source: AudioRouteSource, frame: AudioReactiveFrame<DefaultAudioBandKey>, stems: StemLevels, events: Readonly<StemEventValues> = NoStemEvents) {
     const b = frame.frequencyBands;
     switch (source) {
@@ -227,9 +250,12 @@ export class AudioRouter {
     /**
      * One frame of every route. `heard`: whether sound is heard (playing, or the delay line still draining); when not,
      * each route releases to 0 (no floor) with its own release and rests at exactly 0 below AudioRestCutoff. `events`:
-     * the stem events heard this frame; while they are live, the stand-in routes release to 0 as if not heard
+     * the stem events heard this frame; while they are live, the stand-in routes release to 0 as if not heard. `listen`: the
+     * stems heard on their own while the mix is muted (undefined: the mix is heard); a route whose source is not heard then
+     * (a stem off, a band, the beat, the loudness) acts on nothing, as when nothing is heard
      */
-    update(routes: readonly AudioRoute[], frame: AudioReactiveFrame<DefaultAudioBandKey>, stems: StemLevels, dtMs: number, heard = true, events: Readonly<StemEventValues> = NoStemEvents) {
+    update(routes: readonly AudioRoute[], frame: AudioReactiveFrame<DefaultAudioBandKey>, stems: StemLevels, dtMs: number, heard = true, events: Readonly<StemEventValues> = NoStemEvents,
+        listen?: Readonly<Record<StemName, boolean>>) {
         // a non-finite dt counts as 0: the value follows its target at once, the song average does not step
         if (!Number.isFinite(dtMs)) dtMs = 0;
         for (const t of Object.keys(this.drives) as AudioRouteTarget[]) this.drives[t] = 0;
@@ -259,13 +285,13 @@ export class AudioRouter {
             if (t > 0) input = input <= t ? 0 : (input - t) / (1 - t);
             input = applyAudioRouteCurve(route.curve, input);
             // the floor holds only while sound is heard; a stand-in rests while stem events arrive
-            const active = route.enabled && heard && !(route.standIn && events.live);
+            const active = route.enabled && heard && !(route.standIn && events.live) && (listen === undefined || isRouteHeard(route.source, listen));
             const target = active ? Math.max(0, route.floor + route.gain * input) : 0;
             // immediate rise, exponential release
             state.value = target >= state.value || route.releaseMs <= 0 || dtMs <= 0
                 ? target
                 : state.value + (target - state.value) * (1 - Math.exp(-dtMs / route.releaseMs));
-            // a route that acts on nothing (not heard, muted, a stand-in while events are live) rests at exactly 0
+            // a route that acts on nothing (not heard, muted, a stand-in while events are live, a source not listened to) rests at exactly 0
             if (!active && state.value < AudioRestCutoff) state.value = 0;
             this.values.set(route.id, state.value);
             if (route.enabled && route.target === 'duck') {

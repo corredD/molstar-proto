@@ -7,7 +7,7 @@
 import { SortedArray } from '../../../mol-data/int';
 import { groupSpanInElements } from '../../helpers/audio-affect';
 import { createEmptyAudioReactiveFrame, DefaultAudioBandDefinitions } from '../audio-reactor';
-import { applyAudioRouteCurve, AudioRestCutoff, clampAudioRouteThreshold, AudioRouter, AudioScopeKinds, createAudioRoute, draftsFromRoutes, isStemEventSource, maxScopeLevel, NoStemEvents, parseAudioRouting, routesFromDrafts, sameAudioAffect, serializeAudioRouting, StemEventValues } from '../audio-routing';
+import { applyAudioRouteCurve, AudioRouteSources, isRouteHeard, routeSourceStem, AudioRestCutoff, clampAudioRouteThreshold, AudioRouter, AudioScopeKinds, createAudioRoute, draftsFromRoutes, isStemEventSource, maxScopeLevel, NoStemEvents, parseAudioRouting, routesFromDrafts, sameAudioAffect, serializeAudioRouting, StemEventValues } from '../audio-routing';
 
 const EmptyFrame = createEmptyAudioReactiveFrame(DefaultAudioBandDefinitions);
 const Chain = { level: 'chain' as const, entryId: '6Q3Q', modelNum: 1, entityId: '1', operatorName: '1', asymId: 'A' };
@@ -370,5 +370,73 @@ describe('audio affect group span', () => {
             const wild = parseAudioRouting(JSON.stringify({ routes: [{ source: 'stemKick', mode: 'level', target: 'symAxis', threshold: 3, standIn: 'yes' }] }));
             expect(wild![0].routes[0]).toMatchObject({ threshold: 0.95, standIn: false });
         });
+    });
+});
+
+describe('audio routing: react only to what you hear', () => {
+    const none = { drums: false, bass: false, other: false, vocals: false };
+    const stems = { drums: 0.5, bass: 0.5, other: 0.5, vocals: 0.5 };
+    const events = { kick: 0.8, snare: 0.6, bassNote: 0.7, live: true };
+    /** every source of the router on its own channel, level mode, unit gain, no release */
+    const routes = () => AudioRouteSources.map(([source], i) => createAudioRoute({
+        enabled: true, source, mode: 'level', target: (['symAxis', 'wiggle', 'illumination', 'object', 'cameraZoom', 'cameraSpin'] as const)[i % 6], gain: 1, floor: 0, releaseMs: 0,
+    }));
+    const frame = { ...EmptyFrame, amplitude: 0.5, beatIntensity: 0.5, frequencyBands: { subBass: 0.5, bass: 0.5, lowMids: 0.5, mids: 0.5, highMids: 0.5, treble: 0.5 } };
+    const valuesOf = (listen?: typeof none) => {
+        const router = new AudioRouter();
+        const rs = routes();
+        router.update(rs, frame, stems, 16, true, events, listen);
+        return new Map(rs.map(r => [r.source, router.values.get(r.id) ?? 0]));
+    };
+
+    it('maps each stem route source to its stem, and the mix bands to none', () => {
+        expect(routeSourceStem('stemDrums')).toBe('drums');
+        expect(routeSourceStem('stemKick')).toBe('drums');
+        expect(routeSourceStem('stemSnare')).toBe('drums');
+        expect(routeSourceStem('stemBass')).toBe('bass');
+        expect(routeSourceStem('stemBassNote')).toBe('bass');
+        expect(routeSourceStem('stemOther')).toBe('other');
+        expect(routeSourceStem('stemVocals')).toBe('vocals');
+        for (const s of ['beat', 'amplitude', 'songLoudness', 'subBass', 'bass', 'lowMids', 'mids', 'highMids', 'treble', 'midsTreble'] as const) expect(routeSourceStem(s)).toBeUndefined();
+    });
+
+    it('every stem source of the router is classed: a new stem source is not forgotten', () => {
+        for (const [source] of AudioRouteSources) {
+            if (source.startsWith('stem')) expect(routeSourceStem(source)).toBeDefined();
+        }
+    });
+
+    it('all speakers off: every route is heard, and the values are those of a call without the argument', () => {
+        for (const [source] of AudioRouteSources) expect(isRouteHeard(source, none)).toBe(true);
+        expect([...valuesOf(none)]).toEqual([...valuesOf()]);
+        for (const [source, value] of valuesOf(none)) expect(`${source} ${value > 0}`).toBe(`${source} true`);
+    });
+
+    it('the drums on: the drum routes keep their values, every other stem route and every mix route rests at exactly 0', () => {
+        const base = valuesOf(), heard = valuesOf({ ...none, drums: true });
+        for (const source of ['stemDrums', 'stemKick', 'stemSnare'] as const) expect(heard.get(source)).toBe(base.get(source));
+        for (const [source] of AudioRouteSources) {
+            if (routeSourceStem(source) !== 'drums') expect(`${source} ${heard.get(source)}`).toBe(`${source} 0`);
+        }
+    });
+
+    it('the drums and the bass on: the bass notes join, the others and the mix still rest', () => {
+        const base = valuesOf(), heard = valuesOf({ ...none, drums: true, bass: true });
+        for (const source of ['stemDrums', 'stemBass', 'stemKick', 'stemSnare', 'stemBassNote'] as const) expect(heard.get(source)).toBe(base.get(source));
+        for (const source of ['stemOther', 'stemVocals', 'beat', 'amplitude', 'songLoudness', 'subBass', 'bass', 'lowMids', 'mids', 'highMids', 'treble', 'midsTreble'] as const) expect(heard.get(source)).toBe(0);
+    });
+
+    it('a muted route releases with its own release, then rests at exactly 0; the drive it fed rests too', () => {
+        const router = new AudioRouter();
+        const route = createAudioRoute({ enabled: true, source: 'stemBass', mode: 'level', target: 'symAxis', gain: 1, floor: 0, releaseMs: 100 });
+        router.update([route], EmptyFrame, stems, 16, true, events);
+        expect(router.drives.symAxis).toBeCloseTo(0.5);
+        const drums = { ...none, drums: true };
+        router.update([route], EmptyFrame, stems, 16, true, events, drums);
+        expect(router.drives.symAxis).toBeGreaterThan(0);
+        expect(router.drives.symAxis).toBeLessThan(0.5);
+        for (let i = 0; i < 200; i++) router.update([route], EmptyFrame, stems, 16, true, events, drums);
+        expect(router.drives.symAxis).toBe(0);
+        expect(router.values.get(route.id)).toBe(0);
     });
 });
