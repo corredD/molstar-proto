@@ -246,6 +246,15 @@ export function PerformHud({ app }: { app: VirusOnTheRockApp }) {
                     >
                         Random
                     </button>
+                    <button
+                        type='button'
+                        className='votr-alt-btn'
+                        disabled={!!state.loadingModel}
+                        title='Remove every loaded structure. The music, the routes and the preset stay.'
+                        onClick={() => { setVirusOpen(false); void app.clearScene(); }}
+                    >
+                        Clear scene
+                    </button>
                 </div>
                 {virusOpen && <div className='votr-c-pop votr-c-virus-pop' role='menu' aria-label='Loaded virus'>
                     <div>
