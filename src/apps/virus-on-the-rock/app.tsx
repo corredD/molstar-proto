@@ -34,7 +34,7 @@ import { areAnimationPropsEqual, type AnimationProps, type ObjectTransformModeNa
 import { RandomStructurePdbIds } from './random-structures';
 import { feedSongDetector, IcyTitleReader, SongChangeDetector, type SongChangeReason } from './song-change';
 import { BeatCycle } from './beat-cycle';
-import { clearScene } from './clear-scene';
+import { clearScene, deleteAllData } from './clear-scene';
 import { BackgroundBaseColor, CpuChannels, type CpuChannelTarget } from './cpu-channels';
 import { createCanvas3DChannelTarget } from './canvas3d-channel-target';
 import { patchIfChanged } from './state-patch';
@@ -900,6 +900,8 @@ export class VirusOnTheRockApp {
             return;
         }
         await this.startTitleReader();
+        // a Clear scene (or Random off) during the stream's header fetch must not get a model after it
+        if (!this.state.value.randomPerSong) return;
         await this.loadRandomModel();
     }
 
@@ -930,9 +932,24 @@ export class VirusOnTheRockApp {
         }
     }
 
+    /** the busy state of a load that does not set it itself: Clear scene and the load controls read it. Nested, the outer load owns it */
+    private async whileLoading(label: string, load: () => Promise<void>) {
+        if (this.state.value.loadingModel) return load();
+        this.patchState({ loadingModel: label });
+        try {
+            await load();
+        } finally {
+            this.patchState({ loadingModel: void 0 });
+        }
+    }
+
     async loadPdb(id: string, replaceCurrent = false) {
         const pdbId = id.trim();
         if (!pdbId) return;
+        await this.whileLoading(pdbId.toUpperCase(), () => this.loadPdbNow(pdbId, replaceCurrent));
+    }
+
+    private async loadPdbNow(pdbId: string, replaceCurrent: boolean) {
         this.restoreModeAfterMesoscale();
         const previousRefs = new Set(this.getAllStructures().map(structure => structure.cell.transform.ref));
         await this.viewer.loadPdb(pdbId);
@@ -949,6 +966,10 @@ export class VirusOnTheRockApp {
 
     async loadStructureFiles(files: File[]) {
         if (files.length === 0) return;
+        await this.whileLoading(files.length === 1 ? files[0].name : `${files.length} files`, () => this.loadStructureFilesNow(files));
+    }
+
+    private async loadStructureFilesNow(files: File[]) {
         this.restoreModeAfterMesoscale();
         const previousRefs = new Set(this.getAllStructures().map(structure => structure.cell.transform.ref));
         await this.viewer.loadFiles(files);
@@ -1128,26 +1149,15 @@ export class VirusOnTheRockApp {
      * on. Why: each PDB id from the loader stacks on the grid, and many of them exhaust the GPU's buffers.
      */
     clearScene() {
-        return clearScene({
+        // busy: the load controls are disabled meanwhile
+        return this.whileLoading('Clearing', () => clearScene({
             stopRandomPerSong: () => this.setRandomPerSong(false),
             cancelSync: () => { this.syncToken += 1; },
-            // every structure of the hierarchy, the cellPACK assemblies the parts are cut from too
-            structureRefs: () => this.viewer.plugin.managers.structure.hierarchy.current.structures.map(structure => structure.cell.transform.ref),
-            removeStructures: refs => this.removeStructures(refs),
-            pruneData: () => this.pruneDataWithoutStructures(),
-            deleteLeftovers: () => this.deleteAllData(),
+            deleteAllData: () => deleteAllData(this.viewer.plugin.state.data),
             restoreMode: () => this.restoreModeAfterMesoscale(),
-        });
-    }
-
-    /** every cell under the root: after a clear nothing of the scene is kept (a cellPACK part cut from a removed assembly stays otherwise) */
-    private async deleteAllData() {
-        const state = this.viewer.plugin.state.data;
-        const roots = state.tree.children.get(StateTransform.RootRef).toArray();
-        if (roots.length === 0) return;
-        const update = state.build();
-        for (const ref of roots) update.delete(ref);
-        await update.commit();
+            sync: () => this.syncSelectedStructure(),
+            resetCamera: () => this.resetCamera(),
+        }));
     }
 
     /** the downloads left with no structure under them: their parsed file is the bulk of a mesoscale example */
