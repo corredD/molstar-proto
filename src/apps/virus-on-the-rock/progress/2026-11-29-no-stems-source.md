@@ -58,11 +58,18 @@ first; one headed check at the end, close Chrome after. Never touch 1338 or `~/m
 - **Mode stays Hits** (coordinator's brief, scorer): the flux variants in `/tmp/votr-presets-clips/flux-variants.txt`:
   Onset(flux) in Hits 67/26 on angine, Level 58/8 and lower on four of five clips.
 - Listening to stems (mix muted) keeps the own source: a stem player means a model runs.
+- **Why Hits, not Level**: mode and threshold are the route's, shared by both sources; only the current mode keeps the
+  model-on route exact (Level with threshold 0.3 scored 60/11 but would change the model-on drums route).
 - A reset of the route's previous value when the read source changes: no spurious hit when the model comes or goes.
 
 ## Learned
 
-- Only 4 goldens move, not the 12 the flux-hpss lane counted: those counted the Level swap of the source for every run.
+- Only 4 goldens move, not the 12 the flux-hpss lane counted: its 12 were a swap of the source (7 of them only because the
+  harnesses select the route by `source === 'stemDrums'`, 5 real). Here the harnesses still select by the own source and the
+  route keeps the field, so the model-on runs are untouched (the model-on tests pass unchanged: that is the evidence).
+- clicksync copies the routes by `updateRoute` (a spread): the field stays, so its drums-only and full-preset rows (stems
+  off) now measure the flux path: kick to peak (heard) median 34 ms drums-only, 55 ms full, within the spec's bound.
+- `state.source` suppresses the onset spike when a user edits any route's source (a small change for every route).
 - Burst's route set is `getDefaultAudioRoutes` (audio-routing.ts), not the presets file; the Defaults button and
   `drumsOnly()` get the field too.
 - The scorer needed no change: its no-stems runs go through the manager with the model off.

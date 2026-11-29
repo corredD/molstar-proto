@@ -257,7 +257,7 @@ export function AudioRoutingCard({ app }: { app: VirusOnTheRockApp }) {
         <div className='vor-chip-row'>
             <button className='vor-chip' onClick={() => manager.setRoutes([...routes, createAudioRoute({ enabled: true, source: 'stemDrums', mode: 'onset', target: 'symAxis', gain: 1, floor: 0, releaseMs: 250 })])}>+ Add route</button>
             <button className='vor-chip' title='A traveling wave on instance positions. Its height is this route’s source — pick the stem on the new row. It moves even when Instance Beats is off.' onClick={() => manager.setRoutes([...routes, createAudioRoute({ enabled: true, source: 'stemDrums', mode: 'level', target: 'instanceWave', gain: 6, floor: 0, releaseMs: 280 })])}>+ Instance wave</button>
-            <button className='vor-chip' title='Kicks and bass notes (stem events) to the symmetry axes, the drums and bass levels standing in without them; other to the atoms, vocals to the illumination' onClick={() => manager.setRoutes(getDefaultAudioRoutes())}>Defaults</button>
+            <button className='vor-chip' title='Kicks and bass notes (stem events) to the symmetry axes, the drums (the flux onset with no stem model) and bass levels standing in without them; other to the atoms, vocals to the illumination' onClick={() => manager.setRoutes(getDefaultAudioRoutes())}>Defaults</button>
         </div>
         <AudioRoutingLibrary app={app} />
         <p className='vor-help'>

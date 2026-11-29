@@ -27,8 +27,9 @@ audio element ─► analyser (band envelopes, beat) ─► stems ─► router 
   section and song sources, Duck, what is heard). A model running, with or without live events, behind or not: the
   route's own source, exactly as before. The router gets one boolean for it (`stemModel`, the last argument, default true),
   from the manager once per tick; the frame the read source changes is no onset. Saved and loaded with the other fields
-  (left out when unset, an unknown source dropped). Drums & Bass Burst's drums route reads `onsetFlux` (Hits mode kept:
-  Level scored 58/8 on angine against 67/26 for Hits, with a lower hit rate on most clips).
+  (left out when unset, an unknown source dropped). Drums & Bass Burst's drums route reads `onsetFlux` (Hits mode kept: the
+  mode and the threshold are the route's, shared by both sources, so only the current mode keeps the model-on route exact;
+  and Level scored 58/8 on angine against 67/26 for Hits, a lower hit rate on four of five clips, 60/11 at threshold 0.3).
 - **Stem events** (stem-events, 2026-11-27). With a model that keeps up: kicks, snare/hats and bass notes found in the
   separated drums and bass by the worker, each a value 0–1 (its dBFS within 18 dB under its kind's loud level), read
   on the frame heard nearest to it (t − D, less the presented ring's frame quantization) and 0 on the others. Sources `Kick (stem events)`, `Snare/hats (stem events)`,
