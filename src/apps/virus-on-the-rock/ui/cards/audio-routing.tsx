@@ -201,7 +201,7 @@ export function AudioRoutingCard({ app }: { app: VirusOnTheRockApp }) {
                     <select className='vor-select' value={route.source} onChange={e => manager.updateRoute(route.id, { source: e.target.value as AudioRoute['source'] })}>
                         {AudioRouteSources.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
                     </select>
-                    <select className='vor-select vor-route-mode' value={route.mode} title={isStemEventSource(route.source) ? 'An event source is a hit already: Level and Hits both read its strength on the frame it is heard' : 'Level follows how loud the source is; Hits follows how much it just rose'} onChange={e => manager.updateRoute(route.id, { mode: e.target.value as AudioRoute['mode'] })}>
+                    <select className='vor-select vor-route-mode' value={route.mode} title={isStemEventSource(route.source) ? 'An event source is a hit already: Level and Hits both read its strength on the frame it is heard' : route.source === 'sectionRise' || route.source === 'sectionFall' ? 'A section source is a change already: Level and Hits read it the same' : 'Level follows how loud the source is; Hits follows how much it just rose'} onChange={e => manager.updateRoute(route.id, { mode: e.target.value as AudioRoute['mode'] })}>
                         <option value='level'>Level</option>
                         <option value='onset'>Hits</option>
                     </select>
@@ -227,6 +227,12 @@ export function AudioRoutingCard({ app }: { app: VirusOnTheRockApp }) {
                         <input type='range' min='0' max='20' step='0.1' value={route.gain} onChange={e => manager.updateRoute(route.id, { gain: parseFloat(e.target.value) })} />
                     </label>
                     <div className='vor-route-meter' title='What this route sends now'><i style={{ width: `${Math.min(100, value * 12.5)}%` }} /></div>
+                </div>
+                <div className='vor-route-row'>
+                    <label className='vor-route-gain' title='Attack: how long the rise takes (63 % of the way in this long); 0 is immediate, which a hit wants, and a held note swells in over 300-800 ms'>
+                        Attack {route.attackMs.toFixed(0)} ms
+                        <input type='range' min='0' max='2000' step='10' value={Math.min(2000, route.attackMs)} onChange={e => manager.updateRoute(route.id, { attackMs: parseFloat(e.target.value) })} />
+                    </label>
                 </div>
                 <div className='vor-route-row'>
                     <label className='vor-route-gain' title='Hit threshold: the source at or under it sends nothing; above it, the rest is spread over the full range'>
