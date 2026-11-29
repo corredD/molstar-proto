@@ -585,16 +585,16 @@ export const AudioReactivePresetDefinitions: readonly AudioReactivePresetDefinit
     {
         name: 'soft-focus',
         label: 'Soft Focus',
-        description: 'For music with no hard hits (ambient, classical, speech): everything follows the music slowly: the harmonic level (the held notes and pads, not the hits) sways the atoms, glows the surface, runs a wave over the copies, drifts the whole object and rocks the camera. Hard hits only touch the symmetry axes lightly.',
+        description: 'For music with no hard hits (ambient, classical, speech): everything follows the music slowly: the treble and mids sway the atoms, glow the surface and run a wave over the copies, the mids drift the whole object and rock the camera. Hard hits only touch the symmetry axes lightly.',
         analysis: BurstAnalysis,
         animation: BurstMotion,
         routes: () => [
             /** kynd's liquid reading: slow lags and no hard hits (Sawako videos, https://www.vice.com/en/article/watch-code-generated-watercolors-flow-over-tranquil-tunes/, seen 2026-11-25); TouchDesigner: a lag of 0.1-0.2 s for slow motion (https://yuazi.github.io/_y_usagewiki/touchdesigner/05_Connectivity_and_Shaders/Audio-Reactivity, seen 2026-11-28) */
-            createAudioRoute({ enabled: true, source: 'harmonic', mode: 'level', curve: 'log', target: 'wiggle', gain: 1.4, floor: 0.15, releaseMs: 500 }),
-            createAudioRoute({ enabled: true, source: 'harmonic', mode: 'level', curve: 'log', target: 'object', gain: 0.9, floor: 0, releaseMs: 500 }),
-            createAudioRoute({ enabled: true, source: 'harmonic', mode: 'level', curve: 'log', target: 'illumination', gain: 0.6, floor: 0, releaseMs: 500 }),
-            createAudioRoute({ enabled: true, source: 'harmonic', mode: 'level', curve: 'log', target: 'cameraRock', gain: 0.5, floor: 0, releaseMs: 500 }),
-            createAudioRoute({ enabled: true, source: 'harmonic', mode: 'level', curve: 'log', target: 'instanceWave', gain: 3, floor: 0, releaseMs: 800 }),
+            createAudioRoute({ enabled: true, source: 'midsTreble', mode: 'level', curve: 'log', target: 'wiggle', gain: 1.4, floor: 0.15, releaseMs: 500 }),
+            createAudioRoute({ enabled: true, source: 'mids', mode: 'level', curve: 'log', target: 'object', gain: 0.9, floor: 0, releaseMs: 500 }),
+            createAudioRoute({ enabled: true, source: 'midsTreble', mode: 'level', curve: 'log', target: 'illumination', gain: 0.6, floor: 0, releaseMs: 500 }),
+            createAudioRoute({ enabled: true, source: 'mids', mode: 'level', curve: 'log', target: 'cameraRock', gain: 0.5, floor: 0, releaseMs: 500 }),
+            createAudioRoute({ enabled: true, source: 'midsTreble', mode: 'level', curve: 'log', target: 'instanceWave', gain: 3, floor: 0, releaseMs: 800 }),
             ...hitRoutes('symAxis', 2.5, 400, 0.5),
         ],
     },
