@@ -99,14 +99,19 @@ export const DefaultEffectKnobs: Partial<AudioReactiveAnimationManagerValues> = 
  * with no stem model). Off in the core manager's defaults (lane lookahead-sync; Ludo to confirm)
  */
 export const DefaultAudioSync: Partial<AudioReactiveAnimationManagerValues> = { lookahead: true };
+/**
+ * The preset chips (lane presets, 2026-11-28): Drums & Bass Burst, the reference, then five that were scored on seven
+ * clips and two synthetic stretches (progress/2026-11-28-presets.md), then Full Spectrum, the one older preset that
+ * passed. The other presets stay in the shared list (the mesoscale explorer shows them) but not here
+ */
 export const FeaturedPresetNames: readonly AudioReactivePresetName[] = [
     'drums-bass-burst',
-    'subtle-drift',
-    'stem-drift',
-    'bass-spectrum',
-    'bass-groove-strong',
+    'heartbeat',
+    'club-pump',
+    'phrase-tour',
+    'soft-focus',
+    'spectral-garden',
     'full-spectrum',
-    'ambient-pulse',
 ];
 
 // LOD for large instanced structures (e.g. CellPack assemblies).
