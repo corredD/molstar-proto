@@ -51,7 +51,7 @@ export type AudioPresentedVisualization = { waveform: Float32Array<ArrayBuffer>,
 
 const Bands = DefaultAudioBandDefinitions;
 const BandCount = Bands.length;
-const ScalarSetSize = 6 + 3 * BandCount;
+const ScalarSetSize = 6 + 3 * BandCount + 3;
 // one ring entry's scalars, in this order
 const StampOffset = 0;
 const PlayingOffset = 1;
@@ -94,6 +94,9 @@ function writeScalarSet(out: Float64Array, o: number, s: AudioReactiveScalarSet<
         out[o + 6 + BandCount + b] = s.bandOnsets[key];
         out[o + 6 + 2 * BandCount + b] = s.bandProminence[key];
     }
+    out[o + 6 + 3 * BandCount] = s.onsetFlux;
+    out[o + 7 + 3 * BandCount] = s.percussive;
+    out[o + 8 + 3 * BandCount] = s.harmonic;
 }
 
 function readScalarSet(src: Float64Array, o: number, s: AudioReactiveScalarSet<DefaultAudioBandKey>) {
@@ -109,6 +112,9 @@ function readScalarSet(src: Float64Array, o: number, s: AudioReactiveScalarSet<D
         s.bandOnsets[key] = src[o + 6 + BandCount + b];
         s.bandProminence[key] = src[o + 6 + 2 * BandCount + b];
     }
+    s.onsetFlux = src[o + 6 + 3 * BandCount];
+    s.percussive = src[o + 7 + 3 * BandCount];
+    s.harmonic = src[o + 8 + 3 * BandCount];
 }
 
 /**

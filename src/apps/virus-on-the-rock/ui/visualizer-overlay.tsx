@@ -75,6 +75,7 @@ const RouteSourceColors: Partial<Record<AudioRoute['source'], string>> = {
     stemKick: '#ff5d52', stemSnare: '#ffd43b', stemBassNote: '#4c9aff',
     beat: '#ffd166', amplitude: '#f0f6fc', subBass: '#4dabf7', bass: '#56d4ff', lowMids: '#63e6be',
     mids: '#a9e34b', highMids: '#ffa94d', treble: '#ff8787', midsTreble: '#e599f7',
+    onsetFlux: '#ff922b', percussive: '#fa5252', harmonic: '#69db7c',
 };
 
 function buildWavePath(samples: ArrayLike<number>, x0: number, x1: number, centerY: number, amplitude: number) {

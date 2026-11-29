@@ -536,7 +536,7 @@ export const AudioReactivePresetDefinitions: readonly AudioReactivePresetDefinit
     {
         name: 'heartbeat',
         label: 'Heartbeat',
-        description: 'The all-rounder for any music: the kick and the beat burst the capsid along its symmetry axes; the mids and treble sway the atoms and glow the surface (a Log curve lifts quiet music), and the mids zoom the camera. The other instruments and the voice add to the sway and the glow when Stem Separation is on.',
+        description: 'The all-rounder for any music: the kick and the beat burst the capsid along its symmetry axes; the mids and treble sway the atoms and glow the surface (a Log curve lifts quiet music), and the mids zoom the camera. A sway locked to the tempo keeps time through a quiet passage (and rests where the beat is not steady). The other instruments and the voice add to the sway and the glow when Stem Separation is on.',
         analysis: BurstAnalysis,
         animation: BurstMotion,
         routes: () => [
@@ -547,6 +547,8 @@ export const AudioReactivePresetDefinitions: readonly AudioReactivePresetDefinit
             createAudioRoute({ enabled: true, source: 'midsTreble', mode: 'level', curve: 'log', target: 'illumination', gain: 0.5, floor: 0, releaseMs: 500 }),
             createAudioRoute({ enabled: true, source: 'stemVocals', mode: 'level', target: 'illumination', gain: 0.4, floor: 0, releaseMs: 400 }),
             createAudioRoute({ enabled: true, source: 'mids', mode: 'level', curve: 'log', target: 'cameraZoom', gain: 0.7, floor: 0, releaseMs: 500 }),
+            /** a sway locked to the tempo: it keeps time through a breakdown (the tempo is held when the kick drops out) and reads 0 where no steady beat is found (audio-tempo.ts) */
+            createAudioRoute({ enabled: true, source: 'beatLfo1', mode: 'level', target: 'wiggle', gain: 0.6, floor: 0, releaseMs: 80 }),
         ],
     },
     {
@@ -569,13 +571,17 @@ export const AudioReactivePresetDefinitions: readonly AudioReactivePresetDefinit
     {
         name: 'phrase-tour',
         label: 'Phrase Tour',
-        description: 'The camera leads: it turns with the mids and treble, zooms with the mids, and turns an eighth of a turn on every 16th hit (kick, bass note or beat); the hues turn with the mids and treble; the kick and the beat burst the symmetry axes; the mids and treble shimmer the atoms.',
+        description: 'The camera leads: it turns with the mids and treble, zooms with the mids, turns an eighth of a turn on the first beat of every fourth bar once a steady tempo is found (before that, on every 16th hit: kick, bass note or beat), and turns once more at each section (the last 1.5 s louder than the last 12 s: a build or a drop); the hues turn with the mids and treble, and once more through each section; the kick and the beat burst the symmetry axes; the mids and treble shimmer the atoms.',
         analysis: BurstAnalysis,
         animation: BurstMotion,
         routes: () => [
             /** big changes on phrases, not on every beat (DJ phrasing, https://cursa.app/en/page/dj-mixing-foundations-bars-phrasing-and-starting-on-the-one, seen 2026-11-25; Synesthesia Intensity, https://app.synesthesia.live/docs/ssf/audio_uniforms.html, seen 2026-11-28) */
             ...hitRoutes('symAxis', 3.5, 250),
+            /** a section (the loudness over the last 1.5 s against the last 12 s): one turn of the camera on the rise, the hues turn through it; the Hit threshold 0.4 lets the rise end well before the next drop, so it re-arms */
+            /** the step on the bar (a tempo lock) or on every 16th hit (none) */
             ...hitRoutes('cameraStep', 1, 120),
+            createAudioRoute({ enabled: true, source: 'sectionRise', mode: 'level', target: 'cameraStepEach', gain: 1, floor: 0, releaseMs: 300, threshold: 0.4 }),
+            createAudioRoute({ enabled: true, source: 'sectionRise', mode: 'level', target: 'colorSpectrum', gain: 1, floor: 0, releaseMs: 4000, attackMs: 400 }),
             createAudioRoute({ enabled: true, source: 'midsTreble', mode: 'level', curve: 'log', target: 'cameraSpin', gain: 0.5, floor: 0.08, releaseMs: 500 }),
             createAudioRoute({ enabled: true, source: 'mids', mode: 'level', curve: 'log', target: 'cameraZoom', gain: 0.8, floor: 0, releaseMs: 500 }),
             createAudioRoute({ enabled: true, source: 'midsTreble', mode: 'level', curve: 'log', target: 'colorSpectrum', gain: 0.6, floor: 0, releaseMs: 500 }),
@@ -585,29 +591,30 @@ export const AudioReactivePresetDefinitions: readonly AudioReactivePresetDefinit
     {
         name: 'soft-focus',
         label: 'Soft Focus',
-        description: 'For music with no hard hits (ambient, classical, speech): everything follows the music slowly: the treble and mids sway the atoms, glow the surface and run a wave over the copies, the mids drift the whole object and rock the camera. Hard hits only touch the symmetry axes lightly.',
+        description: 'For music with no hard hits (ambient, classical, speech): everything follows the music slowly (it swells in over a few tenths of a second, never snaps): the treble and mids sway the atoms, glow the surface and run a wave over the copies, the mids drift the whole object and rock the camera. Hard hits only touch the symmetry axes lightly.',
         analysis: BurstAnalysis,
         animation: BurstMotion,
         routes: () => [
             /** kynd's liquid reading: slow lags and no hard hits (Sawako videos, https://www.vice.com/en/article/watch-code-generated-watercolors-flow-over-tranquil-tunes/, seen 2026-11-25); TouchDesigner: a lag of 0.1-0.2 s for slow motion (https://yuazi.github.io/_y_usagewiki/touchdesigner/05_Connectivity_and_Shaders/Audio-Reactivity, seen 2026-11-28) */
-            createAudioRoute({ enabled: true, source: 'midsTreble', mode: 'level', curve: 'log', target: 'wiggle', gain: 1.4, floor: 0.15, releaseMs: 500 }),
-            createAudioRoute({ enabled: true, source: 'mids', mode: 'level', curve: 'log', target: 'object', gain: 0.9, floor: 0, releaseMs: 500 }),
-            createAudioRoute({ enabled: true, source: 'midsTreble', mode: 'level', curve: 'log', target: 'illumination', gain: 0.6, floor: 0, releaseMs: 500 }),
-            createAudioRoute({ enabled: true, source: 'mids', mode: 'level', curve: 'log', target: 'cameraRock', gain: 0.5, floor: 0, releaseMs: 500 }),
-            createAudioRoute({ enabled: true, source: 'midsTreble', mode: 'level', curve: 'log', target: 'instanceWave', gain: 3, floor: 0, releaseMs: 800 }),
+            createAudioRoute({ enabled: true, source: 'midsTreble', mode: 'level', curve: 'log', target: 'wiggle', gain: 1.4, floor: 0.15, releaseMs: 500, attackMs: 400 }),
+            createAudioRoute({ enabled: true, source: 'mids', mode: 'level', curve: 'log', target: 'object', gain: 0.9, floor: 0, releaseMs: 500, attackMs: 400 }),
+            createAudioRoute({ enabled: true, source: 'midsTreble', mode: 'level', curve: 'log', target: 'illumination', gain: 0.6, floor: 0, releaseMs: 500, attackMs: 400 }),
+            createAudioRoute({ enabled: true, source: 'mids', mode: 'level', curve: 'log', target: 'cameraRock', gain: 0.5, floor: 0, releaseMs: 500, attackMs: 400 }),
+            createAudioRoute({ enabled: true, source: 'midsTreble', mode: 'level', curve: 'log', target: 'instanceWave', gain: 3, floor: 0, releaseMs: 800, attackMs: 500 }),
             ...hitRoutes('symAxis', 2.5, 400, 0.5),
         ],
     },
     {
         name: 'spectral-garden',
         label: 'Spectral Garden',
-        description: 'Melody and colour: the mids and treble run a wave over the copies and turn the hues, the kick and the beat make the surface breathe along its normal, the voice lights it (with Stem Separation on), the mids and treble sway the atoms and turn the camera slowly.',
+        description: 'Melody and colour: the mids and treble run a wave over the copies, the pitch of the melody turns the hues, the kick and the beat make the surface breathe along its normal, the voice lights it (with Stem Separation on), the mids and treble sway the atoms and turn the camera slowly.',
         analysis: BurstAnalysis,
         animation: BurstMotion,
         routes: () => [
             /** Synesthesia: level for the sustained, hits for the accent, a clock that runs faster when loud (https://app.synesthesia.live/docs/ssf/audio_uniforms.html, seen 2026-11-28); the camera spin is that clock */
             createAudioRoute({ enabled: true, source: 'midsTreble', mode: 'level', curve: 'log', target: 'instanceWave', gain: 4, floor: 0, releaseMs: 600 }),
-            createAudioRoute({ enabled: true, source: 'midsTreble', mode: 'level', curve: 'log', target: 'colorSpectrum', gain: 0.8, floor: 0, releaseMs: 800 }),
+            /** the hue follows the melody: the pitch reads 0.2 an octave, so a gain of 2.5 is 0.5 drive an octave, an eighth of a turn (the hue is a quarter turn per unit of drive, less per 20 Å cell); it glides up over 250 ms and down over 800 */
+            createAudioRoute({ enabled: true, source: 'dominantFrequency', mode: 'level', target: 'colorSpectrum', gain: 2.5, floor: 0, releaseMs: 800, attackMs: 250 }),
             ...hitRoutes('instanceNormal', 2, 250),
             createAudioRoute({ enabled: true, source: 'stemVocals', mode: 'level', target: 'illumination', gain: 0.6, floor: 0, releaseMs: 400 }),
             createAudioRoute({ enabled: true, source: 'midsTreble', mode: 'level', curve: 'log', target: 'illumination', gain: 0.4, floor: 0, releaseMs: 500 }),
@@ -621,7 +628,7 @@ function toRouteSource(source: AudioReactiveSourceName): AudioRouteSource | unde
     switch (source) {
         case 'off': return undefined;
         case 'peakAmplitude': case 'mix': return 'amplitude';
-        case 'dominantFrequency': return 'midsTreble';
+        case 'dominantFrequency': return 'dominantFrequency';
         default: return source;
     }
 }
