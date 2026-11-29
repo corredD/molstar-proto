@@ -62,6 +62,9 @@ bars and waveform follow the drums; add bass → bass notes join; all off → as
 
 ### Size
 
+Brief: ~80 production lines for step 2. Done: 81 added, 36 removed in production files (`git diff --numstat`): routing +30 (the
+table moved here), the stem player +11, the manager +26, the overlay +6, the wave lines net -17. Tests about 230 lines.
+
 Step 1: the script ~250 lines (tooling, not counted). Step 2: ~80 production lines. A timing fix, if any: unknown,
 record it.
 
@@ -80,7 +83,25 @@ record it.
   tap's block rms and walked back to the attack's start; best lag per 30 s window (the route's value at onset + lag, 5 ms steps),
   per-minute medians, drift, steps, separator lost/late/headroom; `--seek2` starts a later play mid-song, `--in` re-analyses a run.
 
+- Step 2, one commit a cause (`git log origin/virus-on-the-rock..`): `AudioRouter.update` takes the stems heard on their own and a
+  route whose source is not heard (another stem, a band, the beat, the loudness) takes the not-heard path (releases, rests at
+  exactly 0); `routeSourceStem`/`isRouteHeard` moved to `audio-routing.ts` (one table, the wave lines import it);
+  `StemPlayer.mutesMixAt(t)`; the manager passes the listened stems from the first chunk's heard time; a silent analyser on the
+  stem gains feeds the bars and the waveform while the mix is muted; the overlay's ring pulse (mix loudness, beat, bass) is not drawn
+  while a speaker is on; specs (routing rule 7, ui, features, core-changes).
+
 ## Decided
+
+- **The rule is keyed to "the mix is muted", not to the toggle** (advisor, 2026-11-28): the stem player mutes the mix from the first
+  stem chunk's heard time (D after the click, 25 s here); until then the mix is what you hear, so its routes stay live. A hole the
+  model lost keeps the mix muted and the routes at rest. `StemPlayer.mutesMixAt` is the one signal for both.
+- **Reuse the router's `active` path** (advisor): a muted route releases with its own release and snaps to 0 below the cutoff; no
+  new state; the argument is last and optional, so every existing call and golden is unchanged.
+- **Bars and waveform: an analyser on the stem player's gains** (advisor; the brief's default), not hidden. Cheap (one silent node,
+  buffers allocated with the analyser config, nothing per frame) and in time (the stems play at heard time). It fixes the spectrum
+  and the waveform only; the overlay also reads `frame.mix`, `beatIntensity` and the bass band (they come from the mix's analysis),
+  so the ring's pulse is not drawn while a speaker is on (Ludo can say if he would rather keep the ring pulsing).
+- **Measurement method**: the headline is the best lag per 30 s window, not the per-onset nearest peak (see Learned).
 
 ## Learned
 
@@ -113,6 +134,19 @@ the song's attack shapes in the detector rather than a clock that starts again w
 the two are not told apart to better than +-10 ms, and either way it stays inside one frame and does not accumulate across plays.
 The separator loses about 5 s at start-up in every run (the first minute: lost 5.3 s, late 5.1 s; once after, -1.8 s of headroom
 at minute 1 to 2 under load) and rests after.
+
+### Step 2: after the fix (same run, same machine; output latency reported 32 ms this time, 40 ms before)
+
+| | before | after |
+|---|---|---|
+| frames with a value, routes of what is not heard (drums speaker on, after the first 30 s of each play): stemBassNote, stemOther, stemVocals | 7786, 7901, 7742 of 9008 (86-88 %) | 0, 0, 0 of 9686 |
+| stemKick -> symAxis, best lag per 30 s window, median | -15 ms | +10 ms (the clock reported 32 ms of output latency, 8 ms less than before: the lag follows it) |
+| drift pooled over two plays | 0.0 ms/min | 0.1 ms/min |
+| windowed drift per play | -2.3, -2.9 ms/min | -2.7, -0.8 ms/min |
+| largest step between minutes | 5.5 ms | 7.2 ms |
+
+The routes of the drums keep their lag; only the routes of what is not heard changed. Not tried in a browser: the bars and the
+waveform with a speaker on (the manager spec proves they read the heard analyser; Ludo checks on 1355).
 
 What is left open outside this lane: the page ran at 65 ms a frame in these runs (a heavy scene on a loaded machine). A screen
 that moves at 15 fps shows a kick up to 65 ms late and holds it, which is a plausible part of "did not look in sync"; clicksync
