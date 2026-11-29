@@ -203,4 +203,113 @@ describe('AudioReactiveAnimationManager ports', () => {
         for (const [t, h] of heard) expect([t, h]).toEqual([t, t >= changedAt + frameS + 2 - 1e-9]);
         manager.dispose();
     });
+
+    describe('heardInMs', () => {
+        /** a manager on a fake context and a fake clock, the element unpaused by play(); ticks at 60 fps */
+        function setup(params: Parameters<AudioReactiveAnimationManager['setParams']>[0], readyState?: number) {
+            let now = 0, frame = 0;
+            const node = () => ({ connect() { }, disconnect() { } });
+            const ctx = {
+                sampleRate: 48_000, currentTime: 0, state: 'running', destination: node(),
+                createAnalyser: () => ({
+                    ...node(), fftSize: 2048, smoothingTimeConstant: 0, get frequencyBinCount() { return 1024; },
+                    getFloatTimeDomainData(out: Float32Array) { for (let i = 0; i < out.length; i++) out[i] = i % 2 ? 0.1 : -0.1; },
+                    getByteFrequencyData(out: Uint8Array) { out.fill(0); },
+                }),
+                createMediaElementSource: node,
+                createDelay: () => ({ ...node(), delayTime: { value: 0, setValueAtTime(v: number) { this.value = v; } } }),
+                createGain: () => ({ ...node(), gain: { value: 1 } }),
+                resume: async () => { }, suspend: async () => { }, close: async () => { },
+            };
+            const ports: AudioReactivePorts = { createContext: () => ctx as unknown as AudioContext, outputClock: () => ({ now: () => now, latency: () => 0 }) };
+            const audio = {
+                src: 'fake://song', paused: true, ended: false, currentTime: 0, readyState,
+                play: async () => { audio.paused = false; }, pause: () => { audio.paused = true; }, removeAttribute() { }, load() { },
+            };
+            const manager = new AudioReactiveAnimationManager({} as ConstructorParameters<typeof AudioReactiveAnimationManager>[0], ports);
+            manager.state.audioPlayer.next(audio as unknown as HTMLAudioElement);
+            manager.setParams(params);
+            const emitted: number[] = [];
+            const sub = manager.state.status.subscribe(s => emitted.push(s.heardInMs));
+            /** ticks for `seconds`, the clock at k / 60 (not exact in binary); returns [time, heardInMs] per tick */
+            const run = (seconds: number) => {
+                const out: [number, number][] = [];
+                for (const end = frame + Math.round(seconds * 60); frame < end;) {
+                    now = ++frame / 60;
+                    ctx.currentTime = now;
+                    manager.tick(now * 1000);
+                    out.push([now, manager.state.status.value.heardInMs]);
+                }
+                return out;
+            };
+            const dispose = () => { sub.unsubscribe(); manager.dispose(); };
+            return { manager, audio, emitted, run, dispose, now: () => now };
+        }
+
+        it('delay 25 s, play: about 25 000, falling in 100 ms steps to 0 at the primed time (rounded up: 0 is heard)', async () => {
+            const t = setup({ lookahead: true, stemDelaySeconds: 25 });
+            t.run(424 / 60); // loaded, not playing; primed at frame 425, where (now + 25) - now is one ulp over 25
+            expect(t.emitted.every(ms => ms === 0)).toBe(true);
+            await t.manager.play();
+            const ticks = t.run(26);
+            const primedAt = ticks[0][0] + 25; // primed on the first tick that sees the element playing
+            expect(ticks[0][1]).toBe(25_000); // one ulp over 25 s is not 25 100
+            for (const [now, ms] of ticks) {
+                expect(ms % 100).toBe(0);
+                const left = Math.max(0, (primedAt - now) * 1000);
+                expect([now, ms >= left - 1e-6 && ms < left + 100]).toEqual([now, true]);
+                expect([now, ms === 0]).toEqual([now, now >= primedAt - 1e-9]);
+            }
+            // a pause reads 0 (not playing)
+            t.audio.paused = true;
+            t.run(0.1);
+            expect(t.manager.state.status.value.heardInMs).toBe(0);
+            t.dispose();
+        });
+
+        it('delay 0 (no lookahead, no model): always 0', async () => {
+            const t = setup({ lookahead: false });
+            await t.manager.play();
+            expect(t.run(1).every(([, ms]) => ms === 0)).toBe(true);
+            expect(t.emitted.every(ms => ms === 0)).toBe(true);
+            t.dispose();
+        });
+
+        it('emitted on change, at most once per 100 ms step, and no more emissions than the 32 ms throttle with delay 0', async () => {
+            const count = async (params: Parameters<AudioReactiveAnimationManager['setParams']>[0]) => {
+                const t = setup(params);
+                await t.manager.play();
+                t.run(1); // into the priming
+                t.emitted.length = 0;
+                t.run(1);
+                const changes = t.emitted.filter((ms, i) => i > 0 && ms !== t.emitted[i - 1]);
+                const total = t.emitted.length;
+                t.dispose();
+                return { changes, total };
+            };
+            const primed = await count({ lookahead: true, stemDelaySeconds: 25 });
+            // 10 steps of 100 ms in 1 s (an edge may land at either end), each 100 lower than the last
+            expect(primed.changes.length).toBeGreaterThanOrEqual(9);
+            expect(primed.changes.length).toBeLessThanOrEqual(11);
+            primed.changes.forEach((ms, i) => { if (i > 0) expect(primed.changes[i - 1] - ms).toBe(100); });
+            const baseline = await count({ lookahead: false });
+            expect(primed.total).toBeLessThanOrEqual(baseline.total + 1);
+        });
+
+        it('a stream that buffers (readyState < HAVE_FUTURE_DATA) after play holds the priming: the music is heard D after its data comes', async () => {
+            const t = setup({ lookahead: true, stemDelaySeconds: 25 }, 0);
+            await t.manager.play();
+            const buffering = t.run(3);
+            expect(buffering.every(([, ms]) => ms === 25_000)).toBe(true); // the line is fed silence: the bar waits
+            t.audio.readyState = 4;
+            const dataAt = t.now(); // the last tick that held: the data came after it
+            const ticks = t.run(26);
+            for (const [now, ms] of ticks) expect([now, ms === 0]).toEqual([now, now >= dataAt + 25 - 1e-9]);
+            // the data came: a later stall does not hold a line that holds sound
+            t.audio.readyState = 2;
+            t.run(0.1);
+            expect(t.manager.state.status.value.heardInMs).toBe(0);
+            t.dispose();
+        });
+    });
 });
