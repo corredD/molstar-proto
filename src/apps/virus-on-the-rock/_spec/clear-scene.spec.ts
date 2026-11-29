@@ -13,6 +13,7 @@ function makePorts(refs: string[], log: string[]): ClearScenePorts {
         structureRefs: () => { log.push('refs'); return refs; },
         removeStructures: async removed => { log.push(`remove:${removed.join(',')}`); },
         pruneData: async () => { log.push('prune'); },
+        deleteLeftovers: async () => { log.push('leftovers'); },
         restoreMode: () => { log.push('restore-mode'); },
     };
 }
@@ -21,13 +22,13 @@ describe('clearScene', () => {
     it('turns Random off first, removes every structure in one call, restores the mode last', async () => {
         const log: string[] = [];
         await clearScene(makePorts(['a', 'b'], log));
-        expect(log).toEqual(['random-off', 'cancel-sync', 'refs', 'remove:a,b', 'restore-mode']);
+        expect(log).toEqual(['random-off', 'cancel-sync', 'refs', 'remove:a,b', 'leftovers', 'restore-mode']);
     });
 
     it('prunes the leftover downloads when no structure is left', async () => {
         const log: string[] = [];
         await clearScene(makePorts([], log));
-        expect(log).toEqual(['random-off', 'cancel-sync', 'refs', 'prune', 'restore-mode']);
+        expect(log).toEqual(['random-off', 'cancel-sync', 'refs', 'prune', 'leftovers', 'restore-mode']);
     });
 
     it('waits for Random to stop before it reads the structures', async () => {

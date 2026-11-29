@@ -1135,8 +1135,19 @@ export class VirusOnTheRockApp {
             structureRefs: () => this.viewer.plugin.managers.structure.hierarchy.current.structures.map(structure => structure.cell.transform.ref),
             removeStructures: refs => this.removeStructures(refs),
             pruneData: () => this.pruneDataWithoutStructures(),
+            deleteLeftovers: () => this.deleteAllData(),
             restoreMode: () => this.restoreModeAfterMesoscale(),
         });
+    }
+
+    /** every cell under the root: after a clear nothing of the scene is kept (a cellPACK part cut from a removed assembly stays otherwise) */
+    private async deleteAllData() {
+        const state = this.viewer.plugin.state.data;
+        const roots = state.tree.children.get(StateTransform.RootRef).toArray();
+        if (roots.length === 0) return;
+        const update = state.build();
+        for (const ref of roots) update.delete(ref);
+        await update.commit();
     }
 
     /** the downloads left with no structure under them: their parsed file is the bulk of a mesoscale example */

@@ -16,6 +16,8 @@ export type ClearScenePorts = {
     removeStructures(refs: string[]): Promise<void>,
     /** removes the downloads left with no structure under them */
     pruneData(): Promise<void>,
+    /** deletes what is still under the root (the cellPACK parts a remove leaves, a download): the scene holds no data */
+    deleteLeftovers(): Promise<void>,
     /** gives back the representation mode a mesoscale example switched */
     restoreMode(): void,
 };
@@ -31,5 +33,6 @@ export async function clearScene(ports: ClearScenePorts) {
     const refs = ports.structureRefs();
     if (refs.length > 0) await ports.removeStructures(refs);
     else await ports.pruneData();
+    await ports.deleteLeftovers();
     ports.restoreMode();
 }
