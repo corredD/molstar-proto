@@ -243,6 +243,15 @@ export function AudioRoutingCard({ app }: { app: VirusOnTheRockApp }) {
                         <input type='checkbox' checked={route.standIn} onChange={e => manager.updateRoute(route.id, { standIn: e.target.checked })} /> Stand-in
                     </label>
                 </div>
+                <div className='vor-route-row'>
+                    <label title='The source this route reads while no stem model runs (separation off, or the model not ready); with a model running it reads its own source'>
+                        No stems:{' '}
+                        <select className='vor-select' value={route.noStemsSource ?? ''} aria-label='Source while no stem model runs' onChange={e => manager.updateRoute(route.id, { noStemsSource: e.target.value === '' ? undefined : e.target.value as AudioRoute['source'] })}>
+                            <option value=''>same</option>
+                            {AudioRouteSources.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+                        </select>
+                    </label>
+                </div>
             </div>;
         })}
         <div className='vor-chip-row'>
