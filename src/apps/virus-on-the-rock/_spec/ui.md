@@ -38,6 +38,7 @@ inputs below."
 - Play Current / Pause Current (disabled until loaded).
 - Warning when the analysis reads silence for 2 s while playing (CORS).
 - Help on the stream, the fallback and autoplay.
+- "Tempo: NNN BPM" (a help line, tempo-bar, 2026-11-29) once a steady beat is locked (confidence ≥ 0.3 and the pulses on the beat grid); nothing otherwise, so ragtime, rubato and ambient music show none.
 
 **Stem Separation.**
 - Chips Off, Spleeter 4-stem, HTDemucs, SCNet.
@@ -54,16 +55,17 @@ inputs below."
 - Missing: provider (WebGPU / WASM).
 
 **Audio Routing.** One block per route:
-- Enabled, Source, Mode (Level / Hits), ×. The Source select lists every `AudioRouteSources` label, the last three "Onset (flux)", "Percussive level", "Harmonic level" (no stems needed).
-- → Target, Curve (Linear / Log / Exp).
+- Enabled, Source, Mode (Level / Hits), ×. Sources end with Beat LFO (1/1), (1/2), (1/4) (a cosine on the tempo's phase, 1 on the beat, once per 1, 2 or 4 beats) and Bar phase (4 beats) (a sawtooth 0–1 over the counted bar); all four read 0 without a tempo lock; then "Onset (flux)", "Percussive level", "Harmonic level" (no stems needed).
+- → Target (the last: Camera step (every rise)), Curve (Linear / Log / Exp). Source labels added: Pitch (dominant frequency), Loudness (vs. the song, soft), Section (rise), Section (fall). Sources end with Beat LFO (1/1), (1/2), (1/4) and Bar phase (4 beats) (all four read 0 without a tempo lock).
 - Who: "the whole view" for camera, opacity, clip, background, step, duck; otherwise a level (All, Model, Entity,
   Instance, Chain; + Residue, Atom for wiggle, illumination, spectrum), a choice, and ◎ (from the selection).
 - Gain 0–20, step 0.1; a live meter, full at 8.
 - Hit threshold 0–0.95, step 0.05 (title: "Hit threshold: the source at or under it sends nothing; above it, the rest is
   spread over the full range"); Stand-in checkbox (title: "Only while no stem events arrive (no model, or the model
   falling behind)"). The Mode select's title on an event source: "An event source is a hit already: Level and Hits
-  both read its strength on the frame it is heard".
-- Missing: floor and release. **Mismatch**: an imported gain above 20 shows the slider pinned.
+  both read its strength on the frame it is heard"; on a Section source: "A section source is a change already: Level and Hits read it the same".
+- Attack 0–2000 ms, step 10 (title: "Attack: how long the rise takes (63 % of the way in this long); 0 is immediate, which a hit wants, and a held note swells in over 300-800 ms"), above the Hit threshold.
+- Missing: floor and release. **Mismatch**: an imported gain above 20, or an imported attack above 2000 ms, shows the slider pinned.
 - Buttons: + Add route (drums hits → symmetry axes, gain 1), + Instance wave (drums → wave, gain 6), Defaults.
 - Library: Name ("My routing"), Save, Saved… (Saved in this browser; Inspired by acclaimed audio-visual works), Delete
   (not for built-in), Export, Import.

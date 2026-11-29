@@ -7,7 +7,7 @@
 import { Vec3 } from '../../../mol-math/linear-algebra/3d/vec3';
 import { Color } from '../../../mol-util/color';
 import { ValueCell } from '../../../mol-util/value-cell';
-import { getAudioReactivePreset } from '../../../mol-plugin-state/helpers/audio-reactive-presets';
+import { getAudioReactivePreset, getPresetRoutes } from '../../../mol-plugin-state/helpers/audio-reactive-presets';
 import { kickTrack, runAudioPipeline } from '../../../mol-plugin-state/manager/_spec/audio-pipeline-helper';
 import { createAudioRoute } from '../../../mol-plugin-state/manager/audio-routing';
 import { CpuChannelDrives, CpuChannelRenderObject, CpuChannels, CpuChannelTarget } from '../cpu-channels';
@@ -37,7 +37,7 @@ class FakeTarget implements CpuChannelTarget {
 }
 
 function zeroDrives(): CpuChannelDrives {
-    return { clipPosition: 0, clipSize: 0, cameraZoom: 0, cameraSpin: 0, cameraRock: 0, cameraStep: 0, background: 0, opacity: 0 };
+    return { clipPosition: 0, clipSize: 0, cameraZoom: 0, cameraSpin: 0, cameraRock: 0, cameraStep: 0, cameraStepEach: 0, background: 0, opacity: 0 };
 }
 
 function setup() {
@@ -45,12 +45,14 @@ function setup() {
     const drives = zeroDrives();
     const clock = { now: T };
     const clip = { enabled: false, scale: 1 };
+    const bars = { value: -1 };
     const channels = new CpuChannels({
         drives: () => drives,
         clipEnabled: () => clip.enabled,
         clipScale: () => clip.scale,
         now: () => clock.now,
         target,
+        bars: () => bars.value,
     });
     /** `n` frames, `ms` apart */
     const frames = (n: number, ms = 100) => {
@@ -59,7 +61,7 @@ function setup() {
             channels.update();
         }
     };
-    return { target, drives, clock, clip, channels, frames };
+    return { target, drives, clock, clip, bars, channels, frames };
 }
 
 function renderObject(alpha = 1): CpuChannelRenderObject & { values: { alpha: ValueCell<number> } } {
@@ -130,7 +132,7 @@ describe('cpu channels', () => {
             expect(target.angle).toBeCloseTo(0, 5);
         });
 
-        it('steps the camera a quarter turn on every 16th rise of its drive, eased over 1.6 s', () => {
+        it('steps the camera a quarter turn on every 16th rise of its drive, eased over 1.6 s (no tempo lock, no section: the old step)', () => {
             const { target, drives, frames } = setup();
             const rise = () => {
                 drives.cameraStep = 1;
@@ -149,6 +151,100 @@ describe('cpu channels', () => {
             rise();
             frames(20);
             expect(target.angle).toBeCloseTo(Math.PI / 2, 5);
+        });
+
+        it('with a tempo lock the step counts bars: the turn starts on the frame bar 4 begins, rises are not counted', () => {
+            const { target, drives, bars, frames } = setup();
+            drives.cameraStep = 0.5;
+            // the lock comes at bar 0 (no turn), a bar is 2 s
+            bars.value = 0;
+            frames(1);
+            for (let b = 1; b <= 3; b++) {
+                frames(19);
+                bars.value = b;
+                frames(1);
+            }
+            frames(19);
+            expect(target.calls).not.toContain('setCameraPosition');
+            // bar 4 starts: the camera moves on that very frame
+            bars.value = 4;
+            frames(1);
+            expect(target.calls).toContain('setCameraPosition');
+            expect(target.angle).toBeGreaterThan(0);
+            frames(16);
+            expect(target.angle).toBeCloseTo(Math.PI / 4, 5);
+            // rises of the drive count for nothing while locked
+            for (let i = 0; i < 20; i++) { drives.cameraStep = 1; frames(1); drives.cameraStep = 0; frames(4); }
+            frames(20);
+            expect(target.angle).toBeCloseTo(Math.PI / 4, 5);
+        });
+
+        it('with a tempo lock and the route off (no drive), the bars turn nothing; the lock lost, rises count again', () => {
+            const { target, drives, bars, frames } = setup();
+            bars.value = 0;
+            frames(1);
+            for (let b = 1; b <= 8; b++) { bars.value = b; frames(20); }
+            expect(target.calls).not.toContain('setCameraPosition');
+            bars.value = -1;
+            frames(1);
+            const rise = () => { drives.cameraStep = 1; frames(1); drives.cameraStep = 0; frames(4); };
+            for (let i = 0; i < 16; i++) rise();
+            frames(20);
+            expect(target.angle).toBeCloseTo(Math.PI / 4, 5);
+        });
+
+        it('with a tempo lock, a route switched off stops the turns (after 2.5 s)', () => {
+            const { target, drives, bars, frames } = setup();
+            drives.cameraStep = 1;
+            bars.value = 0;
+            frames(1);
+            for (let b = 1; b <= 3; b++) { bars.value = b; frames(20); }
+            drives.cameraStep = 0;
+            frames(30);
+            for (let b = 4; b <= 12; b++) { bars.value = b; frames(20); }
+            expect(target.calls).not.toContain('setCameraPosition');
+        });
+
+        it('Camera step (every rise) turns the camera on each rise of its drive, and rests between', () => {
+            const { target, drives, frames } = setup();
+            drives.cameraStepEach = 1;
+            frames(1);
+            drives.cameraStepEach = 0;
+            frames(20);
+            expect(target.angle).toBeCloseTo(Math.PI / 4, 5);
+            // a held drive is one rise; resting it re-arms
+            drives.cameraStepEach = 1;
+            frames(30);
+            drives.cameraStepEach = 0;
+            frames(20);
+            expect(target.angle).toBeCloseTo(Math.PI / 2, 5);
+            frames(30);
+            expect(target.angle).toBeCloseTo(Math.PI / 2, 5);
+        });
+
+        it('Phrase Tour on a quiet-loud-quiet-loud tone: the camera turns once at each drop, not at the start, and rests between', () => {
+            const sr = 44100, level = [0.05, 0.5, 0.05, 0.5];
+            const samples = new Float32Array(sr * 80);
+            for (let i = 0; i < samples.length; i++) samples[i] = level[Math.floor(i / (20 * sr))] * Math.sin(2 * Math.PI * 440 * i / sr);
+            const preset = getAudioReactivePreset('phrase-tour');
+            const trace = runAudioPipeline({ name: 'drops', sampleRate: sr, samples }, getPresetRoutes(preset), { analysis: preset.analysis, beatThreshold: 1.1, frameMs: 1000 / 60 });
+            const { target, drives, frames } = setup();
+            const turns: number[] = [];
+            let still = 1000;
+            for (let i = 0; i < trace.count; i++) {
+                drives.cameraStep = trace.drives.cameraStep[i];
+                drives.cameraStepEach = trace.drives.cameraStepEach[i];
+                target.calls.length = 0;
+                // the camera spin and rock are not under test: only the step moves, so any position call is a turn
+                drives.cameraSpin = 0;
+                drives.cameraRock = 0;
+                frames(1, 1000 / 60);
+                if (target.calls.includes('setCameraPosition')) { if (still > 120) turns.push(trace.timeMs[i] / 1000); still = 0; } else still++;
+            }
+            expect(turns).toHaveLength(2);
+            expect(turns[0]).toBeGreaterThan(20); expect(turns[0]).toBeLessThan(23);
+            expect(turns[1]).toBeGreaterThan(60); expect(turns[1]).toBeLessThan(63);
+            expect(target.angle).toBeCloseTo(Math.PI / 2, 3);
         });
 
         it('counts rises within 400 ms of the last counted one only once', () => {

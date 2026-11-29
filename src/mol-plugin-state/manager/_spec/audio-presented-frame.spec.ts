@@ -39,6 +39,42 @@ function filled(n: number, capacity?: number) {
     return { p, l };
 }
 
+describe('AudioPresentedFrame: scalar layout', () => {
+    /** every number of a scalar set, in a stable order */
+    const numbers = (set: Record<string, unknown>) => {
+        const out: number[] = [];
+        for (const k of Object.keys(set).sort()) {
+            const v = set[k];
+            if (typeof v === 'number') out.push(v);
+            else if (v && typeof v === 'object' && k !== 'raw') for (const b of Object.keys(v as object).sort()) out.push((v as Record<string, number>)[b]);
+        }
+        return out;
+    };
+
+    it('every scalar of the frame and its raw set gets its own slot: distinct values come back unchanged and in place', () => {
+        const p = new AudioPresentedFrame(96, 56, 8);
+        const l = liveState();
+        const fill = (set: Record<string, unknown>, base: number) => {
+            let n = base;
+            for (const k of Object.keys(set).sort()) {
+                const v = set[k];
+                if (typeof v === 'number') set[k] = ++n;
+                else if (v && typeof v === 'object' && k !== 'raw') for (const b of Object.keys(v as object).sort()) (v as Record<string, number>)[b] = ++n;
+            }
+        };
+        fill(l.live.frame as unknown as Record<string, unknown>, 0);
+        fill(l.live.frame.raw as unknown as Record<string, unknown>, 1000);
+        const sent = [numbers(l.live.frame as unknown as Record<string, unknown>), numbers(l.live.frame.raw as unknown as Record<string, unknown>)];
+        expect(new Set(sent[0]).size).toBe(sent[0].length);
+        l.push(p, 0.016);
+        p.present(0.05);
+        expect(numbers(p.frame as unknown as Record<string, unknown>)).toEqual(sent[0]);
+        expect(numbers(p.frame.raw as unknown as Record<string, unknown>)).toEqual(sent[1]);
+        // a scalar added to the frame without a slot in the ring would be missing here: the count is the guard
+        expect(sent[0].length).toBeGreaterThanOrEqual(6 + 3 * DefaultAudioBandDefinitions.length + 3);
+    });
+});
+
 describe('AudioPresentedFrame', () => {
     it('presents the newest entry stamped at or before the read time', () => {
         const { p } = filled(20);

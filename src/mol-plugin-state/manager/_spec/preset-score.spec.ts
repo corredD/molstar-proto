@@ -52,6 +52,18 @@ describe('preset scorer', () => {
         expect(scoreRoutes(clip, routes, { analysis: burst, frameMs: 1000 / 60, events: true }).targets[0].cap).toBe(6);
     });
 
+    it('a route narrowed with Who is read, not dead (it sits in the scope slots, not the global drive)', () => {
+        const k = kickTrack(44100, 8);
+        const chain = { level: 'chain' as const, entryId: '6Q3Q', modelNum: 1, entityId: '1', operatorName: '1', asymId: 'A' };
+        const mk = (affect?: typeof chain) => [createAudioRoute({ enabled: true, source: 'beat', mode: 'onset', target: 'symAxis', gain: 5, floor: 0, releaseMs: 100, affect })];
+        const clip = { name: 'kick', sampleRate: 44100, samples: k.samples, refOnsetsS: k.kicksS };
+        const all = scoreRoutes(clip, mk(), { analysis: burst, frameMs: 1000 / 60, events: true }).targets[0];
+        const narrowed = scoreRoutes(clip, mk(chain), { analysis: burst, frameMs: 1000 / 60, events: true }).targets[0];
+        expect(all.dead).toBeLessThan(0.99);
+        expect(narrowed.dead).toBeCloseTo(all.dead, 5);
+        expect(narrowed.rho).toBeCloseTo(all.rho, 5);
+    });
+
     it('a route that is always on is reported saturated, a floor alone dead', () => {
         const k = kickTrack(44100, 8);
         const routes = [

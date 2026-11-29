@@ -119,6 +119,7 @@ export class VirusOnTheRockApp {
             clipScale: () => this.state.value.audioClipScale,
             now: () => performance.now(),
             target: channelTarget,
+            bars: () => audioReactive.tempoValues.bars,
         });
 
         this.viewer.plugin.managers.dragAndDrop.addHandler('virus-on-the-rock', async (files) => {

@@ -25,6 +25,15 @@ audio element ─► analyser (band envelopes, beat) ─► stems ─► router 
   separated drums and bass by the worker, each a value 0–1 (its dBFS within 18 dB under its kind's loud level), read
   on the frame heard nearest to it (t − D, less the presented ring's frame quantization) and 0 on the others. Sources `Kick (stem events)`, `Snare/hats (stem events)`,
   `Bass notes (stem events)`. No model: none, and they read 0 (no band fallback).
+- **Tempo** (tempo-bar, 2026-11-29; `audio-tempo.ts`). The manager feeds the detector's raw beat (read against its own
+  running peak: its scale is arbitrary) and the audio clock to a tracker; the autocorrelation of the last 6 s, in 10 ms
+  bins, over 70-180 BPM every 250 ms gives a tempo and a confidence (0-1), a phase locked loop on the pulses keeps the beat
+  count. Sources `Beat LFO (1/1)`, `(1/2)`, `(1/4)` (`0.5 + 0.5 cos` of the phase, 1 on the beat, once per 1, 2, 4 beats) and
+  `Bar phase (4 beats)` (a sawtooth 0-1 over beats counted from the lock: "bar 1" is the first counted bar, no downbeat model)
+  read 0 without a lock (confidence 0.3, and 55 % of the last ~10 pulses within 0.15 beat of the grid: ragtime does not lock). With no pulse in the last 1.5 s the tempo is held and the phase runs free (a
+  breakdown); the first pulse after a gap snaps the phase; 15 s with no pulse lets the tempo go. They are mix sources: not
+  heard while a stem speaker is on (rule 6). The camera step counts bars (a turn on the first beat of every 4th, read from the live tracker: the output latency early) while a tempo
+  is locked, rises (every 16th) otherwise.
 - **Flux and percussive / harmonic sources** (flux-hpss, 2026-11-29). Three more sources from the reactor's spectrum, for music with no stems:
   `Onset (flux)` (a max-filtered log-spectral flux, SuperFlux: a hit or a note onset, little on vibrato), `Percussive level` and
   `Harmonic level` (a median across frequency and across time, FitzGerald; the soft mask splits each band, the level is the rms over
@@ -33,6 +42,13 @@ audio element ─► analyser (band envelopes, beat) ─► stems ─► router 
   existing source moves. `audio-flux-hpss.ts`.
 - **Router**, per route:
   1. Raw source value.
+  1b. Sources added by route-shaping (2026-11-29), all additions: `Pitch (dominant frequency)`: the loudest FFT bin's
+     Hz on a log scale, 110 Hz (A2) to 3520 Hz (A7) as 0 to 1, 0.2 an octave (the reactor's normalized value is a share
+     of Nyquist, 0.03–0.07 on a piano line); `Loudness (vs. the song, soft)`: `r / (1 + r)` with `r` the loudness over
+     its 8 s average, 0.5 at the average, 0.8 at 4×, never clamped; `Section (rise)` and `Section (fall)`: the
+     loudness's 1.5 s average over its 12 s one, `clamp((short / long − 1) / 0.5, −1, 1)` kept positive for the rise,
+     negated for the fall. The two averages move only while sound is heard (a silent lead-in is skipped, silence in the song counts), are the mean so far until a window has
+     passed, restart on a seek, a stop, a new song or a change of the route's source, and the section sources read 0 for the first 4 s heard. They ignore Level / Hits.
   2. Onset mode only: how much it just rose, over that route's own running peak. Not for the event sources: an event
      is a hit already, and Hits reads it as Level does (normalizing it erased its strength).
   3. Hit threshold `t` (0–0.95, default 0): at or under `t` reads 0, above it `(x − t) / (1 − t)`.
@@ -40,7 +56,7 @@ audio element ─► analyser (band envelopes, beat) ─► stems ─► router 
   5. `floor + gain × value` while sound is heard (playing, or the stem delay line still draining after a pause or the
      end of the file); once nothing is heard (and before the first play), 0: no floor. A **stand-in** route reads 0
      while stem events are live (as if not heard: it releases), and acts again when they stop.
-  6. Rise at once, fall over `releaseMs`. Once a route acts on nothing (nothing heard, muted, a stand-in while events
+  6. Rise over `attackMs` (default 0: at once; `v += (target − v) × (1 − e^(−dt / attack))`, 63 % in `attackMs`), fall over `releaseMs`. Once a route acts on nothing (nothing heard, muted, a stand-in while events
      are live), a value released below 1e-3 (`AudioRestCutoff`, Ludo to confirm) is 0: it rests at exactly 0, never a
      denormal tail.
   7. Duck.
@@ -51,7 +67,7 @@ audio element ─► analyser (band envelopes, beat) ─► stems ─► router 
 1. **The shared signal path is fixed.** Stems, bands and beat stay as committed (HEAD b1cdfbb72). No change to them to
    make one preset look better: every route and every preset reads them.
 2. **Shaping is opt-in, per route.** Gain, floor, release, curve (Linear, Log, Exp), mode (Level, Hits), Hit
-   threshold, Stand-in and the `Loudness (vs. the song)` source act on one route only. Linear, threshold 0 and no
+   threshold, Stand-in, Attack and the `Loudness (vs. the song)` sources act on one route only. Linear, threshold 0 and no
    stand-in are the defaults and are exactly the old behaviour; saved routes without them load so.
 3. **Routes have one owner: the user.** Only these replace the routes:
    - a preset chip;
@@ -112,6 +128,9 @@ capsid, the run is headless at about 30 fps.
 | no stem model: every golden unchanged | the goldens | stem-events ✔ (the stand-ins act while no events arrive) |
 | kick events → symAxis against what is **heard**, a stem model (`clicksync --stems htdemucs --delay 20 --lookahead`, its "kick events only" rows: the kicks with events live over their whole window) | \|median\| ≤ half a frame; gain × 2 → peak × 2 (1.9–2.1). The drums-only and bass-only rows are stand-ins and read 0 once events arrive | stem-events gate, 2026-11-28, headed Chrome, 48 kHz context, HTDemucs on WebGPU, ~59 ms frames, outputLatency 32 ms: before the fixes 77 ms median (coordinator) and 36 / 57 ms after the first one; after the long-frame fix (2026-11-28): kick events only x1 10 ms (−27..51), x2 1 ms (−26..40), full preset x2 7 ms (−28..46; its x1 run was cold, no kick live), gain × 2 2.00 ✔ (the full preset over every kick 1.06: its x1 run drove the kicks with the stand-ins). Single kicks still land ±50 ms: half a ~60 ms frame plus the frames' unevenness. Cause: a tick read events at t − D and its state was shown ⌈L / frame⌉ frames later, the shift then taken from the loop's dt (capped at 33 ms) instead of the audio clock's step. Offline (`audio-pipeline.spec.ts` › stem events): with constant frames every kick within half a frame at 16–64 ms frames, latency 0–100 ms, the loop's step capped or not; with uneven frames (±20 %) and a clock in 128-sample quanta, within half a frame plus twice the jitter plus a quantum (16.7 ± 3.3 ms frames: ≤ 18.6 ms); a stall (120 ms at 16 ms frames, 180 ms at 59 ms) shows each kick once, late if its frame fell in the stall, never more than half a frame early. A kick whose frame falls in a stall shows on the first frame after it only through its release: a one-frame spike (release 0) is skipped by the ring, as any one-tick value is. The model fell behind part of each run on this machine (separated 96–143 of ~175 frames; with the stream buffer of stem-live 173 of 173, next row) |
 | the kick route never goes dead while the audio plays, a stem model (`livesync.mjs --model htdemucs --provider webgpu --delay 25 --seconds 200 --headed`: every stretch over 0.6 s with no kick, named) | no stretch with no kick where the click track has kicks (0 s dead); the headroom does not trend down over the song; the status line says "behind" only for audio really dropped or a run that came after its audio was heard | stem-live, 2026-11-28, headed Chrome, HTDemucs on WebGPU, Audio Delay 25 s, 200 s, load average 4-7: before (code of `votr/stem-listen`) 21 stretches, 38.7 s of 200 s dead, all one cause (the worker lost the audio: 22 of 26 runs); after 0 stretches, 1 run lost 2.3 s (at the start), compute 7.0 s median (98 % of real time), headroom min 2.6 s and 6.4-9.0 s mean in every 25 s, 0 frames over 250 ms. `clicksync --stems htdemucs --delay 20 --lookahead --seconds 12`: kick events only x1 HEARD median -3 ms, x2 5 ms, gain x2 2.00, 21/21 kicks with events live, stems separated 173/173 frames (the model ready before the song plays) |
+| tempo of a kick track at 100, 120, 140 BPM (tempo-bar: `audio-tempo-pipeline.spec.ts`, the real manager tick, 16 ms frames; `audio-tempo.spec.ts`, the tracker on frames of 33 ± 8 ms) | the tempo within 2 BPM of the true one from 6 s on; the Beat LFO (1/1) at 0.8 or more on 90 % of the kicks (the kick's frame or the next two); confidence over 0.3 | tempo-bar, 2026-11-29: offline ✔ at 100, 120, 140 (and 75, 90, 128, 150 with kicks jittered 15 ms). Headless Chrome on a click track, `--port 1358`, 38 ms frames (the Heartbeat preset): locked at 3.9 / 3.3 / 3.3 s, max error after 6 s 1.32 / 0.40 / 0.64 BPM, the LFO over 0.85 on 17/17, 9/9, 23/23 later kicks. One cold-page run read 1.78 / 9.0 (never locked before 7 s) / 2.66, not reproduced in three reruns. At frames of 38 ms and 140 BPM the tracker reads 143 on ideal pulses (the frame grid: 2 %) |
+| a 5 s silence in the middle of a kick track (same specs) | the tempo kept (within 2 BPM) and the LFO still swinging through the gap; the kicks after it on the LFO's peak from the third one | tempo-bar ✔ offline (gap 12-17 s at 120 BPM); Chrome, gap 7-12 s and 8-13 s: locked on 113/113 and 95/95 gap frames, bpm 120.0-120.1 (118.8 on one run), LFO range 0.00-1.00, 7/7 and 9/9 kicks after the gap on the peak |
+| music with no steady beat reads no lock (`audio-tempo.spec.ts` rubato; the local clips: `PRESET_SCORE=1 npx jest src/mol-plugin-state/manager/_spec/audio-tempo-pipeline`) | a lock needs confidence ≥ 0.3 and 55 % of the last ~10 pulses within 0.15 beat of the grid; every beat source reads 0 and the Audio card shows no tempo otherwise | tempo-bar ✔: angine 116 BPM and vitalic 116-117 locked 99 / 100 % of the frames after 10 s (the scorer's own estimate: ~115); Maple Leaf Rag 1 % (on autocorrelation alone it locked 98 % at 77, 116 and 156 BPM in turn); fip 4 %, plusfm 0 % (steady at 99 BPM, but off-beat hits keep 14-52 % of its pulses on the grid), the spoken clips momA-D 0-4 % |
 | axes between kicks at 120 BPM, as a share of the peak | for information | `data-local/tests/clicksync.mjs`, `kick120.wav`, 2026-11-26: drums only 24 %, bass only 52 %, full preset 41 %; `scripts/votr-sync/clicksync.mjs`, 2026-11-27: 27 %, 66 %, 47 % (a different click, a 60 Hz decay) |
 
 The last row is the committed behaviour. The drums route has a release of 260 ms and the bass envelope 220 ms, so at

@@ -6,6 +6,7 @@
  */
 
 import * as React from 'react';
+import { useBehavior } from '../../../../mol-plugin-ui/hooks/use-behavior';
 import type { VirusOnTheRockApp } from '../../app';
 import { AudioUrlPresets, DefaultAudioFallbackLabel, DefaultAudioLabel } from '../../catalog';
 import { VirusOnTheRockState } from '../../state';
@@ -66,9 +67,18 @@ export function AudioCard({ app, audioUrl, setAudioUrl }: { app: VirusOnTheRockA
                 </button>
             </div>
             <AudioAnalysisWarning app={app} />
+            <TempoReadout app={app} />
             <p className='vor-help'>
                 Streams <b>{DefaultAudioLabel}</b> on start and falls back to <b>{DefaultAudioFallbackLabel}</b> if it cannot be reached. Autoplay may be blocked until you interact with the page — use Play Current then. Remote URLs must allow browser media playback with CORS; HTTPS pages can also block HTTP streams.
             </p>
         </div>
     </ControlCard>;
+}
+
+/** the tempo found in the beat pulses (audio-tempo.ts); empty until a steady beat is found, so music with none shows nothing */
+function TempoReadout({ app }: { app: VirusOnTheRockApp }) {
+    const status = useBehavior(app.viewer.plugin.managers.audioReactive.state.status);
+    const tempo = status?.tempo;
+    if (!tempo?.locked) return null;
+    return <p className='vor-help' title='The tempo of the beat, found over the last 6 s; the Beat LFO and Bar phase sources follow it.'>Tempo: {Math.round(tempo.bpm)} BPM</p>;
 }
