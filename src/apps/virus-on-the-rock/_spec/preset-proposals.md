@@ -34,10 +34,10 @@ that needs it. Sizes are production lines, tests not counted, read from the code
 ## 2. A soft knee for Loudness (vs. the song)
 
 - **What the scorer found.** `songLoudness` reads the loudness against its 8 s average and clamps at twice that
-  average (`input = min(1, raw / (2 * average))`, `audio-routing.ts`). On seven real clips and two synthetic ones it
-  sat at that clamp 10-82 % of the music (13-17 % on steady pop and rock, 25-67 % on speech and the short
+  average (`input = min(1, raw / (2 * average))`, `audio-routing.ts`). On five real clips and two synthetic ones of the sweep it
+  sat at that clamp 10-82 % of the music (13-30 % on steady pop and rock, 25-67 % on speech and the short
   AudioMOM clips, whose average has not settled), with a release of 150 ms to 1.5 s, and held for 0.5 s or more
-  11-58 % of the time. A route on it looks pinned at full on loud sections. The five new presets therefore read a
+  12-53 % of the time. A route on it looks pinned at full on loud sections. The five new presets therefore read a
   band through the Log curve instead (0 % pinned on every clip).
 - **The change.** A source `Loudness (vs. the song, soft)`: `input = r / (1 + r)` with `r = raw / average`, which
   reads 0.5 at the average, 0.67 at 2x and never clamps (~8 lines in `AudioRouter.update`, next to the
@@ -58,7 +58,7 @@ that needs it. Sizes are production lines, tests not counted, read from the code
   read in `AudioRouter.update` next to the `songLoudness` branch (`audio-routing.ts`, ~30 lines), labels and the
   `Camera step` target reading it with a longer release (~5); the target turns only on every 16th rise (`CameraStepEvery`, `cpu-channels.ts:28`), so a section source also needs a step mode that turns on every rise of its route (~15 lines in `updateCameraStep`), a test on a synthetic build and drop (a quiet 20 s then
   a loud 20 s) that the source fires once and rests (not counted in the size).
-- **Enables.** `Phrase Tour` (a colour turn per section on top of its camera step every 16th beat); Random (a new virus on a drop, as a later
+- **Enables.** `Phrase Tour` (a colour turn per section on top of its camera step every 16th rise); Random (a new virus on a drop, as a later
   lane).
 
 ## 4. Attack on a route (an envelope follower)

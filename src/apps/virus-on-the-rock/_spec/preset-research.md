@@ -131,7 +131,7 @@ Rag (ragtime piano, 5.4), FIP and Plus FM (60 s each from the live streams: ecle
 AudioMOM clips (18-45 s, RMS 0.07, 2-2.5 kHz centroid, 4 onsets/s, syllable-rate: identified by those features, not
 by listening, and by the file names: speech-like), a synthetic ambient pad (no onsets) and a synthetic speech babble
 (4 Hz syllables, pauses, no bass). What the numbers say:
-- **The song-relative loudness (`songLoudness`) is at its clamp 10-82 % of the music** (13-17 % on steady pop and
+- **The song-relative loudness (`songLoudness`) is at its clamp 10-82 % of the music** (13-30 % on steady pop and
   rock, 25-67 % on speech-like clips): any route on it looks pinned on a loud passage. A band through the Log curve is
   at its clamp 0 % on every clip and dead 0-9 % (speech 9 %). So the sustained motion of the new presets reads
   `midsTreble` or `mids` with Log. `lowMids` with Log saturated 18 % on vitalic (a bass-heavy master) and was dropped;
