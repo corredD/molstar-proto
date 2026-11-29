@@ -15,5 +15,8 @@ describe('stem status line', () => {
         expect(describeStemStatus(running, true)).not.toContain('lost');
         // a few samples over the window less the hold-back is not a loss worth saying
         expect(describeStemStatus({ ...running, lostMs: 0.4 }, true)).not.toContain('lost');
+        // a run that came after its audio was heard says so, with nothing dropped
+        expect(describeStemStatus({ ...running, lostMs: 0, lateMs: 2300 }, false)).toContain('came 2.3 s after it was heard');
+        expect(describeStemStatus({ ...running, lateMs: 0 }, true)).not.toContain('behind');
     });
 });

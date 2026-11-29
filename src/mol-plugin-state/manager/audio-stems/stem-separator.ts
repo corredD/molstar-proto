@@ -28,6 +28,8 @@ export type StemSeparatorStatus = {
     headroom?: number,
     /** seconds of audio the last run left without events (the model fell behind the window): 0 when it kept up */
     lostMs?: number,
+    /** how long after its first audio was heard the last run arrived (a run slower than the delay allows): 0 on time */
+    lateMs?: number,
 };
 
 export type StemSeparatorOptions = {
@@ -396,6 +398,7 @@ export class StemSeparator {
         this.setStatus({
             state: 'running',
             lostMs: msg.lostMs ?? 0,
+            lateMs: msg.lateMs ?? 0,
             loadFactor: msg.audioMs > 0 ? msg.computeMs / msg.audioMs : undefined,
         });
     }
