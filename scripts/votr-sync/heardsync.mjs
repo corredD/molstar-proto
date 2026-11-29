@@ -37,6 +37,7 @@ const url = arg('url', 'examples/angine.mp3');
 const outFile = arg('out', '');
 const frameMs = +arg('frame', 17);
 const headless = argv.includes('--headless');
+const seek2 = +arg('seek2', 0);
 
 function loadPlaywright() {
     try { return createRequire(join(process.cwd(), 'x.js'))('playwright'); } catch (e) { /* the npx cache */ }
@@ -59,7 +60,7 @@ async function measure() {
         await page.goto(`http://localhost:${port}/build/virus-on-the-rock/`);
         await page.waitForFunction(() => !!window.__vorProbe, null, { timeout: 60000 });
         await page.waitForTimeout(12000);
-        return await page.evaluate(async ([model, provider, delay, url, listen, plays, seconds]) => {
+        return await page.evaluate(async ([model, provider, delay, url, listen, plays, seconds, seek2]) => {
             const app = window.__vorProbe, m = app.viewer.plugin.managers.audioReactive;
             m.setParams({ stemModel: model, stemExecutionProvider: provider, stemDelaySeconds: delay, lookahead: false });
             await app.applyAudioPreset('drums-bass-burst');
@@ -76,7 +77,7 @@ async function measure() {
                 await new Promise(r => setTimeout(r, 100));
             }
             const ctx = m['audioContext'], player = m['stemPlayer'];
-            const routes = m.state.routes.value.map(r => ({ id: r.id, source: r.source, target: r.target, mode: r.mode }));
+            const routes = m.state.routes.value.map(r => ({ id: r.id, source: r.source, target: r.target, mode: r.mode, standIn: !!r.standIn }));
             // the tap: the stem as heard, after its gain; the rms of every block with its context time (onsets are found after)
             const blocks = [];
             const proc = ctx.createScriptProcessor(256, 1, 1);
@@ -121,12 +122,12 @@ async function measure() {
                 // the end of the song, then the delay line's tail plays out before the next play
                 a.pause();
                 await new Promise(r => setTimeout(r, (delay + 2) * 1000));
-                a.currentTime = 0;
+                a.currentTime = seek2;
             }
             recording = false; on = false;
             m.stop();
-            return { frames, blocks, blockSeconds: 256 / ctx.sampleRate, starts, routes, delay, listen, stemIndex, model, provider, seconds, plays };
-        }, [model, provider, delay, url, listen, plays, seconds]);
+            return { seek2, frames, blocks, blockSeconds: 256 / ctx.sampleRate, starts, routes, delay, listen, stemIndex, model, provider, seconds, plays };
+        }, [model, provider, delay, url, listen, plays, seconds, seek2]);
     } finally {
         await browser.close().catch(() => { });
     }
@@ -171,7 +172,7 @@ function analyse(r) {
     const { frames, starts, routes, delay: D } = r;
     const onsets = findOnsets(r.blocks, r.blockSeconds);
     // the columns: 0 wall ms, 1 ctx now, 2 heard ctx, 3 outputLatency, 4 symAxis, 5 stem meter, 6 headroom, 7 lost, 8 late, 9.. the routes
-    const series = [{ name: 'symAxis', col: 4 }, ...routes.map((rt, i) => ({ name: `${rt.source}->${rt.target}`, col: FrameCols + i, source: rt.source }))]
+    const series = [{ name: 'symAxis', col: 4 }, ...routes.map((rt, i) => ({ name: `${rt.source}->${rt.target}`, col: FrameCols + i, source: rt.source, standIn: rt.standIn ?? (rt.source === 'stemDrums' || rt.source === 'stemBass') }))]
         .filter(s => s.name === 'symAxis' || s.source.startsWith('stem'));
     const stemRoutes = series.filter(s => s.name === 'symAxis' || (s.source !== undefined && ownsStem(s.source, r.listen)));
     const out = { frames: frames.length, onsets: onsets.length, series: [] };
@@ -179,7 +180,8 @@ function analyse(r) {
     const dts = wall.slice(1).map((w, i) => w - wall[i]);
     out.framesOver50 = dts.filter(d => d > 50).length;
     out.frameMedianMs = med(dts);
-    const heardCtx = frames.map(f => f[2]);
+    // getOutputTimestamp returns junk across the pause between plays: a heard time more than 0.5 s from the context's is dropped
+    const heardCtx = frames.map(f => Math.abs(f[1] - f[2]) < 0.5 ? f[2] : NaN);
     for (const s of stemRoutes) {
         const vals = frames.map(f => f[s.col]);
         const top = pct(vals.filter(v => v > 0), 0.9);
@@ -201,7 +203,7 @@ function analyse(r) {
             for (let p = 0; p < starts.length; p++) if (T >= starts[p].ctx + D - 1) play = p;
             rows.push([T, (best - T) * 1000, play]);
         }
-        const res = { name: s.name, matched: rows.length, unmatched, median: med(rows.map(x => x[1])), p5: pct(rows.map(x => x[1]), 0.05), p95: pct(rows.map(x => x[1]), 0.95), plays: [] };
+        const res = { name: s.name, standIn: !!s.standIn, matched: rows.length, unmatched, median: med(rows.map(x => x[1])), p5: pct(rows.map(x => x[1]), 0.05), p95: pct(rows.map(x => x[1]), 0.95), plays: [] };
         for (let p = 0; p < starts.length; p++) {
             const pr = rows.filter(x => x[2] === p);
             const t0 = starts[p].ctx + D;
@@ -248,9 +250,16 @@ function analyse(r) {
             for (let k = 0; ; k++) {
                 const ons = onsets.filter(T => T >= t0 + k * 30 && T < t0 + (k + 1) * 30).sort((x, y) => x - y);
                 if (k * 30 > seconds + 1) break;
-                if (ons.length >= 15 && firstFinite >= 0) res.windows.push({ play: p, t: (t0 + k * 30 - t00) / 60, lag: lagOf(ons), n: ons.length });
+                if (ons.length >= 15 && firstFinite >= 0) res.windows.push({ play: p, t: (t0 + k * 30 - starts[p].ctx - D) / 60, lag: lagOf(ons), n: ons.length });
             }
         }
+        // per play: the windows' slope; and play 1 against play 2 by song time (window k with window k): if they follow each other the
+        // trend is the song's content (attack shapes), not the clock, which does not start again with the song
+        res.playSlopes = starts.map((_, p) => { const w = res.windows.filter(x => x.play === p && Number.isFinite(x.lag)); return slope(w.map(x => x.t), w.map(x => x.lag)); });
+        const byPlay = starts.map((_, p) => res.windows.filter(x => x.play === p));
+        // by song time (a play after the first starts --seek2 s in): window of play 2 at song time x against play 1's at x
+        const seek = r.seek2 || 0, songT = (w, p) => Math.round((w.t * 60 + (p > 0 ? seek : 0)) / 30);
+        res.playDiff = byPlay.length > 1 ? byPlay[1].map(w2 => { const w1 = byPlay[0].find(w => songT(w, 0) === songT(w2, 1)); return w1 && Number.isFinite(w1.lag) && Number.isFinite(w2.lag) ? w2.lag - w1.lag : NaN; }).filter(Number.isFinite) : [];
         const good = res.windows.filter(w => Number.isFinite(w.lag));
         res.lagMedian = med(good.map(w => w.lag));
         res.lagDrift = slope(good.map(w => w.t), good.map(w => w.lag));
@@ -295,6 +304,8 @@ async function main() {
             console.log(`    per minute: ${p.perMinute.map(x => x.n ? `${x.minute}: ${f1(x.median)} [${f1(x.p5)}, ${f1(x.p95)}] n${x.n}` : `${x.minute}: none`).join(' | ')}`);
         }
         console.log(`  best lag per 30 s window (route peak minus heard onset, 5 ms steps): median ${f1(s.lagMedian)} ms, drift ${f1(s.lagDrift)} ms/min; ${s.windows.map(w => `p${w.play + 1}@${w.t.toFixed(1)}m ${f1(w.lag)}`).join(' ')}`);
+        console.log(`  windowed drift per play: ${s.playSlopes.map(v => f1(v)).join(', ')} ms/min; play 2 minus play 1 by song time: mean ${f1(s.playDiff.reduce((a, b) => a + b, 0) / (s.playDiff.length || NaN))} ms, max |${f1(Math.max(0, ...s.playDiff.map(Math.abs)))}| ms over ${s.playDiff.length} windows (small: the trend follows the song, not the clock)`);
+        if (s.standIn) { console.log('  stand-in route: rests at 0 while the stem events are live (expected, not measured)'); continue; }
         const pass = Math.abs(s.lagMedian) <= frameMs && !(Math.abs(s.lagDrift) >= 2) && s.plays.every(p => !(p.maxMinuteStepMs > frameMs));
         console.log(`  ${pass ? 'PASS' : 'FAIL'} (median within ${frameMs} ms, drift under 2 ms/min, no step)`);
     }

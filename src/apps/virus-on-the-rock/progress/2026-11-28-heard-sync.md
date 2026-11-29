@@ -75,9 +75,48 @@ record it.
 
 ## Built
 
+- `scripts/votr-sync/heardsync.mjs` (step 1, tooling): the stem as heard (tapped after its gain; the drums through a 150 Hz low
+  pass so the onsets are kicks) against every route of that stem and the symAxis drive, per frame; onsets found offline from the
+  tap's block rms and walked back to the attack's start; best lag per 30 s window (the route's value at onset + lag, 5 ms steps),
+  per-minute medians, drift, steps, separator lost/late/headroom; `--seek2` starts a later play mid-song, `--in` re-analyses a run.
+
 ## Decided
 
 ## Learned
+
+### Step 1: the measurement (before any change, angine, HTDemucs on WebGPU, delay 25 s, Drums & Bass Burst, drums speaker on, two plays of 313 s)
+
+Heard time of a frame = the context time leaving the speakers now (`getOutputTimestamp`, aged to now); offset = route peak minus
+heard onset, so negative = the screen leads the sound. Conditions: this machine was loaded (load average 6 to 60 over the day; an
+idle page already ran at 64 ms a frame, the runs at 65 ms = 15 fps, every frame over 50 ms), so the brief's "one frame, 17 ms" is
+read as 17 ms at 60 Hz and the per-onset p5/p95 (about -160 / +145 ms) is frame quantization plus onsets a kick route does not
+answer; the headline is the best lag per 30 s window, 5 ms steps.
+
+| run | route | median lag | drift in a play (windows) | drift pooled | largest step between minutes |
+|---|---|---|---|---|---|
+| two plays (detector walked back to the attack) | symAxis | -15 ms | -1.9, -3.7 ms/min | -0.1 ms/min | 5.5 ms |
+| same | stemKick -> symAxis | -15 ms | -2.3, -2.9 ms/min | 0.0 ms/min | 5.5 ms |
+| two plays, play 2 from 150 s | symAxis | -5 ms | -3.9, +1.4 ms/min | -1.2 ms/min | 6.3 ms |
+| same | stemKick -> symAxis | 0 ms | -2.2, +1.3 ms/min | -0.4 ms/min | 10.1 ms |
+| bass only, 110 s (33 onsets) | stemBassNote -> symAxis | -5 ms | n/a (one window) | n/a | n/a |
+
+(The first two-play run used a detector that fired at a threshold crossing and read -25 ms; the same recording is not kept. The
+walk-back to the attack's start moved it to -15 ms: the detector trailed the attack by about 10 ms. stemDrums and stemBass
+stand-in routes rest at 0 while stem events are live, as designed; not measured.)
+
+Reading: **no real offset and no drift beyond one frame**. The median is -15 .. 0 ms, the pooled drift under 2 ms/min over 10
+minutes and two plays, no step above 10 ms. About 10 ms of the -15 is known: the clock presents at `now - outputLatency` = 40 ms
+and `ctx.currentTime - heardTime` reads 50 ms all along (heard-frame left baseLatency out on purpose); not changed here. Inside
+a play the windowed lag slides from about -5 to about -20 ms, the same shape in both plays (play 2 minus play 1 by song time:
+mean 3.5 ms, max 10 ms); the seeked run, where play 2 starts at 150 s, does not repeat it from its start (-10 .. 0 ms), so it is
+the song's attack shapes in the detector rather than a clock that starts again with the song; at this frame rate and 5 ms steps
+the two are not told apart to better than +-10 ms, and either way it stays inside one frame and does not accumulate across plays.
+The separator loses about 5 s at start-up in every run (the first minute: lost 5.3 s, late 5.1 s; once after, -1.8 s of headroom
+at minute 1 to 2 under load) and rests after.
+
+What is left open outside this lane: the page ran at 65 ms a frame in these runs (a heavy scene on a loaded machine). A screen
+that moves at 15 fps shows a kick up to 65 ms late and holds it, which is a plausible part of "did not look in sync"; clicksync
+stays the ground truth for the absolute offset (3-5 ms), heardsync's contribution is drift and steps on a real song.
 
 ## Size
 
