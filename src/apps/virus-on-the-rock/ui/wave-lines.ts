@@ -14,7 +14,12 @@ export function heardRoutes<R extends Pick<AudioRoute, 'enabled' | 'source'>>(ro
     return (routes ?? []).filter(r => r.enabled && isRouteHeard(r.source, listen));
 }
 
-/** whether any stem is listened to: the mix is muted (or about to be), what the mix's frame says (its loudness, the beat, the bass) is not heard */
-export function listensToStems(listen: Readonly<Record<StemName, boolean>>) {
-    return listen.drums || listen.bass || listen.other || listen.vocals;
+const NoneListened: Readonly<Record<StemName, boolean>> = { drums: false, bass: false, other: false, vocals: false };
+
+/**
+ * the speakers as far as what is heard goes: those on once the stem player has muted the mix (the status's mixMuted), none before
+ * (from the click until the first stem chunk the mix is heard, whichever speakers are on)
+ */
+export function heardListen(listen: Readonly<Record<StemName, boolean>>, mixMuted: boolean) {
+    return mixMuted ? listen : NoneListened;
 }

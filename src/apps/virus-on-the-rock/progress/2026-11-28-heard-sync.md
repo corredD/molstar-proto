@@ -101,6 +101,10 @@ record it.
   buffers allocated with the analyser config, nothing per frame) and in time (the stems play at heard time). It fixes the spectrum
   and the waveform only; the overlay also reads `frame.mix`, `beatIntensity` and the bass band (they come from the mix's analysis),
   so the ring's pulse is not drawn while a speaker is on (Ludo can say if he would rather keep the ring pulsing).
+- **The overlay follows the status's `mixMuted`, not the toggle** (advisor): turning a speaker on from all-off leaves the mix heard
+  for D (25 s here) until the first stem chunk; the wave lines and the ring would otherwise change 25 s before the sound does while
+  the capsid still moves on everything.
+- **Commit 8e1544682 mixes the script and this file** (written before the rule that a commit has one cause; not amended once pushed).
 - **Measurement method**: the headline is the best lag per 30 s window, not the per-onset nearest peak (see Learned).
 
 ## Learned
@@ -140,15 +144,20 @@ at minute 1 to 2 under load) and rests after.
 | | before | after |
 |---|---|---|
 | frames with a value, routes of what is not heard (drums speaker on, after the first 30 s of each play): stemBassNote, stemOther, stemVocals | 7786, 7901, 7742 of 9008 (86-88 %) | 0, 0, 0 of 9686 |
-| stemKick -> symAxis, best lag per 30 s window, median | -15 ms | +10 ms (the clock reported 32 ms of output latency, 8 ms less than before: the lag follows it) |
+| stemKick -> symAxis, best lag per 30 s window, median | -15 ms | +10 ms |
+| `ctx.currentTime` minus the heard time, median, against the reported `outputLatency` | 49.7 vs 40 ms (9.7 ms under-reported) | 31.7 vs 32 ms (0.3 ms) |
 | drift pooled over two plays | 0.0 ms/min | 0.1 ms/min |
 | windowed drift per play | -2.3, -2.9 ms/min | -2.7, -0.8 ms/min |
 | largest step between minutes | 5.5 ms | 7.2 ms |
 
-The routes of the drums keep their lag; only the routes of what is not heard changed. Not tried in a browser: the bars and the
+The routes of the drums keep their lag; only the routes of what is not heard changed. The lag moved by 25 ms between the runs with the
+same code on the drum routes: about 10 ms is the clock (the page presents at now - outputLatency; the browser reported 40 ms before
+and the real lag was 50, this run it reported 32 and the real lag was 32, so the under-report of about 10 ms went away on its
+own), the rest is run-to-run spread on unchanged code (-15 in the baseline, -5 and 0 in the seek run, all at 40 ms reported). Not tried in a browser: the bars and the
 waveform with a speaker on (the manager spec proves they read the heard analyser; Ludo checks on 1355).
 
-What is left open outside this lane: the page ran at 65 ms a frame in these runs (a heavy scene on a loaded machine). A screen
+What is left open outside this lane: the page ran at 60-65 ms a frame in these runs at load averages from 6 to 60 (not only a loaded
+machine: this scene renders at about 16 fps in the test Chrome; Ludo, please read the fps in your own Chrome). A screen
 that moves at 15 fps shows a kick up to 65 ms late and holds it, which is a plausible part of "did not look in sync"; clicksync
 stays the ground truth for the absolute offset (3-5 ms), heardsync's contribution is drift and steps on a real song.
 

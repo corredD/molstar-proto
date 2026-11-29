@@ -4,7 +4,7 @@
  * @author Ludovic Autin <autin@scripps.edu>
  */
 
-import { heardRoutes, listensToStems } from '../ui/wave-lines';
+import { heardListen, heardRoutes } from '../ui/wave-lines';
 
 const none = { drums: false, bass: false, other: false, vocals: false };
 
@@ -19,8 +19,11 @@ describe('wave lines: only the waves we hear', () => {
         expect(heardRoutes(undefined, none)).toEqual([]);
     });
 
-    it('listensToStems: any speaker on', () => {
-        expect(listensToStems(none)).toBe(false);
-        expect(listensToStems({ ...none, vocals: true })).toBe(true);
+    it('heardListen: the speakers count only once the mix is muted (until the first stem chunk the mix is what is heard, so every route is drawn)', () => {
+        const drums = { ...none, drums: true };
+        const routes = [{ enabled: true, source: 'stemKick' }, { enabled: true, source: 'beat' }] as const;
+        expect(heardRoutes(routes, heardListen(drums, false)).map(r => r.source)).toEqual(['stemKick', 'beat']);
+        expect(heardRoutes(routes, heardListen(drums, true)).map(r => r.source)).toEqual(['stemKick']);
+        expect(heardListen(drums, true)).toBe(drums);
     });
 });
