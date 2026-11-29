@@ -6,6 +6,7 @@
  * @author Ludovic Autin <autin@scripps.edu>
  */
 
+import * as v8 from 'v8';
 import { AudioFluxHpss, createLogBandEdges } from '../audio-flux-hpss';
 import { AudioReactor, AudioReactiveFrame, DefaultAudioBandKey } from '../audio-reactor';
 import { getAudioReactivePreset } from '../../helpers/audio-reactive-presets';
@@ -137,17 +138,34 @@ describe('flux and percussive / harmonic: plumbing', () => {
         expect(createAudioRoute({ enabled: true, source: 'onsetFlux', mode: 'onset', target: 'symAxis', gain: 1, floor: 0, releaseMs: 100 }).source).toBe('onsetFlux');
     });
 
-    it('update allocates nothing: heap growth over 200k frames stays far under one object per frame', () => {
+    it('update allocates nothing: the new-space allocation per frame is ~0, and a deliberate allocation per frame shows', () => {
         const spectrum = new Float32Array(512), rnd = mulberry32(9);
         for (let i = 0; i < 512; i++) spectrum[i] = rnd() * 0.2;
         const fh = new AudioFluxHpss(512);
-        for (let i = 0; i < 5000; i++) fh.update(spectrum, 16.7);
-        const g = globalThis as { gc?: () => void };
-        g.gc?.();
-        const before = process.memoryUsage().heapUsed;
-        for (let i = 0; i < 200000; i++) { spectrum[i & 511] = rnd() * 0.3; fh.update(spectrum, 16.7); }
-        const grown = process.memoryUsage().heapUsed - before;
-        // one 16-byte object per frame would be 3.2 MB
-        expect(grown).toBeLessThan(1.5e6);
+        const newSpace = () => v8.getHeapSpaceStatistics().find(sp => sp.space_name === 'new_space')!.space_used_size;
+        /** bytes allocated per call of `frame`: the new space's growth over bursts short enough for no scavenge; a drop (a scavenge) is skipped */
+        const bytesPerFrame = (frame: (i: number) => void) => {
+            const bursts = 400, burst = 1000;
+            let grown = 0;
+            for (let b = 0; b < bursts; b++) {
+                const before = newSpace();
+                for (let i = 0; i < burst; i++) frame(i);
+                const delta = newSpace() - before;
+                if (delta > 0) grown += delta;
+            }
+            return grown / (bursts * burst);
+        };
+        const noise = new Float32Array(1024).map(() => rnd() * 0.3);
+        const run = (i: number) => { spectrum[i & 511] = noise[i & 1023]; fh.update(spectrum, 16.7); };
+        for (let i = 0; i < 5000; i++) run(i);
+        let sink = 0;
+        // the stats call allocates too: the empty frame's figure is the floor of the measure
+        const floor = bytesPerFrame(() => { sink += 1; });
+        const control = bytesPerFrame(i => { run(i); sink += new Float64Array(2).length; }) - floor;
+        const measured = bytesPerFrame(run) - floor;
+        expect(sink).toBeGreaterThan(0);
+        // the control (16+ bytes a frame) is seen; update() is not
+        expect(control).toBeGreaterThan(10);
+        expect(measured).toBeLessThan(0.5);
     });
 });
