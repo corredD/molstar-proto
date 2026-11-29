@@ -6,4 +6,7 @@ queue ([TODO.md](../TODO.md)).
 
 ## In flight
 
+- `heard-sync` (Sonnet, port 1355): measure stem audio heard vs the screen over two plays of angine, then the screen
+  reacts only to the stems heard ([brief](2026-11-28-heard-sync.md), on `votr/heard-sync`).
+
 ## Waiting on Ludo
