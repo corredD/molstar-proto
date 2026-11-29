@@ -38,7 +38,7 @@ twitcher clock that eases to each beat, and sine and triangle waves at 1, 1/2, 1
 `FadeInOut` and `Intensity`, which builds toward 1 over the song. Source: Synesthesia docs, audio uniforms,
 https://app.synesthesia.live/docs/ssf/audio_uniforms.html, seen 2026-11-28 (R12).
 → for us: this is the checklist of what our routes can and cannot say. We have level (Level), hits (Hits), the beat; we
-lack presence (slow trend), time (audio-driven clock), tempo LFOs and intensity. Proposals P2, P3, P5 in
+lack presence (slow trend), time (audio-driven clock), tempo LFOs and intensity. Proposals 3, 4 and 5 in
 [preset-proposals.md](preset-proposals.md). Presets today: level-for-sway, hits-for-accents, `songLoudness` for
 "intensity", all with releases.
 
@@ -74,13 +74,13 @@ misses, and is causal, so usable live. Sources: https://dafx.de/paper-archive/de
 https://github.com/CPJKU/SuperFlux , seen 2026-11-28 (via a search; the librosa onset page returned 404, so no claim
 about its defaults).
 → for us: our band onsets are a per-band rise over a running peak; a sustained vocal with vibrato or a string section
-fires them falsely. The Hit threshold (0-0.95) is our cheap guard; a maximum-filter flux is proposal P6 (new source
+fires them falsely. The Hit threshold (0-0.95) is our cheap guard; a maximum-filter flux is proposal 7 (new source
 "Onset strength (flux)").
 
 **B2. Harmonic / percussive split by median filtering.** FitzGerald (DAFx 2010): filter the spectrogram across time to
 keep harmonic parts and across frequency to keep percussive ones, mask, resynthesise. Fast and simple. Source:
 https://dafx.de/paper-archive/details/DsmIVcydPX66AuaqEmKyTQ , seen 2026-11-28.
-→ for us: the stand-ins are bands, so a pad and a hat both read as "treble". Proposal P6 notes the median-filter split
+→ for us: the stand-ins are bands, so a pad and a hat both read as "treble". Proposal 7 notes the median-filter split
 as the cheap way to a drums-like and a harmonic-like level without a model, useful on the Plus FM / ambient case.
 
 **B3. Beat and downbeat tracking.** Böck, Krebs and Widmer (ISMIR 2016) track beats and downbeats jointly: a
@@ -91,7 +91,7 @@ Schlüter, Widmer, ISMIR 2024) reaches state-of-the-art F1 with no DBN stage, bu
 and a pip package are public. Source: https://arxiv.org/pdf/2407.21658 , seen 2026-11-28. Essentia's
 RhythmExtractor2013 (multifeature, degara) is documented as relying on whole-track statistics, so not for real time.
 Source: https://essentia.upf.edu/tutorial_rhythm_beatdetection.html , seen 2026-11-28.
-→ for us: tempo-locked and downbeat-locked motion needs a causal tempo estimate; either a small causal one (P3, from
+→ for us: tempo-locked and downbeat-locked motion needs a causal tempo estimate; either a small causal one (proposal 5, from
 the onset series by autocorrelation, tens of lines) or a model in the worker as HTDemucs is (Beat This is a model of
 the same class, much larger lift; recorded, not proposed first). Until then `Beat cycle` (app) is the only bar clock.
 
@@ -122,14 +122,26 @@ sets a Hit threshold so a busy track does not run it at 100 % of the time (the s
 **C2. Latency.** Visuals may trail audio by up to about 125 ms before it shows and lead by at most about 45 ms
 (ITU-R BT.1359-1, R21). Already handled by the heard-frame path; presets keep releases >= 60 ms so a hit is seen.
 
-**C3. Genre failure cases.** From the entries above plus what the scorer shows on our clips (see the Testing table in
-the PR): ambient and classical have no onsets, so a Hits route is dead (needs a Level fallback on `songLoudness`);
-ragtime piano has dense, equal onsets across all bands (every band onset fires, a Hits route saturates: needs a
-threshold); techno has a constant kick (Level on bass saturates; use Hits and the duck); rock has loud transients on
-every band (same); speech has syllable-rate modulation of the mids and no bass (a bass route is dead; mids and
-loudness must carry it). The Plus FM / FIP clips cover pop and eclectic.
-→ for us: each preset pairs one Hits route (fast, thresholded) with one Level-on-`songLoudness` route (never dead), and
-the camera/colour routes read `songLoudness` through a long release.
+**C3. Genre failure cases (measured with `manager/_spec/preset-score.ts`: 7 clips and 2 synthetic stretches, 60 s
+each at 44.1 kHz).** The clips: angine (rock band, 3.7 onsets/s), vitalic (electronic, 3.9), Maple Leaf
+Rag (ragtime piano, 5.4), FIP and Plus FM (60 s each from the live streams: eclectic, pop; local only), four
+AudioMOM clips (18-45 s, RMS 0.07, 2-2.5 kHz centroid, 4 onsets/s, syllable-rate: identified by those features, not
+by listening, and by the file names: speech-like), a synthetic ambient pad (no onsets) and a synthetic speech babble
+(4 Hz syllables, pauses, no bass). What the numbers say:
+- **The song-relative loudness (`songLoudness`) is at its clamp 12-67 % of the music** (13-17 % on steady pop and
+  rock, 25-67 % on speech-like clips): any route on it looks pinned on a loud passage. A band through the Log curve is
+  at its clamp 0 % on every clip and dead 0-9 % (speech 9 %). So the sustained motion of the new presets reads
+  `midsTreble` or `mids` with Log. `lowMids` with Log saturated 18 % on vitalic (a bass-heavy master) and was dropped;
+  `highMids` with Log is dead on the ambient pad.
+- **Hits without stems:** the beat's onsets hit 52 % of the reference onsets with 13 % extra on the seven clips,
+  the drums stand-in 38 % and 33 % (the band stand-ins fire on every band); a Hit threshold of 0.3 on the beat cut the
+  hits to 41 % and the extras to 3 %. So the new presets use the beat onsets as their stand-in, with no threshold.
+- **Ambient and speech:** no hits to follow (the proxy finds 22-37 % and the pad has none): their hit targets are
+  frozen by design, and only the sustained routes keep them alive.
+- **Ragtime and rock:** dense, equal onsets in every band: the choice of the source matters more than the threshold
+  (mean extras 33 % on the drums stand-in, 13 % on the beat, 3-4 % on the beat with a threshold of 0.3).
+- **Techno:** a constant kick: a Level route on the bass band is at its clamp most of the time (Bass Groove Strong
+  94 % on vitalic); Hits plus the duck of Club Pump are the fix.
 
 ## D. Molecular and scientific audio-reactive work
 
@@ -144,14 +156,14 @@ https://uwe-repository.worktribe.com/OutputFile/6667206 , https://pmc.ncbi.nlm.n
 patterns a rendering hides: the presets should make the capsid's own symmetry the visible structure (symmetry axes
 as the hit target, instance waves along the symmetry for sustained energy).
 
-## E. Ideas the routes cannot express yet (feeds preset-proposals.md)
+## E. Ideas the routes cannot express yet (the menu is [preset-proposals.md](preset-proposals.md))
 
-| # | Idea | From |
+| Proposal | Idea | From |
 |---|---|---|
-| P1 | A section / drop detector (short average against long) as a source | B4, A3 `Intensity`, R22 |
-| P2 | A tempo-locked LFO source (sine, triangle at 1, 1/2, 1/4 of the beat) | A3 BPM waves |
-| P3 | A causal tempo estimate (confidence) behind P2 | B3 |
-| P4 | An audio-driven clock target ("time"): spin speed that runs faster when loud | A3 `Time` |
-| P5 | A presence / trend source (slow rise and fall of a band) | A3 `Presence` |
-| P6 | Flux-based onset strength (max-filtered) and a median-filter percussive / harmonic level | B1, B2 |
-| P7 | Envelope follower with attack on the route (a route field) | A4 |
+| 1 | The dominant frequency as a route source (colour that follows the melody) | A3 |
+| 2 | A soft knee for `Loudness (vs. the song)`, which clamps at twice its average | A1, B5, C3 (measured) |
+| 3 | A section / drop detector (short average over long) as a source | B4, A3 `Intensity`, R22 |
+| 4 | An attack on a route (an envelope follower) | A4 |
+| 5 | A causal tempo estimate and tempo-locked LFO sources | A3 BPM waves, B3 |
+| 6 | A bar-phase source (downbeat-aligned cycles) | A3, B3 |
+| 7 | Flux onset (max-filtered) and a percussive / harmonic level | B1, B2 |
