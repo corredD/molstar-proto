@@ -37,7 +37,7 @@ class FakeTarget implements CpuChannelTarget {
 }
 
 function zeroDrives(): CpuChannelDrives {
-    return { clipPosition: 0, clipSize: 0, cameraZoom: 0, cameraSpin: 0, cameraRock: 0, cameraStep: 0, background: 0, opacity: 0 };
+    return { clipPosition: 0, clipSize: 0, cameraZoom: 0, cameraSpin: 0, cameraRock: 0, cameraStep: 0, cameraStepEach: 0, background: 0, opacity: 0 };
 }
 
 function setup() {
@@ -148,6 +148,23 @@ describe('cpu channels', () => {
             expect(target.angle).toBeCloseTo(Math.PI / 4, 5);
             rise();
             frames(20);
+            expect(target.angle).toBeCloseTo(Math.PI / 2, 5);
+        });
+
+        it('Camera step (every rise) turns the camera on each rise of its drive, and rests between', () => {
+            const { target, drives, frames } = setup();
+            drives.cameraStepEach = 1;
+            frames(1);
+            drives.cameraStepEach = 0;
+            frames(20);
+            expect(target.angle).toBeCloseTo(Math.PI / 4, 5);
+            // a held drive is one rise; resting it re-arms
+            drives.cameraStepEach = 1;
+            frames(30);
+            drives.cameraStepEach = 0;
+            frames(20);
+            expect(target.angle).toBeCloseTo(Math.PI / 2, 5);
+            frames(30);
             expect(target.angle).toBeCloseTo(Math.PI / 2, 5);
         });
 
