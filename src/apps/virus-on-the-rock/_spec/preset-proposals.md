@@ -10,9 +10,9 @@ that needs it. Sizes are production lines, tests not counted, read from the code
 |---|---|---|---|
 | 1 | Pitch source (the dominant frequency) | ~12 | colour that follows the melody |
 | 2 | A soft knee for Loudness (vs. the song) | ~8 | the song-relative reading the research asks for, without its clamp |
-| 3 | Section source (short average over long) | ~45 | camera and colour that move on a build or a drop |
-| 4 | Attack on a route (an envelope follower) | ~45 | smooth swell on sustained sources, no more instant rise on a held note |
-| 5 | Tempo and a beat-locked LFO source | ~130 | sway that stays in time through a quiet passage |
+| 3 | Section source (short average over long) | ~60 | camera and colour that move on a build or a drop |
+| 4 | Attack on a route (an envelope follower) | ~40 | smooth swell on sustained sources, no more instant rise on a held note |
+| 5 | Tempo and a beat-locked LFO source | ~110 | sway that stays in time through a quiet passage |
 | 6 | Bar phase source (a 4-beat sawtooth) | ~40 | downbeat-aligned cycles, a camera step on the bar |
 | 7 | Flux onset and a percussive / harmonic level | ~120 | hits on music with no stems; ambient and classical that react to the harmonic part |
 
@@ -35,7 +35,7 @@ that needs it. Sizes are production lines, tests not counted, read from the code
 
 - **What the scorer found.** `songLoudness` reads the loudness against its 8 s average and clamps at twice that
   average (`input = min(1, raw / (2 * average))`, `audio-routing.ts`). On seven real clips and two synthetic ones it
-  sat at that clamp 12-67 % of the music (13-17 % on steady pop and rock, 25-67 % on speech and the short
+  sat at that clamp 10-82 % of the music (13-17 % on steady pop and rock, 25-67 % on speech and the short
   AudioMOM clips, whose average has not settled), with a release of 150 ms to 1.5 s, and held for 0.5 s or more
   11-58 % of the time. A route on it looks pinned at full on loud sections. The five new presets therefore read a
   band through the Log curve instead (0 % pinned on every clip).
@@ -56,8 +56,8 @@ that needs it. Sizes are production lines, tests not counted, read from the code
   `clamp((short / long - 1) / 0.5, -1, 1)` kept positive (a rise) or its negative (a fall) by a second source
   `Section (fall)`. State per route is already kept (`RouteState`); two exponential averages added there, the source
   read in `AudioRouter.update` next to the `songLoudness` branch (`audio-routing.ts`, ~30 lines), labels and the
-  `Camera step` target reading it with a longer release (~5), a test on a synthetic build and drop (a quiet 20 s then
-  a loud 20 s) that the source fires once and rests (~10 lines of production for the pump guard).
+  `Camera step` target reading it with a longer release (~5); the target turns only on every 16th rise (`CameraStepEvery`, `cpu-channels.ts:28`), so a section source also needs a step mode that turns on every rise of its route (~15 lines in `updateCameraStep`), a test on a synthetic build and drop (a quiet 20 s then
+  a loud 20 s) that the source fires once and rests (not counted in the size).
 - **Enables.** `Phrase Tour` (a colour turn per section on top of its camera step every 16th beat); Random (a new virus on a drop, as a later
   lane).
 
@@ -112,7 +112,7 @@ that needs it. Sizes are production lines, tests not counted, read from the code
   (~40 lines, a ring of 3 spectra), and a running median across time (percussive) and across frequency (harmonic)
   per band group (~60 lines, preallocated), exposed as `onsetFlux`, `percussive`, `harmonic` on the frame (~10) and
   as sources `Onset (flux)`, `Percussive level`, `Harmonic level` (~10). Cost: about one more pass of the spectrum
-  per frame; the scorer's "no allocation per frame" check holds if the rings are preallocated. Rule 1 of the
+  per frame; the rings must be preallocated (the per-frame path allocates nothing, AGENTS.md; no scaling guard exists yet). Rule 1 of the
   routing spec (the signal path is fixed) means this is a decision of Ludo's, not a quiet change: the new sources are
   additions, no existing source moves.
 - **Enables.** A stand-in for stems that is better than the band stand-ins: `Drums & Bass Burst` on the radio would

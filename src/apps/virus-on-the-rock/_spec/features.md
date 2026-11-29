@@ -147,7 +147,7 @@ or text). CPU channels run in the app after each draw, so they exist only in Vot
 
 | Feature | Expected behaviour | Status | Where |
 | --- | --- | --- | --- |
-| Preset chips | Drums & Bass Burst (default), Heartbeat, Club Pump, Phrase Tour, Soft Focus, Spectral Garden, Full Spectrum (lane presets, 2026-11-28; each scored on seven clips and two synthetic stretches, with and without stems: `progress/2026-11-28-presets.md`): replace the routes, set the analysis and motion shapes, keep the user's sensitivities, threshold and axis order | Built | `catalog.ts › FeaturedPresetNames`, `app.tsx › applyAudioPreset` |
+| Preset chips | Drums & Bass Burst (default), Heartbeat, Club Pump, Phrase Tour, Soft Focus, Spectral Garden, Full Spectrum (lane presets, 2026-11-28; each scored on nine clips and two synthetic stretches, with and without stems: `progress/2026-11-28-presets.md`): replace the routes, set the analysis and motion shapes, keep the user's sensitivities, threshold and axis order | Built | `catalog.ts › FeaturedPresetNames`, `app.tsx › applyAudioPreset` |
 | Stem Drift's description | says what it does: not auto-picked (D14) | **Broken** (text) | it claims to be picked when separation goes on; `ui/cards/stem-separation.tsx › StemSeparationCard` does not |
 | A route never moves nothing because its motion is off | `getPresetRoutes` makes no route on a motion its preset turns off (Ambient Pulse has no instance route); a route added, enabled or retargeted to a motion that is off turns that motion on, once (a gain, floor or curve edit never does); instanceWave needs no motion; loading a model or a song (`applyAudioPreset(name, 'keep')`) keeps the motion flags as they are, only a preset chip or startup applies the preset's | Built | `route-motions.ts`, wired in `app.tsx`; tests `route-motions.spec.ts`, `audio-reactive-presets.spec.ts` |
 | Motion targets | Atom Wiggle, Instance Beats, Whole Object (Uniform / Spectral) | Built | `ui/cards/motion-targets.tsx › MotionTargetsCard` |
@@ -221,7 +221,7 @@ edit the code while testing (each rebuild reloads).
 6. Stem Separation › SCNet: status loading → warming → running; the sound is ~11 s late; the stem meters go solid. Off.
 7. Audio Routing: + Instance wave; Curve Log on a route; Save as "test"; Defaults; Saved… › test brings it back; Export,
    Import the file. Saved… › Sidechain Pump: the other routes dip on each kick.
-8. Presets: Subtle Drift, then Drums & Bass Burst: the routes are replaced each time.
+8. Presets: Heartbeat, then Drums & Bass Burst: the routes are replaced each time.
 9. Pause: the burst stops and the atoms come to rest within ~3 s (no floor). Play. Stop: no sound after it.
 10. Visualizers: each toggle; drag the ring and its handle.
 11. Who within one representation: on 2TBV alone, narrow the drums route to one chain (Who › Chain). Only that chain's

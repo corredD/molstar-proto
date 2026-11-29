@@ -17,7 +17,7 @@ screen washing out to white are the same failure as a pinned drive. Source: Ryan
 https://www.geisswerks.com/milkdrop/milkdrop_preset_authoring.html, seen 2026-11-28 (R7 has the same page).
 → for us: small, slow sustained motion plus a fast hit, on different targets (transient versus sway); the router has
 both shapes. The "relative to the average" part was tried as `songLoudness` and measured against (C3: it sits at its
-clamp 12-67 % of the music); the shipped presets read a band through the Log curve instead.
+clamp 10-82 % of the music); the shipped presets read a band through the Log curve instead.
 
 **A2. A preset that finds its own beats.** Presets in the projectM / Butterchurn corpus detect a beat inside the
 preset: a running maximum of `bass_att`, a beat flagged when the volume is high and the bass is near that maximum and a
@@ -40,8 +40,8 @@ twitcher clock that eases to each beat, and sine and triangle waves at 1, 1/2, 1
 https://app.synesthesia.live/docs/ssf/audio_uniforms.html, seen 2026-11-28 (R12).
 → for us: this is the checklist of what our routes can and cannot say. We have level (Level), hits (Hits), the beat; we
 lack presence (slow trend), time (audio-driven clock), tempo LFOs and intensity. Proposals 3, 4 and 5 in
-[preset-proposals.md](preset-proposals.md). Presets today: level-for-sway, hits-for-accents, `songLoudness` for
-"intensity", all with releases.
+[preset-proposals.md](preset-proposals.md). Presets today: level-for-sway, hits-for-accents, all with releases; `songLoudness` was
+tried for "intensity" and measured against (C3). The audio-driven clock exists already: the camera spin integrates its drive.
 
 **A4. TouchDesigner: smooth, with an asymmetric envelope.** Tutorials and the audio-analysis palette: raw FFT values
 are too jumpy, so they go through a Lag or Envelope operator; the audio-analysis component offers low / mid / high
@@ -102,12 +102,12 @@ https://audiolabs-erlangen.de/resources/MIR/FMP/C4/C4S4_NoveltySegmentation.html
 2026-11-28 (via search).
 → for us: a drop or a breakdown is a *jump in loudness over a few seconds against the last bars*; a causal version
 (the average of the last 2 s against the average of the last 16 s) needs no matrix and is what the `Camera step
-(phrases)` target wants. Proposal P1.
+(phrases)` target wants. Proposal 3.
 
 **B5. Adaptive normalization.** MilkDrop reads against the average (A1); Synesthesia has `Intensity`; our
 `songLoudness` has an 8 s running average that reads 0.5 at the average and 1 at twice it. It is the only source that
 does not depend on how loud the file was mastered or whether the stand-ins are weak.
-→ for us: `songLoudness` was the first idea and C3 shows its clamp (12-67 % of the music); the shipped presets put
+→ for us: `songLoudness` was the first idea and C3 shows its clamp (10-82 % of the music); the shipped presets put
 every continuous (Level) route on a band through the Log curve (`midsTreble`, `mids`), which never reached its clamp
 on any clip, and add a stem level on top for when separation is on.
 
@@ -118,20 +118,20 @@ snippets) and the entries above agree: transients drive short, hard motion; sust
 and size; the hit's tail should be about half a beat to feel like a pump (sidechain compression, Pack 2020, R20); the
 camera and big state changes move on phrase boundaries (R22 snippet). Restraint: 3-5 mappings, spread over the bands;
 all-to-bass is "the most common mistake" (R13, R14, weak sources).
-→ for us: each new preset has 6-12 routes over 4-7 targets (a hit target carries its three routes: kick events, bass
+→ for us: each new preset has 8-12 routes over 4-6 targets (a hit target carries its three routes: kick events, bass
 notes, the beat stand-in; a sway target at most two); the hit's strength is spread by the Hit threshold only where the
 preset wants hard hits only (Soft Focus 0.5, the flash 0.3).
 
 **C2. Latency.** Visuals may trail audio by up to about 125 ms before it shows and lead by at most about 45 ms
 (ITU-R BT.1359-1, R21). Already handled by the heard-frame path; presets keep releases >= 60 ms so a hit is seen.
 
-**C3. Genre failure cases (measured with `manager/_spec/preset-score.ts`: 7 clips and 2 synthetic stretches, 60 s
-each at 44.1 kHz).** The clips: angine (rock band, 3.7 onsets/s), vitalic (electronic, 3.9), Maple Leaf
+**C3. Genre failure cases (measured with `manager/_spec/preset-score.ts`: 9 real clips and 2 synthetic stretches, up
+to 60 s each at 44.1 kHz).** The clips: angine (rock band, 3.7 onsets/s), vitalic (electronic, 3.9), Maple Leaf
 Rag (ragtime piano, 5.4), FIP and Plus FM (60 s each from the live streams: eclectic, pop; local only), four
 AudioMOM clips (18-45 s, RMS 0.07, 2-2.5 kHz centroid, 4 onsets/s, syllable-rate: identified by those features, not
 by listening, and by the file names: speech-like), a synthetic ambient pad (no onsets) and a synthetic speech babble
 (4 Hz syllables, pauses, no bass). What the numbers say:
-- **The song-relative loudness (`songLoudness`) is at its clamp 12-67 % of the music** (13-17 % on steady pop and
+- **The song-relative loudness (`songLoudness`) is at its clamp 10-82 % of the music** (13-17 % on steady pop and
   rock, 25-67 % on speech-like clips): any route on it looks pinned on a loud passage. A band through the Log curve is
   at its clamp 0 % on every clip and dead 0-9 % (speech 9 %). So the sustained motion of the new presets reads
   `midsTreble` or `mids` with Log. `lowMids` with Log saturated 18 % on vitalic (a bass-heavy master) and was dropped;
@@ -143,7 +143,8 @@ by listening, and by the file names: speech-like), a synthetic ambient pad (no o
   syllables, the proxy reference marks 4.0 and 2.0 onsets a second on them, and the hit rates there are 22-27 % with
   57 % extras on speech): their hit targets are frozen in places, by design, and the sustained routes keep them alive.
 - **Ragtime and rock:** dense, equal onsets in every band: the choice of the source matters more than the threshold
-  (mean extras 33 % on the drums stand-in, 13 % on the beat, 3-4 % on the beat with a threshold of 0.3).
+  (means over the seven clips of the source sweep: extras 33 % on the drums stand-in, 13 % on the beat, 3 % on the
+  beat with a threshold of 0.3; on Maple Leaf Rag alone the two sources read alike, 37 % hit / 4 % extra and 40 % / 3 %).
 - **Techno:** a constant kick: a Level route on the bass band is at its clamp most of the time (Bass Groove Strong
   94 % on vitalic); Hits plus the duck of Club Pump are the fix.
 
