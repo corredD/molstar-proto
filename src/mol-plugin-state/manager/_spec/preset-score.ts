@@ -7,8 +7,9 @@
  *
  * Definitions (lane votr/presets; recorded in progress/2026-11-28-presets.md, Decided):
  * - music frames: the frame's 50 ms RMS is within 40 dB of the clip's median RMS (gaps and fade-outs do not count);
- * - cap of a target: the sum of its enabled routes' floors plus the sum of their gains, a stand-in's left out (it acts
- *   only when its event route does not: the pair is one) unless every route on the target is one. Saturated: drive >=
+ * - cap of a target: the sum of its enabled routes' floors plus the gains of the routes acting: with stem events live
+ *   (`events`) the event routes and the non-stand-ins, without them the stand-ins and the non-event routes (a stem
+ *   level route counts at its full gain either way: its stand-in value is weak, so a sway cap that holds one is high). Saturated: drive >=
  *   0.9 cap on a music frame. Pinned: the same held for 0.5 s or more (a peak touching the cap is not a virus pinned
  *   at full). Dead (sway targets): drive - sum of floors < 0.05 sum of gains on a music frame (a floor hides a dead
  *   route). Frozen (hit targets, where a drive is at rest between hits by design): the share of 2 s windows of music
@@ -218,6 +219,8 @@ export type ScoreOptions = {
     /** a pipeline run already made (with stems): scored instead of running the mix */
     trace?: AudioPipelineTrace,
     stemDelayS?: number,
+    /** stem events are live in the run (a model): the cap counts the event routes, not the stand-ins; else the stand-ins, not the event routes */
+    events?: boolean,
 };
 
 /**
@@ -271,8 +274,9 @@ export function scoreRoutes(clip: ScoreClip, routes: readonly AudioRoute[], opts
         const x = new Float64Array(n);
         for (let i = 0; i < n; i++) x[i] = trace.drives[target][i + shift] ?? 0;
         const floors = rs.reduce((s, r) => s + r.floor, 0);
-        const lead = rs.filter(r => !r.standIn);
-        const gains = (lead.length ? lead : rs).reduce((s, r) => s + r.gain, 0);
+        // the routes acting: with events live the event routes and the non-stand-ins, else the stand-ins and the non-event routes
+        const acting = rs.filter(r => opts.events ? !r.standIn : !isStemEventSource(r.source));
+        const gains = acting.reduce((s, r) => s + r.gain, 0);
         const cap = floors + gains;
         let act = 0, sat = 0, pin = 0, run = 0;
         const music: number[] = [];

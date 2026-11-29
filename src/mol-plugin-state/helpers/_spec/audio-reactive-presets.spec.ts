@@ -40,7 +40,7 @@ describe('the preset set', () => {
     });
 
     for (const preset of AudioReactivePresetDefinitions) {
-        it(`${preset.name}: every route is valid, none sits on a target that moves nothing alone`, () => {
+        it(`${preset.name}: every route is valid and none relies on a clip object`, () => {
             const sources = new Set<string>(AudioRouteSources.map(s => s[0])), targets = new Set<string>(AudioRouteTargets.map(t => t[0]));
             for (const r of getPresetRoutes(preset)) {
                 expect(sources.has(r.source)).toBe(true);

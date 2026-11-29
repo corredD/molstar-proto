@@ -51,7 +51,7 @@ function hitRoutes(target: AudioRouteTarget, gain: number, releaseMs: number, th
     ];
 }
 
-/** the analysis of Drums & Bass Burst, which every new preset shares: one reading of the music, the routes differ */
+/** the analysis of Drums & Bass Burst, copied for the new presets (one reading of the music, the routes differ): a retune of that preset's analysis is not followed here */
 const BurstAnalysis = {
     fftSize: 1024,
     analysisSampleRate: 24000,
@@ -540,7 +540,7 @@ export const AudioReactivePresetDefinitions: readonly AudioReactivePresetDefinit
         analysis: BurstAnalysis,
         animation: BurstMotion,
         routes: () => [
-            // MilkDrop: a small, slow motion for the sustained part and a fast one for the hit (Geiss, https://www.geisswerks.com/milkdrop/milkdrop_preset_authoring.html, seen 2026-11-28). The sustained part reads a band through a Log curve: the song-relative loudness clamps at twice its average and sat at that clamp 12-67 % of the music on the scored clips
+            /** MilkDrop: a small, slow motion for the sustained part and a fast one for the hit (Geiss, https://www.geisswerks.com/milkdrop/milkdrop_preset_authoring.html, seen 2026-11-28). The sustained part reads a band through a Log curve: the song-relative loudness clamps at twice its average and sat at that clamp 10-82 % of the music on the scored clips */
             ...hitRoutes('symAxis', 5, 220),
             createAudioRoute({ enabled: true, source: 'midsTreble', mode: 'level', curve: 'log', target: 'wiggle', gain: 1, floor: 0.12, releaseMs: 500 }),
             createAudioRoute({ enabled: true, source: 'stemOther', mode: 'level', target: 'wiggle', gain: 1, floor: 0, releaseMs: 350 }),
@@ -556,10 +556,10 @@ export const AudioReactivePresetDefinitions: readonly AudioReactivePresetDefinit
         analysis: BurstAnalysis,
         animation: BurstMotion,
         routes: () => [
-            // sidechain compression: the kick keys a duck and the rest swells back in about half a beat (Brad Pack, Sonarworks 2020, https://www.sonarworks.com/blog/learn/sidechain-compression, seen 2026-11-28)
+            /** sidechain compression: the kick keys a duck and the rest swells back in about half a beat (Brad Pack, Sonarworks 2020, https://www.sonarworks.com/blog/learn/sidechain-compression, seen 2026-11-28) */
             ...hitRoutes('symAxis', 7, 250),
             ...hitRoutes('duck', 0.6, 250),
-            // Ikeda's hard contrast, held to under three flashes a second (the app's channel enforces 400 ms between flashes)
+            /** Ikeda's hard contrast (test pattern, https://special.ycam.jp/datamatics/en/testpattern.html, seen 2026-11-25), held to under three flashes a second (the app's channel enforces 400 ms between flashes) */
             ...hitRoutes('background', 1, 120, 0.3),
             createAudioRoute({ enabled: true, source: 'midsTreble', mode: 'level', curve: 'log', target: 'wiggle', gain: 1.2, floor: 0.12, releaseMs: 400 }),
             createAudioRoute({ enabled: true, source: 'mids', mode: 'level', curve: 'log', target: 'instanceNormal', gain: 1.5, floor: 0, releaseMs: 400 }),
@@ -569,11 +569,11 @@ export const AudioReactivePresetDefinitions: readonly AudioReactivePresetDefinit
     {
         name: 'phrase-tour',
         label: 'Phrase Tour',
-        description: 'The camera leads: it turns with the mids and treble, zooms with the mids, and steps a quarter turn every 16 beats; the hues turn with the mids and treble; the kick and the beat burst the symmetry axes; the mids and treble shimmer the atoms.',
+        description: 'The camera leads: it turns with the mids and treble, zooms with the mids, and turns an eighth of a turn on every 16th hit (kick, bass note or beat); the hues turn with the mids and treble; the kick and the beat burst the symmetry axes; the mids and treble shimmer the atoms.',
         analysis: BurstAnalysis,
         animation: BurstMotion,
         routes: () => [
-            // big changes on phrases, not on every beat (DJ phrasing, https://cursa.app/en/page/dj-mixing-foundations-bars-phrasing-and-starting-on-the-one, seen 2026-11-25; Synesthesia Intensity, https://app.synesthesia.live/docs/ssf/audio_uniforms.html, seen 2026-11-28)
+            /** big changes on phrases, not on every beat (DJ phrasing, https://cursa.app/en/page/dj-mixing-foundations-bars-phrasing-and-starting-on-the-one, seen 2026-11-25; Synesthesia Intensity, https://app.synesthesia.live/docs/ssf/audio_uniforms.html, seen 2026-11-28) */
             ...hitRoutes('symAxis', 3.5, 250),
             ...hitRoutes('cameraStep', 1, 120),
             createAudioRoute({ enabled: true, source: 'midsTreble', mode: 'level', curve: 'log', target: 'cameraSpin', gain: 0.5, floor: 0.08, releaseMs: 500 }),
@@ -589,7 +589,7 @@ export const AudioReactivePresetDefinitions: readonly AudioReactivePresetDefinit
         analysis: BurstAnalysis,
         animation: BurstMotion,
         routes: () => [
-            // kynd's liquid reading: slow lags and no hard hits (Sawako videos, https://www.vice.com/en/article/watch-code-generated-watercolors-flow-over-tranquil-tunes/, seen 2026-11-25); TouchDesigner: a lag of 0.1-0.2 s for slow motion (https://yuazi.github.io/_y_usagewiki/touchdesigner/05_Connectivity_and_Shaders/Audio-Reactivity, seen 2026-11-28)
+            /** kynd's liquid reading: slow lags and no hard hits (Sawako videos, https://www.vice.com/en/article/watch-code-generated-watercolors-flow-over-tranquil-tunes/, seen 2026-11-25); TouchDesigner: a lag of 0.1-0.2 s for slow motion (https://yuazi.github.io/_y_usagewiki/touchdesigner/05_Connectivity_and_Shaders/Audio-Reactivity, seen 2026-11-28) */
             createAudioRoute({ enabled: true, source: 'midsTreble', mode: 'level', curve: 'log', target: 'wiggle', gain: 1.4, floor: 0.15, releaseMs: 500 }),
             createAudioRoute({ enabled: true, source: 'mids', mode: 'level', curve: 'log', target: 'object', gain: 0.9, floor: 0, releaseMs: 500 }),
             createAudioRoute({ enabled: true, source: 'midsTreble', mode: 'level', curve: 'log', target: 'illumination', gain: 0.6, floor: 0, releaseMs: 500 }),
@@ -605,7 +605,7 @@ export const AudioReactivePresetDefinitions: readonly AudioReactivePresetDefinit
         analysis: BurstAnalysis,
         animation: BurstMotion,
         routes: () => [
-            // Synesthesia: level for the sustained, hits for the accent, a clock that runs faster when loud (https://app.synesthesia.live/docs/ssf/audio_uniforms.html, seen 2026-11-28); the camera spin is that clock
+            /** Synesthesia: level for the sustained, hits for the accent, a clock that runs faster when loud (https://app.synesthesia.live/docs/ssf/audio_uniforms.html, seen 2026-11-28); the camera spin is that clock */
             createAudioRoute({ enabled: true, source: 'midsTreble', mode: 'level', curve: 'log', target: 'instanceWave', gain: 4, floor: 0, releaseMs: 600 }),
             createAudioRoute({ enabled: true, source: 'midsTreble', mode: 'level', curve: 'log', target: 'colorSpectrum', gain: 0.8, floor: 0, releaseMs: 800 }),
             ...hitRoutes('instanceNormal', 2, 250),
@@ -642,7 +642,7 @@ export const MotionFlagOfTarget: Partial<Record<AudioRouteTarget, 'atomWiggleEna
  * object source to the whole object
  */
 export function getPresetRoutes(preset: AudioReactivePresetDefinition): AudioRoute[] {
-    // no route on a motion the preset turns off: it would move nothing (the defaults: wiggle and tumble on, object off)
+    /** no route on a motion the preset turns off: it would move nothing (the defaults: wiggle and tumble on, object off) */
     const a = preset.animation;
     const on = { atomWiggleEnabled: a.atomWiggleEnabled !== false, instanceTumbleEnabled: a.instanceTumbleEnabled !== false, objectTransformEnabled: a.objectTransformEnabled === true };
     const moves = (r: AudioRoute) => { const flag = MotionFlagOfTarget[r.target]; return !flag || on[flag]; };
@@ -657,7 +657,7 @@ export function getPresetRoutes(preset: AudioReactivePresetDefinition): AudioRou
     const tumbleTarget: AudioRouteTarget = a.tumbleTranslationMode === 'axis'
         ? (a.tumbleAxisSource === 'assembly' ? 'symAxis' : 'instanceAxis')
         : 'instanceRandom';
-    // the old symmetry-axis motion was also multiplied by the bass: a bass route alongside
+    /** the old symmetry-axis motion was also multiplied by the bass: a bass route alongside */
     if (tumbleTarget === 'symAxis') {
         add(a.audioTumbleSource, tumbleTarget, (a.audioTumbleStrength ?? 1) * 0.5, a.audioTumbleFloor);
         add('bass', 'symAxis', 0.8);
