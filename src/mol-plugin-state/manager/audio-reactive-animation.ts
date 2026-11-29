@@ -716,6 +716,7 @@ export class AudioReactiveAnimationManager {
         if (this.heardUntil !== -Infinity) this.flushDelayLine();
         this.reactor.reset();
         this.tempo.reset();
+        this.router.restartSections();
         this.separator?.reset();
         this.updateStatus(void 0, true);
     }
@@ -830,6 +831,7 @@ export class AudioReactiveAnimationManager {
         this.sourceLabel = label;
         this.reactor.reset();
         this.tempo.reset();
+        this.router.restartSections();
         this.separator?.reset();
         this.currentFrame = EmptyAudioReactiveFrame;
         clearAudioReactiveVisualization(this.visualization);
@@ -875,6 +877,7 @@ export class AudioReactiveAnimationManager {
         this.flushDelayLine();
         this.reactor.reset();
         this.tempo.reset();
+        this.router.restartSections();
         this.separator?.reset();
         this.currentFrame = EmptyAudioReactiveFrame;
         clearAudioReactiveVisualization(this.visualization);

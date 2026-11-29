@@ -9,7 +9,7 @@
  */
 
 import { AudioReactiveAnimationManager, AudioReactiveAnimationManagerValues } from '../audio-reactive-animation';
-import { AudioRoute, AudioRouteTarget, createZeroDrives } from '../audio-routing';
+import { AudioRoute, AudioRouteTarget, AudioScopeKinds, createZeroDrives } from '../audio-routing';
 import { StemModelId, StemModels } from '../audio-stems/stem-models';
 import { StemLevels, StemSeparator } from '../audio-stems/stem-separator';
 import type { StemWorkerEvents } from '../audio-stems/stem-worker-protocol';
@@ -72,6 +72,8 @@ export type AudioPipelineOptions = {
     clockQuantumS?: number,
 };
 
+const ScopeTargets = new Map<number, AudioRouteTarget>((Object.entries(AudioScopeKinds) as [AudioRouteTarget, number][]).map(([t, k]) => [k, t]));
+
 export type AudioPipelineTrace = {
     count: number,
     timeMs: Float64Array, mediaS: Float64Array, paused: Uint8Array,
@@ -81,6 +83,8 @@ export type AudioPipelineTrace = {
     /** by route index (route ids come from a global counter and depend on test order) */
     routeValues: Float64Array[],
     drives: Record<AudioRouteTarget, Float64Array>,
+    /** the drives of the routes narrowed with Who (they sit in the scope slots, not in `drives`), summed by target; zero where no route is narrowed */
+    scoped: Record<AudioRouteTarget, Float64Array>,
     /** with stemDelayS: each call of the stub separator's sample, (frame index, context time asked for) */
     stemSamples: { index: number, time: number }[],
     /** 1 where the manager read the analyser on that frame */
@@ -224,12 +228,13 @@ export function runAudioPipeline(signal: AudioSignal, routes: readonly AudioRout
         drums: new Float64Array(count), bass: new Float64Array(count), other: new Float64Array(count), vocals: new Float64Array(count),
         routeValues: routes.map(() => new Float64Array(count)),
         drives: {} as Record<AudioRouteTarget, Float64Array>,
+        scoped: {} as Record<AudioRouteTarget, Float64Array>,
         stemSamples,
         analysed: new Uint8Array(count),
         stemResets,
         stemDelays,
     };
-    for (const t of Object.keys(createZeroDrives()) as AudioRouteTarget[]) trace.drives[t] = new Float64Array(count);
+    for (const t of Object.keys(createZeroDrives()) as AudioRouteTarget[]) { trace.drives[t] = new Float64Array(count); trace.scoped[t] = new Float64Array(count); }
     let mediaFrames = 0;
     let firedPaused = false;
     let tickTimeMs = 0;
@@ -268,6 +273,11 @@ export function runAudioPipeline(signal: AudioSignal, routes: readonly AudioRout
         trace.drums[i] = stems.drums; trace.bass[i] = stems.bass; trace.other[i] = stems.other; trace.vocals[i] = stems.vocals;
         routes.forEach((r, j) => { trace.routeValues[j][i] = manager.routeValues.get(r.id) ?? 0; });
         for (const t of Object.keys(trace.drives) as AudioRouteTarget[]) trace.drives[t][i] = manager.drives[t];
+        for (let k = 0; k < manager.scopeCount; k++) {
+            const slot = manager.scopes[k];
+            const target = ScopeTargets.get(slot.kind);
+            if (target) trace.scoped[target][i] += slot.drive;
+        }
         opts.onFrame?.({ index: i, timeMs, mediaS: trace.mediaS[i], paused, manager, contextState: ctx.state, fire });
     }
     for (const i of analysedFrames) if (i >= 0) trace.analysed[i] = 1;

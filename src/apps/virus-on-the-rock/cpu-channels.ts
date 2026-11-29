@@ -47,7 +47,7 @@ const OpacityPerDrive = 0.4;
 const OpacityMin = 0.15;
 
 /** the drives of the channels the app runs on the CPU */
-export type CpuChannelDrives = Pick<AudioRouteDrives, 'clipPosition' | 'clipSize' | 'cameraZoom' | 'cameraSpin' | 'cameraRock' | 'cameraStep' | 'background' | 'opacity'>;
+export type CpuChannelDrives = Pick<AudioRouteDrives, 'clipPosition' | 'clipSize' | 'cameraZoom' | 'cameraSpin' | 'cameraRock' | 'cameraStep' | 'cameraStepEach' | 'background' | 'opacity'>;
 
 /** what the channels read and write of a render object: its state, and its values (the clip objects, alpha) */
 export type CpuChannelRenderObject = {
@@ -110,6 +110,29 @@ export function opacityFactor(drive: number) {
     return drive > 1e-3 ? Math.max(OpacityMin, 1 - OpacityPerDrive * drive) : 1;
 }
 
+/**
+ * The rises of a drive, counted as the beat cycle counts them: a rise past BeatCycleTriggerLevel of the drive's running
+ * peak, re-armed once it falls under BeatCycleReleaseLevel of it, never two within BeatCycleMinIntervalMs. Holds three
+ * numbers and a flag; a frame allocates nothing
+ */
+class RiseTrigger {
+    private peak = BeatCyclePeakFloor;
+    private armed = true;
+    private lastMs = 0;
+
+    /** whether `drive` rose this frame; `dt` the seconds since the last frame */
+    rose(drive: number, now: number, dt: number) {
+        if (dt > 0) this.peak = Math.max(BeatCyclePeakFloor, drive, this.peak * Math.exp(-dt * 1000 / BeatCyclePeakDecayMs));
+        if (this.armed && drive > BeatCyclePeakFloor && drive >= this.peak * BeatCycleTriggerLevel && now - this.lastMs >= BeatCycleMinIntervalMs) {
+            this.armed = false;
+            this.lastMs = now;
+            return true;
+        }
+        if (!this.armed && drive <= this.peak * BeatCycleReleaseLevel) this.armed = true;
+        return false;
+    }
+}
+
 type ClipBase = {
     count: number,
     basePosition: Float32Array,
@@ -140,12 +163,12 @@ export class CpuChannels {
     private readonly cameraRotation = Mat4();
     private readonly cameraPosition = Vec3();
 
-    private cameraStepPeak = BeatCyclePeakFloor;
-    private cameraStepArmed = true;
+    private readonly cameraStepRises = new RiseTrigger();
+    /** Camera step (every rise): the same turn on every rise of its route, for a route that rises once per section */
+    private readonly cameraStepEachRises = new RiseTrigger();
     private cameraStepCount = 0;
     private cameraStepBar = -1;
     private cameraStepOnMs = -Infinity;
-    private cameraStepLastMs = 0;
     /** the turn still to make and how long it has left */
     private cameraStepLeft = 0;
     private cameraStepTimeLeft = 0;
@@ -319,7 +342,7 @@ export class CpuChannels {
         const rock = cameraRockAngle(drives.cameraRock, this.cameraRockTime);
         angle += rock - this.cameraRockAngle;
         this.cameraRockAngle = rock;
-        angle += this.updateCameraStep(drives.cameraStep, now, dt);
+        angle += this.updateCameraStep(drives.cameraStep, drives.cameraStepEach, now, dt);
         if (Math.abs(angle) < 1e-6) return;
         const { position, target, up } = this.ports.target.getCamera();
         const offset = Vec3.sub(this.cameraOffset, position, target);
@@ -330,33 +353,24 @@ export class CpuChannels {
 
     /** a new bar under a tempo lock: the turn starts on the first bar of each phrase, when the route is on (its drive over the floor within CameraStepOnMs); no lock forgets the count */
     private stepOnBar(bars: number, now: number) {
-        if (bars >= 0 && this.cameraStepBar >= 0 && bars !== this.cameraStepBar && now - this.cameraStepOnMs < CameraStepOnMs && bars % CameraStepBars === 0) {
-            this.cameraStepLeft += CameraStepRadians;
-            this.cameraStepTimeLeft = CameraStepSeconds;
-        }
+        if (bars >= 0 && this.cameraStepBar >= 0 && bars !== this.cameraStepBar && now - this.cameraStepOnMs < CameraStepOnMs && bars % CameraStepBars === 0) this.startCameraStep();
         // the count of rises starts again when the lock is lost (every 16th is then true again)
         if (bars < 0 && this.cameraStepBar >= 0) this.cameraStepCount = 0;
         this.cameraStepBar = bars;
     }
 
-    /** this frame's share of the phrase turn: counts the route's rises, turns on every CameraStepEvery-th (eased) */
-    private updateCameraStep(drive: number, now: number, dt: number) {
-        if (dt > 0) this.cameraStepPeak = Math.max(BeatCyclePeakFloor, drive, this.cameraStepPeak * Math.exp(-dt * 1000 / BeatCyclePeakDecayMs));
-        // with a tempo lock the phrase is counted in bars (stepOnBar), not in rises
+    /**
+     * this frame's share of the phrase turn: under a tempo lock the Camera step route turns on the first beat of every 4th bar
+     * (stepOnBar); without one it counts the route's rises and turns on every CameraStepEvery-th; the Camera step (every rise)
+     * route turns on each of its rises (eased)
+     */
+    private updateCameraStep(drive: number, driveEach: number, now: number, dt: number) {
         const bars = this.ports.bars?.() ?? -1;
         if (drive > BeatCyclePeakFloor) this.cameraStepOnMs = now;
         this.stepOnBar(bars, now);
-        if (bars < 0 && this.cameraStepArmed && drive > BeatCyclePeakFloor && drive >= this.cameraStepPeak * BeatCycleTriggerLevel && now - this.cameraStepLastMs >= BeatCycleMinIntervalMs) {
-            this.cameraStepArmed = false;
-            this.cameraStepLastMs = now;
-            this.cameraStepCount += 1;
-            if (this.cameraStepCount % CameraStepEvery === 0) {
-                this.cameraStepLeft += CameraStepRadians;
-                this.cameraStepTimeLeft = CameraStepSeconds;
-            }
-        } else if (bars < 0 && !this.cameraStepArmed && drive <= this.cameraStepPeak * BeatCycleReleaseLevel) {
-            this.cameraStepArmed = true;
-        }
+        // rose() runs every frame (it keeps the route's state); the rises count only without a lock
+        if (this.cameraStepRises.rose(drive, now, dt) && bars < 0 && ++this.cameraStepCount % CameraStepEvery === 0) this.startCameraStep();
+        if (this.cameraStepEachRises.rose(driveEach, now, dt)) this.startCameraStep();
         if (this.cameraStepLeft <= 1e-6 || dt <= 0) return 0;
         // ease out: the turn left shrinks as fast as the time left
         const share = this.cameraStepTimeLeft <= dt ? 1 : 1 - Math.pow(1 - dt / this.cameraStepTimeLeft, 2);
@@ -364,6 +378,11 @@ export class CpuChannels {
         this.cameraStepLeft -= angle;
         this.cameraStepTimeLeft = Math.max(0, this.cameraStepTimeLeft - dt);
         return angle;
+    }
+
+    private startCameraStep() {
+        this.cameraStepLeft += CameraStepRadians;
+        this.cameraStepTimeLeft = CameraStepSeconds;
     }
 
     /**

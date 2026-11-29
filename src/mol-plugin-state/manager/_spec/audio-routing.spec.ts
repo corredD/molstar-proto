@@ -381,7 +381,7 @@ describe('audio routing: react only to what you hear', () => {
     const routes = () => AudioRouteSources.map(([source], i) => createAudioRoute({
         enabled: true, source, mode: 'level', target: (['symAxis', 'wiggle', 'illumination', 'object', 'cameraZoom', 'cameraSpin'] as const)[i % 6], gain: 1, floor: 0, releaseMs: 0,
     }));
-    const frame = { ...EmptyFrame, amplitude: 0.5, beatIntensity: 0.5, frequencyBands: { subBass: 0.5, bass: 0.5, lowMids: 0.5, mids: 0.5, highMids: 0.5, treble: 0.5 } };
+    const frame = { ...EmptyFrame, amplitude: 0.5, dominantFrequency: 440, beatIntensity: 0.5, frequencyBands: { subBass: 0.5, bass: 0.5, lowMids: 0.5, mids: 0.5, highMids: 0.5, treble: 0.5 } };
     const tempo = { bpm: 120, confidence: 0.8, locked: true, lfo1: 0.5, lfo2: 0.5, lfo4: 0.5, bar: 0.5, bars: 0 };
     const valuesOf = (listen?: typeof none) => {
         const router = new AudioRouter();
@@ -410,7 +410,8 @@ describe('audio routing: react only to what you hear', () => {
     it('all speakers off: every route is heard, and the values are those of a call without the argument', () => {
         for (const [source] of AudioRouteSources) expect(isRouteHeard(source, none)).toBe(true);
         expect([...valuesOf(none)]).toEqual([...valuesOf()]);
-        for (const [source, value] of valuesOf(none)) expect(`${source} ${value > 0}`).toBe(`${source} true`);
+        // a section source reads 0 on a steady first frame: it needs a change
+        for (const [source, value] of valuesOf(none)) if (source !== 'sectionRise' && source !== 'sectionFall') expect(`${source} ${value > 0}`).toBe(`${source} true`);
     });
 
     it('the drums on: the drum routes keep their values, every other stem route and every mix route rests at exactly 0', () => {
