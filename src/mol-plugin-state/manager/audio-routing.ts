@@ -121,6 +121,11 @@ export type AudioRoute = {
     threshold: number,
     /** a stand-in: the route acts only while no stem events arrive (no model, or one falling behind) */
     standIn: boolean,
+    /**
+     * the source this route reads instead of its own while no stem model runs (separation off, or the model not ready);
+     * a running model, with or without live events, keeps its own. Absent: its own always
+     */
+    noStemsSource?: AudioRouteSource,
     /** who this route moves. Only structure-motion targets use it; anything else stays All. */
     affect: AudioAffect,
 };
@@ -147,12 +152,14 @@ export function clampAudioRouteThreshold(t: number) {
 }
 
 let nextRouteId = 1;
-export function createAudioRoute(route: Omit<AudioRoute, 'id' | 'affect' | 'curve' | 'threshold' | 'standIn' | 'attackMs'> & { affect?: AudioAffect, curve?: AudioRouteCurve, threshold?: number, standIn?: boolean, attackMs?: number }): AudioRoute {
-    const { affect, curve, threshold, standIn, attackMs, ...rest } = route;
-    return {
+export function createAudioRoute(route: Omit<AudioRoute, 'id' | 'affect' | 'curve' | 'threshold' | 'standIn' | 'attackMs' | 'noStemsSource'> & { noStemsSource?: AudioRouteSource, affect?: AudioAffect, curve?: AudioRouteCurve, threshold?: number, standIn?: boolean, attackMs?: number }): AudioRoute {
+    const { affect, curve, threshold, standIn, attackMs, noStemsSource, ...rest } = route;
+    const created: AudioRoute = {
         id: nextRouteId++, ...rest, curve: curve ?? 'linear', threshold: clampAudioRouteThreshold(threshold ?? 0), standIn: standIn ?? false, attackMs: attackMs !== undefined && Number.isFinite(attackMs) ? Math.max(0, attackMs) : 0,
         affect: affect ? canonicalAudioAffect(affect) : defaultAudioAffect(),
     };
+    if (noStemsSource !== undefined) created.noStemsSource = noStemsSource;
+    return created;
 }
 
 /**
@@ -270,7 +277,7 @@ export function getAudioRouteSourceValue(source: AudioRouteSource, frame: AudioR
     }
 }
 
-type RouteState = { previous: number, peak: number, songAverage: number, value: number, sectionShort: number, sectionLong: number, sectionHeardMs: number };
+type RouteState = { previous: number, peak: number, songAverage: number, value: number, sectionShort: number, sectionLong: number, sectionHeardMs: number, /** the source read last frame (the route's own, or its noStemsSource) */ source?: AudioRouteSource };
 
 /**
  * Once nothing is heard, a route's value released below this is 0 (Ludo to confirm, TODO 13): a quarter of one 8-bit
@@ -296,10 +303,11 @@ export class AudioRouter {
      * the stem events heard this frame; while they are live, the stand-in routes release to 0 as if not heard. `listen`: the
      * stems heard on their own while the mix is muted (undefined: the mix is heard); a route whose source is not heard then
      * (a stem off, a band, the beat, the loudness, the tempo's sources) acts on nothing, as when nothing is heard. `tempo`: the
-     * tempo tracker's values for the beat LFOs and the bar phase
+     * tempo tracker's values for the beat LFOs and the bar phase. `stemModel`: a stem model runs (not off, loaded); when not, a route
+     * with a noStemsSource reads it (not while stems are listened to: the model runs then)
      */
     update(routes: readonly AudioRoute[], frame: AudioReactiveFrame<DefaultAudioBandKey>, stems: StemLevels, dtMs: number, heard = true, events: Readonly<StemEventValues> = NoStemEvents,
-        listen?: Readonly<Record<StemName, boolean>>, tempo: Readonly<TempoValues> = NoTempo) {
+        listen?: Readonly<Record<StemName, boolean>>, tempo: Readonly<TempoValues> = NoTempo, stemModel = true) {
         // a non-finite dt counts as 0: the value follows its target at once, the song average does not step
         if (!Number.isFinite(dtMs)) dtMs = 0;
         for (const t of Object.keys(this.drives) as AudioRouteTarget[]) this.drives[t] = 0;
@@ -311,18 +319,24 @@ export class AudioRouter {
             let state = this.states.get(route.id);
             if (!state) this.states.set(route.id, state = { previous: 0, peak: OnsetPeakFloor, songAverage: 0, value: 0, sectionShort: 0, sectionLong: 0, sectionHeardMs: 0 });
             // a non-finite source reads as 0: one NaN frame must not stay in the route's state for good
-            const read = getAudioRouteSourceValue(route.source, frame, stems, events, tempo);
+            const source = !stemModel && listen === undefined && route.noStemsSource !== undefined ? route.noStemsSource : route.source;
+            const read = getAudioRouteSourceValue(source, frame, stems, events, tempo);
             const raw = Number.isFinite(read) ? read : 0;
             let input = raw;
-            if ((route.source === 'songLoudness' || route.source === 'songLoudnessSoft') && route.mode === 'level') {
+            // the source changed (a model came or went): its first value is no rise from the other's last
+            if (state.source !== source) {
+                if (state.source !== undefined) state.previous = raw;
+                state.source = source;
+            }
+            if ((source === 'songLoudness' || source === 'songLoudnessSoft') && route.mode === 'level') {
                 // the first frame starts the average; after that it follows over SongAverageMs
                 state.songAverage = state.songAverage <= 0 ? raw : state.songAverage + (raw - state.songAverage) * (1 - Math.exp(-dtMs / SongAverageMs));
-                if (route.source === 'songLoudness') input = Math.min(1, raw / (2 * Math.max(SongAverageFloor, state.songAverage)));
+                if (source === 'songLoudness') input = Math.min(1, raw / (2 * Math.max(SongAverageFloor, state.songAverage)));
                 else {
                     const r = raw / Math.max(SongAverageFloor, state.songAverage);
                     input = r / (1 + r);
                 }
-            } else if (route.source === 'sectionRise' || route.source === 'sectionFall') {
+            } else if (source === 'sectionRise' || source === 'sectionFall') {
                 // Level or Hits alike. The averages move only while sound is heard: a pause must not read as a drop on resume
                 // (only once sound has started and while time passes: a silent lead-in is no history, silence in the song is, and a dt of 0 would divide 0 by 0)
                 if (heard && dtMs > 0 && (raw > SongAverageFloor || state.sectionLong > 0)) {
@@ -335,8 +349,8 @@ export class AudioRouter {
                     }
                 }
                 const change = Math.max(-1, Math.min(1, (state.sectionShort / Math.max(SongAverageFloor, state.sectionLong) - 1) / SectionSpan));
-                input = state.sectionHeardMs < SectionWarmupMs ? 0 : Math.max(0, route.source === 'sectionRise' ? change : -change);
-            } else if (route.mode === 'onset' && !isStemEventSource(route.source)) {
+                input = state.sectionHeardMs < SectionWarmupMs ? 0 : Math.max(0, source === 'sectionRise' ? change : -change);
+            } else if (route.mode === 'onset' && !isStemEventSource(source)) {
                 // an event is a hit already: normalizing it by a running peak would erase its strength
                 const rise = Math.max(0, raw - state.previous);
                 state.peak = Math.max(rise, OnsetPeakFloor, state.peak * Math.exp(-dtMs / OnsetPeakDecayMs));
@@ -344,12 +358,12 @@ export class AudioRouter {
             }
             state.previous = raw;
             // a route not on a section source keeps no section history: switching back to one starts again
-            if (route.source !== 'sectionRise' && route.source !== 'sectionFall') state.sectionShort = state.sectionLong = state.sectionHeardMs = 0;
+            if (source !== 'sectionRise' && source !== 'sectionFall') state.sectionShort = state.sectionLong = state.sectionHeardMs = 0;
             const t = route.threshold;
             if (t > 0) input = input <= t ? 0 : (input - t) / (1 - t);
             input = applyAudioRouteCurve(route.curve, input);
             // the floor holds only while sound is heard; a stand-in rests while stem events arrive
-            const active = route.enabled && heard && !(route.standIn && events.live) && (listen === undefined || isRouteHeard(route.source, listen));
+            const active = route.enabled && heard && !(route.standIn && events.live) && (listen === undefined || isRouteHeard(source, listen));
             const target = active ? Math.max(0, route.floor + route.gain * input) : 0;
             // exponential rise over attackMs (0, or no time passed: immediate), exponential release
             if (target >= state.value) state.value = route.attackMs > 0 && dtMs > 0 ? state.value + (target - state.value) * (1 - Math.exp(-dtMs / route.attackMs)) : target;
@@ -359,7 +373,7 @@ export class AudioRouter {
             this.values.set(route.id, state.value);
             if (route.enabled && route.target === 'duck') {
                 duckDrive += state.value;
-                duckSources.add(route.source);
+                duckSources.add(source);
             }
         }
         const duck = Math.max(DuckFloor, 1 - Math.min(1, duckDrive));
@@ -367,7 +381,7 @@ export class AudioRouter {
             if (!route.enabled) continue;
             const value = this.values.get(route.id) ?? 0;
             // the key itself is never ducked: a kick ducking the rest still hits at full strength
-            const scaled = route.target === 'duck' || route.target === 'cameraStep' || route.target === 'cameraStepEach' || duckSources.has(route.source) ? value : value * duck;
+            const scaled = route.target === 'duck' || route.target === 'cameraStep' || route.target === 'cameraStepEach' || duckSources.has(this.states.get(route.id)?.source ?? route.source) ? value : value * duck;
             if (route.affect && route.affect.level !== 'all' && routeHasScope(route.target)) {
                 // a narrowed route never falls into the global drive: with the slots full it adds nothing (D3)
                 if (this.scopes.length < AudioScopeSlotCount) {
@@ -581,6 +595,7 @@ function draftFromUnknown(value: unknown, fallback?: AudioAffect): AudioRouteDra
         threshold: clampNumber(v.threshold, 0, 0.95, 0),
         standIn: v.standIn === true,
         affect,
+        ...(typeof v.noStemsSource === 'string' && AudioRouteSourceSet.has(v.noStemsSource) ? { noStemsSource: v.noStemsSource } : {}),
     };
 }
 
@@ -636,8 +651,9 @@ export function routesFromDrafts(routes: readonly AudioRouteDraft[]) {
 
 /** Drop the runtime id. Loading assigns a fresh one. */
 export function draftsFromRoutes(routes: readonly AudioRoute[]): AudioRouteDraft[] {
-    return routes.map(({ enabled, source, mode, curve, target, gain, floor, releaseMs, attackMs, threshold, standIn, affect }) => ({
+    return routes.map(({ enabled, source, mode, curve, target, gain, floor, releaseMs, attackMs, threshold, standIn, noStemsSource, affect }) => ({
         enabled, source, mode, curve, target, gain, floor, releaseMs, attackMs, threshold, standIn, affect: canonicalAudioAffect(affect),
+        ...(noStemsSource !== undefined ? { noStemsSource } : {}),
     }));
 }
 
