@@ -37,6 +37,7 @@ export const AudioRouteSources = [
     ['highMids', 'High-mids'],
     ['treble', 'Treble'],
     ['midsTreble', 'Mids/Treble'],
+    ['dominantFrequency', 'Pitch (dominant frequency)'],
 ] as const;
 export type AudioRouteSource = typeof AudioRouteSources[number][0];
 
@@ -177,6 +178,12 @@ const OnsetPeakFloor = 0.02;
  */
 const SongAverageMs = 8000;
 const SongAverageFloor = 0.005;
+/**
+ * 'dominantFrequency': the loudest FFT bin's frequency on a log scale, PitchMinHz up PitchOctaves octaves (A2 to A7) as 0 to 1.
+ * Read linearly it would sit at 0.03-0.07 on a piano line (it is the share of the Nyquist frequency), too little for a hue
+ */
+const PitchMinHz = 110;
+const PitchOctaves = 5;
 
 /** the sources that are events (a hit's strength on its frame, 0 elsewhere): Hits reads them as Level does */
 export function isStemEventSource(source: AudioRouteSource) {
@@ -224,6 +231,7 @@ export function getAudioRouteSourceValue(source: AudioRouteSource, frame: AudioR
         case 'highMids': return b.highMids;
         case 'treble': return b.treble;
         case 'midsTreble': return Math.min(2, frame.mix * 0.25 + b.mids * 0.45 + b.highMids * 0.35 + b.treble * 0.25);
+        case 'dominantFrequency': return frame.dominantFrequency > PitchMinHz ? Math.min(1, Math.log2(frame.dominantFrequency / PitchMinHz) / PitchOctaves) : 0;
     }
 }
 

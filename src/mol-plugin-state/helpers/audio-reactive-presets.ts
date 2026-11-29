@@ -621,7 +621,7 @@ function toRouteSource(source: AudioReactiveSourceName): AudioRouteSource | unde
     switch (source) {
         case 'off': return undefined;
         case 'peakAmplitude': case 'mix': return 'amplitude';
-        case 'dominantFrequency': return 'midsTreble';
+        case 'dominantFrequency': return 'dominantFrequency';
         default: return source;
     }
 }
