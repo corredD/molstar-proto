@@ -10,7 +10,7 @@ import { mulberry32 } from './audio-pipeline-helper';
 type Run = { t: number, bpm: number, conf: number, lfo1: number, bar: number, bars: number, pulse: boolean };
 
 /** the beat series of kicks every 60/bpm s from `first`, none inside `gaps`, read on uneven frames (a pulse is high on the frames its kick falls in) */
-function feed(tracker: TempoTracker, bpm: number, seconds: number, opts: { frameMs?: number, jitterMs?: number, gaps?: [number, number][], first?: number, kickJitterMs?: number, seed?: number } = {}) {
+function feed(tracker: TempoTracker, bpm: number, seconds: number, opts: { frameMs?: number, jitterMs?: number, gaps?: [number, number][], first?: number, kickJitterMs?: number, seed?: number, gapNoise?: number } = {}) {
     const rand = mulberry32(opts.seed ?? 1);
     const frameS = (opts.frameMs ?? 33) / 1000, jitterS = (opts.jitterMs ?? 8) / 1000;
     const period = 60 / bpm;
@@ -27,6 +27,8 @@ function feed(tracker: TempoTracker, bpm: number, seconds: number, opts: { frame
             if (opts.gaps?.some(g => k >= g[0] && k < g[1])) continue;
             if (k > prev) { beat = 1; kicks.push(k + (opts.kickJitterMs ? (rand() - 0.5) * 2 * opts.kickJitterMs / 1000 : 0)); }
         }
+        // a breakdown that is not silent: soft blips (pads, hats, flux noise) on a third of the frames inside a gap
+        if (beat === 0 && opts.gapNoise && opts.gaps?.some(g => t >= g[0] && t < g[1]) && rand() < 0.35) beat = opts.gapNoise * (0.5 + rand());
         tracker.update(beat, t);
         const v = tracker.values;
         out.push({ t, bpm: v.bpm, conf: v.confidence, lfo1: v.lfo1, bar: v.bar, bars: v.bars, pulse: beat > 0 });
@@ -75,6 +77,21 @@ describe('tempo tracker', () => {
         const back = out.filter(r => r.pulse && r.t >= 15);
         expect(kicks.length).toBeGreaterThan(0);
         for (const r of back.slice(2, 12)) expect(r.lfo1).toBeGreaterThan(0.9);
+    });
+
+    it('a breakdown with soft blips (pads, hats: 0.15 of a kick) for 8 s: the lock and the LFO stay, the tempo is kept', () => {
+        const tr = new TempoTracker();
+        const { out } = feed(tr, 120, 30, { gaps: [[10, 18]], gapNoise: 0.15 });
+        for (const r of out.filter(r => r.t > 11 && r.t < 18)) {
+            expect(r.bpm).toBeGreaterThan(118);
+            expect(r.bpm).toBeLessThan(122);
+            expect(r.conf).toBeGreaterThan(TempoMinConfidence);
+        }
+        let swing = 0;
+        for (const r of out.filter(r => r.t > 11 && r.t < 18)) if (r.lfo1 > 0.95) swing++;
+        expect(swing).toBeGreaterThan(5);
+        // and the kicks after it are on the peak again
+        for (const r of out.filter(r => r.pulse && r.t > 19.5)) expect(r.lfo1).toBeGreaterThan(0.9);
     });
 
     it('rubato: beats 30 % early or late at random read no lock', () => {

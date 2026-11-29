@@ -25,9 +25,10 @@ const MinFilledBins = 300;
 const MinPulses = 6;
 /**
  * the raw beat series is a thresholded flux of no fixed scale (a loud kick reads 0.03, music 0.1 at most): it is read
- * against its own running peak, which falls back over this long, and at least PeakFloor
+ * against its own running peak, which falls back over this long (slow: in a breakdown the soft pads and hats that go on
+ * must not climb over the pulse mark as the kicks' peak fades), and at least PeakFloor
  */
-const PeakDecayS = 3;
+const PeakDecayS = 10;
 const PeakFloor = 0.005;
 /** a pulse: the beat series rises over the high mark, and re-arms under the low one; none closer than the refractory */
 const PulseHigh = 0.5;

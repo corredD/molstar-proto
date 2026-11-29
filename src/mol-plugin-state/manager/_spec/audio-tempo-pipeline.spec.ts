@@ -10,7 +10,7 @@
 import { getAudioReactivePreset } from '../../helpers/audio-reactive-presets';
 import { createAudioRoute } from '../audio-routing';
 import { TempoMinConfidence } from '../audio-tempo';
-import { AudioSignal, runAudioPipeline } from './audio-pipeline-helper';
+import { AudioPipelineTrace, AudioSignal, runAudioPipeline } from './audio-pipeline-helper';
 import { hasClips, loadClips } from './preset-score-clips';
 
 const burst = getAudioReactivePreset('drums-bass-burst').analysis;
@@ -39,50 +39,63 @@ const lfoRoutes = () => [
 
 type Sample = { t: number, bpm: number, conf: number };
 
-function run(signal: AudioSignal, frameMs = 16) {
+function run(signal: AudioSignal, frameMs = 16, lookahead = false) {
     const samples: Sample[] = [];
+    const beat = new Float64Array(Math.ceil(signal.samples.length / signal.sampleRate * 1000 / frameMs) + 2);
     const trace = runAudioPipeline(signal, lfoRoutes(), {
-        analysis: burst, frameMs,
+        analysis: burst, frameMs, lookahead,
         onFrame: f => {
             const tempo = f.manager.state.status.value.tempo;
             samples.push({ t: f.timeMs / 1000, bpm: tempo.bpm, conf: tempo.confidence });
+            // the detector's raw beat of this frame (a private field of the manager: the pulses the tracker reads)
+            beat[f.index] = (f.manager as unknown as { currentFrame: { raw: { beatIntensity: number } } }).currentFrame.raw.beatIntensity;
         },
     });
-    return { trace, samples };
+    return { trace, samples, beat };
+}
+
+/**
+ * how far the Beat LFO's peak lies from the detector's pulse, in frames: for each pulse (the frame of the raw beat's local
+ * maximum from 2 frames before a kick to 18 after) the frame of the LFO's maximum within 3 frames of it
+ */
+function lfoOffsets(trace: AudioPipelineTrace, beat: Float64Array, kicks: readonly number[], fromS: number) {
+    const lfo = trace.routeValues[0];
+    const offsets: number[] = [];
+    for (const k of kicks) {
+        if (k < fromS) continue;
+        const i = trace.timeMs.findIndex(t => t / 1000 >= k);
+        if (i < 4 || i + 24 >= trace.count) continue;
+        // the pulse: the raw beat's maximum from 2 frames before the kick to 18 after (with the default delay the analysis reads the media ~0.2 s late)
+        let pulse = i - 2;
+        for (let j = i - 2; j <= i + 18; j++) if (beat[j] > beat[pulse]) pulse = j;
+        if (beat[pulse] <= 0) continue;
+        let peak = pulse;
+        for (let j = pulse - 3; j <= pulse + 3; j++) if (lfo[j] > lfo[peak] + 1e-9) peak = j;
+        offsets.push(peak - pulse);
+    }
+    return offsets;
 }
 
 describe('tempo through the manager', () => {
-    for (const bpm of [100, 120, 140]) {
-        it(`kicks at ${bpm} BPM: within 2 BPM after 6 s, the beat LFO peaks within a frame of the beat pulses`, () => {
-            const signal = kicksAt(bpm, 24);
-            const kicks = signal.kicksS ?? [];
-            const { trace, samples } = run(signal);
-            for (const s of samples.filter(s => s.t >= 6)) expect(Math.abs(s.bpm - bpm)).toBeLessThan(2);
-            expect(samples[samples.length - 1].conf).toBeGreaterThan(TempoMinConfidence);
-            // the LFO route (route 0, wiggle): near 1 on the frame the detector's pulse falls on, after 8 s
-            const lfo = trace.routeValues[0];
-            let pulses = 0, onBeat = 0;
-            for (let i = 1; i < trace.count; i++) {
-                if (trace.timeMs[i] < 8000) continue;
-                // the frame each kick falls in (the detector's pulse comes on it or the next)
-                for (const k of kicks) {
-                    if (trace.timeMs[i - 1] / 1000 < k && trace.timeMs[i] / 1000 >= k) {
-                        pulses++;
-                        // the LFO peaks on the detection (one or two frames after the kick); within 2 frames of it >= 0.8
-                        const near = Math.max(lfo[i], lfo[Math.min(trace.count - 1, i + 1)], lfo[Math.min(trace.count - 1, i + 2)]);
-                        if (near > 0.8) onBeat++;
-                    }
-                }
-            }
-            expect(pulses).toBeGreaterThan(10);
-            expect(onBeat / pulses).toBeGreaterThan(0.9);
-        });
+    for (const lookahead of [false, true]) {
+        for (const bpm of [100, 120, 140]) {
+            it(`kicks at ${bpm} BPM${lookahead ? ' with lookahead (the start-up setting of the app)' : ''}: within 2 BPM after 6 s, the Beat LFO peaks within a frame of each beat pulse`, () => {
+                const signal = kicksAt(bpm, 24);
+                const { trace, samples, beat } = run(signal, 16, lookahead);
+                for (const s of samples.filter(s => s.t >= 6)) expect(Math.abs(s.bpm - bpm)).toBeLessThan(2);
+                expect(samples[samples.length - 1].conf).toBeGreaterThan(TempoMinConfidence);
+                const offsets = lfoOffsets(trace, beat, signal.kicksS ?? [], 8);
+                expect(offsets.length).toBeGreaterThan(10);
+                // +-1 frame, every pulse
+                for (const o of offsets) expect(Math.abs(o)).toBeLessThanOrEqual(1);
+            });
+        }
     }
 
     it('a 5 s silence in the middle: the tempo is held, the LFO runs on, and the kicks are on its peak again within 2 beats', () => {
         const bpm = 120;
         const signal = kicksAt(bpm, 30, [12, 17]);
-        const { trace, samples } = run(signal);
+        const { trace, samples, beat } = run(signal);
         for (const s of samples.filter(s => s.t > 13 && s.t < 17)) {
             expect(Math.abs(s.bpm - bpm)).toBeLessThan(2);
             expect(s.conf).toBeGreaterThan(TempoMinConfidence);
@@ -92,15 +105,28 @@ describe('tempo through the manager', () => {
         for (let i = 0; i < trace.count; i++) if (trace.timeMs[i] > 13000 && trace.timeMs[i] < 16500) { min = Math.min(min, trace.routeValues[0][i]); max = Math.max(max, trace.routeValues[0][i]); }
         expect(max).toBeGreaterThan(0.9);
         expect(min).toBeLessThan(0.2);
-        // back: from the third kick after the gap, every kick on the peak
-        const back = (signal.kicksS ?? []).filter(k => k >= 17.2);
-        let onBeat = 0, n = 0;
-        for (const k of back.slice(2, 14)) {
-            const i = trace.timeMs.findIndex(t => t / 1000 >= k);
-            n++;
-            if (Math.max(trace.routeValues[0][i], trace.routeValues[0][i + 1], trace.routeValues[0][i + 2]) > 0.8) onBeat++;
+        // back: every kick after the gap, the first (it snaps the phase) and the second included, on the LFO's peak within a frame
+        const offsets = lfoOffsets(trace, beat, signal.kicksS ?? [], 17);
+        expect(offsets.length).toBeGreaterThan(10);
+        for (const o of offsets) expect(Math.abs(o)).toBeLessThanOrEqual(1);
+    });
+
+    it('a breakdown that is not silent (a soft pad and eighth-note hats through the gap): the lock holds and the kicks come back on the peak', () => {
+        const bpm = 120, sr = 48000, signal = kicksAt(bpm, 30, [12, 18]);
+        for (let i = Math.round(12 * sr); i < Math.round(18 * sr); i++) {
+            const t = i / sr;
+            signal.samples[i] += 0.03 * Math.sin(2 * Math.PI * 220 * t) + 0.02 * Math.sin(2 * Math.PI * 330 * t);
+            // an eighth-note hat: 4 ms of noise-like high sine, every 0.25 s from 12.125 s, 0.1 of a kick
+            const h = (t - 12.125) % 0.25;
+            if (h >= 0 && h < 0.004) signal.samples[i] += 0.07 * Math.sin(2 * Math.PI * 7000 * t);
         }
-        expect(onBeat / n).toBeGreaterThan(0.9);
+        const { trace, samples, beat } = run(signal);
+        for (const s of samples.filter(s => s.t > 13 && s.t < 18)) expect(Math.abs(s.bpm - bpm)).toBeLessThan(2);
+        const locked = samples.filter(s => s.t > 13 && s.t < 18);
+        expect(locked.length).toBeGreaterThan(100);
+        const offsets = lfoOffsets(trace, beat, signal.kicksS ?? [], 18);
+        expect(offsets.length).toBeGreaterThan(10);
+        for (const o of offsets) expect(Math.abs(o)).toBeLessThanOrEqual(1);
     });
 
     it('bar phase: a sawtooth that restarts every 4 beats (every 2 s at 120 BPM)', () => {
