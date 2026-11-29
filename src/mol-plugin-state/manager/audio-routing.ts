@@ -102,8 +102,10 @@ export type AudioRoute = {
     /** the route's value is floor + gain x source, before the release */
     gain: number,
     floor: number,
-    /** how long a peak takes to fall back, ms (the rise is immediate) */
+    /** how long a peak takes to fall back, ms */
     releaseMs: number,
+    /** how long the rise takes, ms: the value closes 63 % of the way to its target in this long. 0: immediate (a hit stays instant) */
+    attackMs: number,
     /**
      * the Hit threshold, 0-0.95: the source (after Level or Hits, before the curve) at or under it reads 0, above it
      * rescaled to 0-1, (x - t) / (1 - t). 0: no threshold
@@ -137,10 +139,10 @@ export function clampAudioRouteThreshold(t: number) {
 }
 
 let nextRouteId = 1;
-export function createAudioRoute(route: Omit<AudioRoute, 'id' | 'affect' | 'curve' | 'threshold' | 'standIn'> & { affect?: AudioAffect, curve?: AudioRouteCurve, threshold?: number, standIn?: boolean }): AudioRoute {
-    const { affect, curve, threshold, standIn, ...rest } = route;
+export function createAudioRoute(route: Omit<AudioRoute, 'id' | 'affect' | 'curve' | 'threshold' | 'standIn' | 'attackMs'> & { affect?: AudioAffect, curve?: AudioRouteCurve, threshold?: number, standIn?: boolean, attackMs?: number }): AudioRoute {
+    const { affect, curve, threshold, standIn, attackMs, ...rest } = route;
     return {
-        id: nextRouteId++, ...rest, curve: curve ?? 'linear', threshold: clampAudioRouteThreshold(threshold ?? 0), standIn: standIn ?? false,
+        id: nextRouteId++, ...rest, curve: curve ?? 'linear', threshold: clampAudioRouteThreshold(threshold ?? 0), standIn: standIn ?? false, attackMs: attackMs !== undefined && Number.isFinite(attackMs) ? Math.max(0, attackMs) : 0,
         affect: affect ? canonicalAudioAffect(affect) : defaultAudioAffect(),
     };
 }
@@ -325,10 +327,9 @@ export class AudioRouter {
             // the floor holds only while sound is heard; a stand-in rests while stem events arrive
             const active = route.enabled && heard && !(route.standIn && events.live) && (listen === undefined || isRouteHeard(route.source, listen));
             const target = active ? Math.max(0, route.floor + route.gain * input) : 0;
-            // immediate rise, exponential release
-            state.value = target >= state.value || route.releaseMs <= 0 || dtMs <= 0
-                ? target
-                : state.value + (target - state.value) * (1 - Math.exp(-dtMs / route.releaseMs));
+            // exponential rise over attackMs (0, or no time passed: immediate), exponential release
+            if (target >= state.value) state.value = route.attackMs > 0 && dtMs > 0 ? state.value + (target - state.value) * (1 - Math.exp(-dtMs / route.attackMs)) : target;
+            else state.value = route.releaseMs <= 0 || dtMs <= 0 ? target : state.value + (target - state.value) * (1 - Math.exp(-dtMs / route.releaseMs));
             // a route that acts on nothing (not heard, muted, a stand-in while events are live, a source not listened to) rests at exactly 0
             if (!active && state.value < AudioRestCutoff) state.value = 0;
             this.values.set(route.id, state.value);
@@ -544,6 +545,7 @@ function draftFromUnknown(value: unknown, fallback?: AudioAffect): AudioRouteDra
         gain: clampNumber(v.gain, 0, 40, 1),
         floor: clampNumber(v.floor, 0, 40, 0),
         releaseMs: clampNumber(v.releaseMs, 0, 10000, 250),
+        attackMs: clampNumber(v.attackMs, 0, 10000, 0),
         threshold: clampNumber(v.threshold, 0, 0.95, 0),
         standIn: v.standIn === true,
         affect,
@@ -602,8 +604,8 @@ export function routesFromDrafts(routes: readonly AudioRouteDraft[]) {
 
 /** Drop the runtime id. Loading assigns a fresh one. */
 export function draftsFromRoutes(routes: readonly AudioRoute[]): AudioRouteDraft[] {
-    return routes.map(({ enabled, source, mode, curve, target, gain, floor, releaseMs, threshold, standIn, affect }) => ({
-        enabled, source, mode, curve, target, gain, floor, releaseMs, threshold, standIn, affect: canonicalAudioAffect(affect),
+    return routes.map(({ enabled, source, mode, curve, target, gain, floor, releaseMs, attackMs, threshold, standIn, affect }) => ({
+        enabled, source, mode, curve, target, gain, floor, releaseMs, attackMs, threshold, standIn, affect: canonicalAudioAffect(affect),
     }));
 }
 

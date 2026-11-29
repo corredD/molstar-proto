@@ -7,7 +7,7 @@
  */
 
 import { createEmptyAudioReactiveFrame, DefaultAudioBandDefinitions } from '../audio-reactor';
-import { AudioRouter, createAudioRoute } from '../audio-routing';
+import { AudioRouter, createAudioRoute, draftsFromRoutes, parseAudioRouting, routesFromDrafts, serializeAudioRouting } from '../audio-routing';
 import { runAudioPipeline } from './audio-pipeline-helper';
 
 const EmptyFrame = createEmptyAudioReactiveFrame(DefaultAudioBandDefinitions);
@@ -120,5 +120,46 @@ describe('section sources', () => {
         for (let i = 0; i < 2000; i++) router.update([rise], frame(0.2), stems, 16, false);
         router.update([rise], frame(0.02), stems, 16, true);
         expect(router.drives.cameraZoom).toBe(0);
+    });
+});
+
+describe('attack on a route', () => {
+    const make = (attackMs?: number, releaseMs = 300) => createAudioRoute({ enabled: true, source: 'mids', mode: 'level', target: 'cameraZoom', gain: 2, floor: 0, releaseMs, attackMs });
+    const step = (route: ReturnType<typeof make>, bands: number[], dtMs: number) => {
+        const router = new AudioRouter();
+        return bands.map(mids => {
+            router.update([route], { ...EmptyFrame, frequencyBands: { ...EmptyFrame.frequencyBands, mids } }, stems, dtMs);
+            return router.drives.cameraZoom;
+        });
+    };
+
+    it('attack 0, and a route made without one, give the same numbers exactly', () => {
+        const bands = Array.from({ length: 400 }, (_, i) => Math.max(0, Math.sin(i / 7) * Math.sin(i / 31)));
+        expect(step(make(0), bands, 16)).toEqual(step(make(), bands, 16));
+        expect(step(make(), bands, 16).some(v => v > 0.5)).toBe(true);
+    });
+
+    it('attack 400 ms reaches 63 % of a step in 400 ms, at any frame step; the release is unchanged', () => {
+        for (const dt of [8, 16, 33]) {
+            const frames = Math.round(400 / dt), n = frames + 1;
+            const up = step(make(400), Array.from({ length: n }, () => 1), dt);
+            // the first frame already steps by one dt: after `frames` frames 400 ms have passed
+            expect(up[frames - 1]).toBeCloseTo(2 * (1 - Math.exp(-1)), 1);
+            expect(up[0]).toBeCloseTo(2 * (1 - Math.exp(-dt / 400)), 5);
+        }
+        // a fall still follows releaseMs alone: from 1 to 0 over 300 ms is 37 % left after 300 ms
+        const bands = [...Array.from({ length: 4000 }, () => 1), ...Array.from({ length: 19 }, () => 0)];
+        const trace = step(make(400, 300), bands, 16);
+        expect(trace[3999]).toBeCloseTo(2, 3);
+        expect(trace[3999 + 19]).toBeCloseTo(2 * Math.exp(-19 * 16 / 300), 3);
+    });
+
+    it('is saved and loaded; a saved route without it loads with 0; a bad value is clamped', () => {
+        const saved = serializeAudioRouting([{ version: 1, name: 'a', routes: draftsFromRoutes([make(450)]) }]);
+        expect(routesFromDrafts(parseAudioRouting(saved)![0].routes)[0].attackMs).toBe(450);
+        const old = parseAudioRouting(JSON.stringify({ name: 'old', routes: [{ source: 'mids', mode: 'level', target: 'cameraZoom', gain: 1 }] }));
+        expect(old![0].routes[0].attackMs).toBe(0);
+        const bad = parseAudioRouting(JSON.stringify({ name: 'bad', routes: [{ source: 'mids', mode: 'level', target: 'cameraZoom', gain: 1, attackMs: 1e9 }, { source: 'mids', mode: 'level', target: 'cameraZoom', attackMs: -5 }] }));
+        expect(bad![0].routes.map(r => r.attackMs)).toEqual([10000, 0]);
     });
 });
