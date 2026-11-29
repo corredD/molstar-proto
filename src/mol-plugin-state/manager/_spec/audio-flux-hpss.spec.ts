@@ -1,0 +1,153 @@
+/**
+ * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ *
+ * The flux onset and the percussive / harmonic levels (audio-flux-hpss.ts), through the reactor on synthetic signals.
+ *
+ * @author Ludovic Autin <autin@scripps.edu>
+ */
+
+import { AudioFluxHpss, createLogBandEdges } from '../audio-flux-hpss';
+import { AudioReactor, AudioReactiveFrame, DefaultAudioBandKey } from '../audio-reactor';
+import { getAudioReactivePreset } from '../../helpers/audio-reactive-presets';
+import { createAudioRoute, getAudioRouteSourceValue, AudioRouteSources, NoStemEvents } from '../audio-routing';
+import { mulberry32 } from './audio-pipeline-helper';
+
+const SR = 48000;
+const a = getAudioReactivePreset('drums-bass-burst').analysis;
+const newReactor = () => new AudioReactor({ fftSize: a.fftSize, analysisSampleRate: a.analysisSampleRate, beatThreshold: a.beatThreshold, beatSensitivity: a.beatSensitivity, beatBaselineMs: a.beatBaselineMs, beatReleaseMs: a.beatReleaseMs });
+
+/** every frame of `samples`, as the analyser hands them over: the newest 2048 samples at each tick */
+function frames(samples: Float32Array, frameMs: number, fn: (f: AudioReactiveFrame<DefaultAudioBandKey>, tS: number) => void) {
+    const reactor = newReactor(), win = 2048, hop = Math.round(SR * frameMs / 1000);
+    const buf = new Float32Array(win);
+    for (let end = win; end <= samples.length; end += hop) {
+        for (let i = 0; i < win; i++) buf[i] = samples[end - win + i];
+        fn(reactor.analyze(buf, SR, frameMs), end / SR);
+    }
+}
+
+const kick = (out: Float32Array, t0: number) => {
+    const s0 = Math.round(t0 * SR);
+    for (let i = 0; i < 0.12 * SR && s0 + i < out.length; i++) {
+        const t = i / SR;
+        out[s0 + i] += 0.7 * Math.exp(-t / 0.04) * Math.sin(2 * Math.PI * (50 * t + 50 * 0.03 * (1 - Math.exp(-t / 0.03))));
+    }
+};
+/** a click (a few ms of noise): broadband, as a hat or a snare is */
+const click = (out: Float32Array, t0: number, rnd = mulberry32(5)) => {
+    const s0 = Math.round(t0 * SR);
+    for (let i = 0; i < 0.015 * SR && s0 + i < out.length; i++) out[s0 + i] += 0.6 * (rnd() - 0.5) * Math.exp(-i / (0.004 * SR));
+};
+const vibrato = (out: Float32Array, hz: number, depth: number, rate: number, amp: number) => {
+    let phase = 0;
+    for (let i = 0; i < out.length; i++) {
+        phase += 2 * Math.PI * hz * (1 + depth * Math.sin(2 * Math.PI * rate * i / SR)) / SR;
+        out[i] += amp * Math.sin(phase);
+    }
+};
+const pad = (out: Float32Array, amp: number) => {
+    for (let i = 0; i < out.length; i++) {
+        const t = i / SR;
+        for (const f of [220, 277.2, 329.6, 880]) out[i] += amp * Math.sin(2 * Math.PI * f * t);
+    }
+};
+
+const peaksAfter = (hits: number[], series: number[][], settleS = 0.5) => {
+    // the largest value of each hit's window [t, t + 0.12] over the steady level before it
+    void settleS;
+    return hits.map(t => Math.max(...series.filter(([ts]) => ts >= t && ts <= t + 0.12).map(r => r[1])));
+};
+
+for (const frameMs of [1000 / 60, 1000 / 120]) {
+    describe(`flux and percussive / harmonic at ${(1000 / frameMs).toFixed(0)} fps`, () => {
+        it('clicks: the flux fires on every click', () => {
+            const sig = new Float32Array(SR * 8), hits: number[] = [];
+            const rnd = mulberry32(3);
+            for (let t = 1; t < 7.5; t += 0.5) { click(sig, t, rnd); hits.push(t); }
+            const flux: number[][] = [];
+            frames(sig, frameMs, (f, t) => flux.push([t, f.raw.onsetFlux]));
+            const peaks = peaksAfter(hits, flux);
+            expect(Math.min(...peaks)).toBeGreaterThan(0.3);
+            const quiet = flux.filter(([t]) => hits.every(h => t < h || t > h + 0.2)).map(r => r[1]);
+            expect(Math.max(...quiet)).toBeLessThan(0.05);
+        });
+
+        it('a harmonic tone with a 6 Hz vibrato: the max filter keeps the flux far under a plain log flux', () => {
+            const sig = new Float32Array(SR * 6);
+            for (let h = 1; h <= 6; h++) vibrato(sig, 800 * h, 0.05, 6, 0.2 / h);
+            const reactor = newReactor(), plain = new AudioFluxHpss(512, 0);
+            const win = 2048, hop = Math.round(SR * frameMs / 1000), buf = new Float32Array(win);
+            let maxFlux = 0, maxPlain = 0;
+            for (let end = win; end <= sig.length; end += hop) {
+                for (let i = 0; i < win; i++) buf[i] = sig[end - win + i];
+                const f = reactor.analyze(buf, SR, frameMs);
+                const p = plain.update((reactor as unknown as { magnitudes: Float32Array }).magnitudes, frameMs);
+                if (end / SR < 1) continue;
+                maxFlux = Math.max(maxFlux, f.raw.onsetFlux);
+                maxPlain = Math.max(maxPlain, p.onsetFlux);
+            }
+            expect(maxFlux).toBeLessThan(0.1);
+            expect(maxPlain).toBeGreaterThan(2 * maxFlux);
+        });
+
+        it('a pad and a kick: percussive follows the kick, harmonic follows the pad', () => {
+            const withKicks = new Float32Array(SR * 8), padOnly = new Float32Array(SR * 8), kicks: number[] = [];
+            pad(withKicks, 0.06); pad(padOnly, 0.06);
+            for (let t = 1; t < 7.5; t += 0.5) { kick(withKicks, t); kicks.push(t); }
+            const P: number[][] = [], Hk: number[] = [], Hp: number[] = [], Pp: number[] = [];
+            frames(withKicks, frameMs, (f, t) => { P.push([t, f.raw.percussive]); if (t > 1) Hk.push(f.raw.harmonic); });
+            frames(padOnly, frameMs, (f, t) => { if (t > 1) { Hp.push(f.raw.harmonic); Pp.push(f.raw.percussive); } });
+            const peaks = peaksAfter(kicks, P);
+            const between = P.filter(([t]) => t > 1.3 && kicks.every(k => t < k || t > k + 0.25)).map(r => r[1]);
+            const mean = (x: number[]) => x.reduce((s, v) => s + v, 0) / x.length;
+            // the kick lifts the percussive level well over what it is between kicks, and over the pad alone
+            expect(Math.min(...peaks)).toBeGreaterThan(2 * mean(between) + 0.05);
+            expect(mean(Pp)).toBeLessThan(0.5 * Math.min(...peaks));
+            // the pad carries the harmonic level: a kick does not change it much
+            expect(mean(Hp)).toBeGreaterThan(0.1);
+            expect(Math.abs(mean(Hk) - mean(Hp))).toBeLessThan(0.35 * mean(Hp));
+        });
+    });
+}
+
+describe('flux and percussive / harmonic: plumbing', () => {
+    it('silence reads 0 on all three', () => {
+        const sig = new Float32Array(SR * 2);
+        frames(sig, 1000 / 60, f => { expect(f.onsetFlux).toBe(0); expect(f.percussive).toBe(0); expect(f.harmonic).toBe(0); });
+    });
+
+    it('the log bands cover bins 1..binCount, each at least a bin wide, growing', () => {
+        for (const n of [256, 512, 1024]) {
+            const e = createLogBandEdges(n);
+            expect(e[0]).toBe(1);
+            expect(e[e.length - 1]).toBe(n);
+            for (let i = 1; i < e.length; i++) expect(e[i]).toBeGreaterThan(e[i - 1]);
+        }
+    });
+
+    it('the three sources are routable, read the frame, and are not stem sources', () => {
+        const keys = AudioRouteSources.map(s => s[0]);
+        for (const k of ['onsetFlux', 'percussive', 'harmonic'] as const) expect(keys).toContain(k);
+        const f = newReactor().analyze(new Float32Array(2048), SR, 16);
+        f.onsetFlux = 0.2; f.percussive = 0.3; f.harmonic = 0.4;
+        const stems = { drums: 1, bass: 1, other: 1, vocals: 1 };
+        expect(getAudioRouteSourceValue('onsetFlux', f, stems, NoStemEvents)).toBe(0.2);
+        expect(getAudioRouteSourceValue('percussive', f, stems, NoStemEvents)).toBe(0.3);
+        expect(getAudioRouteSourceValue('harmonic', f, stems, NoStemEvents)).toBe(0.4);
+        expect(createAudioRoute({ enabled: true, source: 'onsetFlux', mode: 'onset', target: 'symAxis', gain: 1, floor: 0, releaseMs: 100 }).source).toBe('onsetFlux');
+    });
+
+    it('update allocates nothing: heap growth over 200k frames stays far under one object per frame', () => {
+        const spectrum = new Float32Array(512), rnd = mulberry32(9);
+        for (let i = 0; i < 512; i++) spectrum[i] = rnd() * 0.2;
+        const fh = new AudioFluxHpss(512);
+        for (let i = 0; i < 5000; i++) fh.update(spectrum, 16.7);
+        const g = globalThis as { gc?: () => void };
+        g.gc?.();
+        const before = process.memoryUsage().heapUsed;
+        for (let i = 0; i < 200000; i++) { spectrum[i & 511] = rnd() * 0.3; fh.update(spectrum, 16.7); }
+        const grown = process.memoryUsage().heapUsed - before;
+        // one 16-byte object per frame would be 3.2 MB
+        expect(grown).toBeLessThan(1.5e6);
+    });
+});

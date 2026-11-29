@@ -227,6 +227,9 @@ function areFramesClose(a: AudioReactiveFrame<DefaultAudioBandKey>, b: AudioReac
     if (Math.abs(a.beatIntensity - b.beatIntensity) > epsilon) return false;
     if (Math.abs(a.dominantFrequency - b.dominantFrequency) > 0.5) return false;
     if (Math.abs(a.mix - b.mix) > epsilon) return false;
+    if (Math.abs(a.onsetFlux - b.onsetFlux) > epsilon) return false;
+    if (Math.abs(a.percussive - b.percussive) > epsilon) return false;
+    if (Math.abs(a.harmonic - b.harmonic) > epsilon) return false;
     for (const band of DefaultAudioBandDefinitions) {
         if (Math.abs(a.frequencyBands[band.key] - b.frequencyBands[band.key]) > epsilon) return false;
         if (Math.abs(a.bandOnsets[band.key] - b.bandOnsets[band.key]) > epsilon) return false;

@@ -5,6 +5,7 @@
  * @author Ludovic Autin <autin@scripps.edu>
  */
 
+import { AudioFluxHpss } from './audio-flux-hpss';
 import { AudioProminenceParams, AudioProminenceTracker, DefaultAudioProminenceParams } from './audio-prominence';
 
 export type AudioBandDefinition<K extends string = string> = {
@@ -39,6 +40,12 @@ export type AudioReactiveScalarSet<K extends string = string> = {
      * Sums to 1 while anything is playing and to 0 in silence. See `audio-prominence.ts`.
      */
     bandProminence: Record<K, number>,
+    /** Max-filtered log-spectral flux (SuperFlux): a note onset or a hit, not a vibrato. See `audio-flux-hpss.ts`. */
+    onsetFlux: number,
+    /** Level of the percussive part (median across frequency), for music with no stems. */
+    percussive: number,
+    /** Level of the harmonic part (median across time), for music with no stems. */
+    harmonic: number,
 };
 
 export type AudioReactiveFrame<K extends string = string> = AudioReactiveScalarSet<K> & {
@@ -91,6 +98,9 @@ type AudioReactorState<K extends string> = {
     frequencyBands: Record<K, number>,
     bandOnsets: Record<K, number>,
     bandProminence: Record<K, number>,
+    onsetFlux: number,
+    percussive: number,
+    harmonic: number,
 };
 
 function assertPowerOfTwo(value: number) {
@@ -122,6 +132,9 @@ function createEmptyScalarSet<K extends string>(bands: readonly AudioBandDefinit
         frequencyBands: createZeroBandRecord(bands),
         bandOnsets: createZeroBandRecord(bands),
         bandProminence: createZeroBandRecord(bands),
+        onsetFlux: 0,
+        percussive: 0,
+        harmonic: 0,
     };
 }
 
@@ -257,6 +270,7 @@ export class AudioReactor<K extends string = DefaultAudioBandKey> {
     private beatFluxBaseline = 0;
     private bandKeys: K[];
     private prominence: AudioProminenceTracker<K>;
+    private fluxHpss: AudioFluxHpss;
     private state: AudioReactorState<K>;
 
     constructor(params?: Partial<AudioReactorParams<K>>) {
@@ -270,6 +284,7 @@ export class AudioReactor<K extends string = DefaultAudioBandKey> {
         this.magnitudes = new Float32Array(0);
         this.previousMagnitudes = new Float32Array(0);
         this.analysisSamples = new Float32Array(0);
+        this.fluxHpss = new AudioFluxHpss(1);
         this.state = {
             amplitude: 0,
             peakAmplitude: 0,
@@ -279,6 +294,9 @@ export class AudioReactor<K extends string = DefaultAudioBandKey> {
             frequencyBands: createZeroBandRecord(this.params.bands),
             bandOnsets: createZeroBandRecord(this.params.bands),
             bandProminence: createZeroBandRecord(this.params.bands),
+            onsetFlux: 0,
+            percussive: 0,
+            harmonic: 0,
         };
         this.rebuildCaches();
     }
@@ -299,6 +317,7 @@ export class AudioReactor<K extends string = DefaultAudioBandKey> {
         this.previousMagnitudes.fill(0);
         this.beatFluxBaseline = 0;
         this.prominence.reset();
+        this.fluxHpss.reset();
         this.state = {
             amplitude: 0,
             peakAmplitude: 0,
@@ -308,6 +327,9 @@ export class AudioReactor<K extends string = DefaultAudioBandKey> {
             frequencyBands: createZeroBandRecord(this.params.bands),
             bandOnsets: createZeroBandRecord(this.params.bands),
             bandProminence: createZeroBandRecord(this.params.bands),
+            onsetFlux: 0,
+            percussive: 0,
+            harmonic: 0,
         };
     }
 
@@ -403,11 +425,17 @@ export class AudioReactor<K extends string = DefaultAudioBandKey> {
         // exactly the spikes prominence is meant to catch.
         const { onset: rawBandOnsets, prominence: rawBandProminence } = this.prominence.update(rawBands, dtMs);
 
+        const { onsetFlux: rawOnsetFlux, percussive: rawPercussive, harmonic: rawHarmonic } = this.fluxHpss.update(this.magnitudes, dtMs);
+
         this.state.amplitude = applyAttackRelease(this.state.amplitude, rawAmplitude, dtMs, this.params.amplitudeAttackMs, this.params.amplitudeReleaseMs);
         this.state.peakAmplitude = applyAttackRelease(this.state.peakAmplitude, rawPeakAmplitude, dtMs, this.params.amplitudeAttackMs, this.params.amplitudeReleaseMs);
         this.state.beatIntensity = applyAttackRelease(this.state.beatIntensity, rawBeat, dtMs, this.params.beatAttackMs, this.params.beatReleaseMs);
         this.state.dominantFrequency = applyAttackRelease(this.state.dominantFrequency, rawDominantFrequency, dtMs, this.params.dominantFrequencyAttackMs, this.params.dominantFrequencyReleaseMs);
         this.state.mix = applyAttackRelease(this.state.mix, rawMix, dtMs, this.params.bandAttackMs, this.params.bandReleaseMs);
+        // the flux is a transient like the beat; the percussive part follows it, the harmonic part is a level like a band
+        this.state.onsetFlux = applyAttackRelease(this.state.onsetFlux, rawOnsetFlux, dtMs, this.params.beatAttackMs, this.params.beatReleaseMs);
+        this.state.percussive = applyAttackRelease(this.state.percussive, rawPercussive, dtMs, this.params.beatAttackMs, this.params.beatReleaseMs);
+        this.state.harmonic = applyAttackRelease(this.state.harmonic, rawHarmonic, dtMs, this.params.bandAttackMs, this.params.bandReleaseMs);
         for (const band of bands) {
             this.state.frequencyBands[band.key] = applyAttackRelease(
                 this.state.frequencyBands[band.key],
@@ -443,6 +471,9 @@ export class AudioReactor<K extends string = DefaultAudioBandKey> {
             frequencyBands: { ...this.state.frequencyBands },
             bandOnsets: { ...this.state.bandOnsets },
             bandProminence: { ...this.state.bandProminence },
+            onsetFlux: this.state.onsetFlux,
+            percussive: this.state.percussive,
+            harmonic: this.state.harmonic,
             raw: {
                 amplitude: rawAmplitude,
                 peakAmplitude: rawPeakAmplitude,
@@ -453,6 +484,9 @@ export class AudioReactor<K extends string = DefaultAudioBandKey> {
                 frequencyBands: rawBands,
                 bandOnsets: { ...rawBandOnsets },
                 bandProminence: { ...rawBandProminence },
+                onsetFlux: rawOnsetFlux,
+                percussive: rawPercussive,
+                harmonic: rawHarmonic,
             }
         };
     }
@@ -466,5 +500,6 @@ export class AudioReactor<K extends string = DefaultAudioBandKey> {
         this.magnitudes = new Float32Array(this.params.fftSize >> 1);
         this.previousMagnitudes = new Float32Array(this.params.fftSize >> 1);
         this.analysisSamples = new Float32Array(this.params.fftSize);
+        this.fluxHpss = new AudioFluxHpss(this.params.fftSize >> 1);
     }
 }
