@@ -107,7 +107,7 @@ async function measure() {
                     const st = m.state.status.value.stemStatus;
                     const rv = m.routeValues;
                     frames.push([performance.now() - T0, ctx.currentTime, ts.contextTime > 0 ? ts.contextTime + age : NaN, ctx.outputLatency, m.drives.symAxis, m.stems[listen],
-                        st.headroom ?? NaN, st.lostMs ?? 0, st.lateMs ?? 0, ...routes.map(r => rv.get(r.id) ?? 0)]);
+                        st.headroom === undefined ? NaN : st.headroom, st.lostMs || 0, st.lateMs || 0, ...routes.map(r => rv.get(r.id) || 0)]);
                 }
                 requestAnimationFrame(loop);
             };
@@ -172,7 +172,7 @@ function analyse(r) {
     const { frames, starts, routes, delay: D } = r;
     const onsets = findOnsets(r.blocks, r.blockSeconds);
     // the columns: 0 wall ms, 1 ctx now, 2 heard ctx, 3 outputLatency, 4 symAxis, 5 stem meter, 6 headroom, 7 lost, 8 late, 9.. the routes
-    const series = [{ name: 'symAxis', col: 4 }, ...routes.map((rt, i) => ({ name: `${rt.source}->${rt.target}`, col: FrameCols + i, source: rt.source, standIn: rt.standIn ?? (rt.source === 'stemDrums' || rt.source === 'stemBass') }))]
+    const series = [{ name: 'symAxis', col: 4 }, ...routes.map((rt, i) => ({ name: `${rt.source}->${rt.target}`, col: FrameCols + i, source: rt.source, standIn: rt.standIn || rt.source === 'stemDrums' || rt.source === 'stemBass' }))]
         .filter(s => s.name === 'symAxis' || s.source.startsWith('stem'));
     const stemRoutes = series.filter(s => s.name === 'symAxis' || (s.source !== undefined && ownsStem(s.source, r.listen)));
     const out = { frames: frames.length, onsets: onsets.length, series: [] };
@@ -266,6 +266,18 @@ function analyse(r) {
         res.driftAllMsPerMin = slope(rows.map(x => (x[0] - t00) / 60), rows.map(x => x[1]));
         out.series.push(res);
     }
+    // routes of what is not heard (another stem, a band): frames with a value after the mix is muted (the first 30 s of a play's heard
+    // time are skipped: the model's start-up, the mix is heard until the first chunk); expected 0 with the stem speaker on
+    out.notHeard = routes.map((rt, i) => ({ rt, col: FrameCols + i })).filter(x => !ownsStem(x.rt.source, r.listen)).map(({ rt, col }) => {
+        let n = 0, nonzero = 0, peak = 0;
+        for (let i = 0; i < frames.length; i++) {
+            const t = frames[i][1];
+            if (!starts.some(st => t >= st.ctx + D + 30 && t < st.ctx + D + r.seconds + 1)) continue;
+            n++;
+            if (frames[i][col] > 0) { nonzero++; peak = Math.max(peak, frames[i][col]); }
+        }
+        return { name: `${rt.source}->${rt.target}`, frames: n, nonzero, peak };
+    });
     // the separator's status over time, per minute of wall time
     const status = [];
     for (const f of frames) {
@@ -296,7 +308,7 @@ async function main() {
     if (outFile && !inFile) writeFileSync(outFile, JSON.stringify(result));
     const a = analyse(result);
     console.log(`load average ${loadavg().map(x => x.toFixed(1)).join(' ')} (now; a loaded machine slows the frames)`);
-    console.log(`${result.url ?? url}: ${result.model} on ${result.provider}, delay ${result.delay} s, ${result.listen} speaker on, ${result.plays} plays of ${result.seconds} s; ${a.frames} frames (median step ${f1(a.frameMedianMs)} ms, ${a.framesOver50} over 50 ms), ${a.onsets} heard ${result.listen} onsets, output latency ${f1(a.outputLatencyMs)} ms`);
+    console.log(`${url}: ${result.model} on ${result.provider}, delay ${result.delay} s, ${result.listen} speaker on, ${result.plays} plays of ${result.seconds} s; ${a.frames} frames (median step ${f1(a.frameMedianMs)} ms, ${a.framesOver50} over 50 ms), ${a.onsets} heard ${result.listen} onsets, output latency ${f1(a.outputLatencyMs)} ms`);
     for (const s of a.series) {
         console.log(`${s.name}: ${s.matched} onsets with a peak within 0.2 s (${s.unmatched} without); offset (route peak minus heard onset) median ${f1(s.median)} ms, p5 ${f1(s.p5)}, p95 ${f1(s.p95)}; drift over all plays ${f1(s.driftAllMsPerMin)} ms/min`);
         for (const p of s.plays) {
@@ -309,6 +321,7 @@ async function main() {
         const pass = Math.abs(s.lagMedian) <= frameMs && !(Math.abs(s.lagDrift) >= 2) && s.plays.every(p => !(p.maxMinuteStepMs > frameMs));
         console.log(`  ${pass ? 'PASS' : 'FAIL'} (median within ${frameMs} ms, drift under 2 ms/min, no step)`);
     }
+    console.log(`routes of what is not heard, frames with a value after the mix is muted: ${a.notHeard.map(x => `${x.name} ${x.nonzero}/${x.frames} (peak ${x.peak.toFixed(2)})`).join(', ')}`);
     console.log('separator per minute (wall): ' + a.status.map(e => `${e.minute}: lost ${e.lostMax.toFixed(0)} ms, late ${e.lateMax.toFixed(0)} ms, headroom min ${f1(e.headroomMin)} s`).join(' | '));
 }
 
