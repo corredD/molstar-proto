@@ -27,6 +27,13 @@ audio element ─► analyser (band envelopes, beat) ─► stems ─► router 
   `Bass notes (stem events)`. No model: none, and they read 0 (no band fallback).
 - **Router**, per route:
   1. Raw source value.
+  1b. Sources added by route-shaping (2026-11-29), all additions: `Pitch (dominant frequency)`: the loudest FFT bin's
+     Hz on a log scale, 110 Hz (A2) to 3520 Hz (A7) as 0 to 1, 0.2 an octave (the reactor's normalized value is a share
+     of Nyquist, 0.03–0.07 on a piano line); `Loudness (vs. the song, soft)`: `r / (1 + r)` with `r` the loudness over
+     its 8 s average, 0.5 at the average, 0.8 at 4×, never clamped; `Section (rise)` and `Section (fall)`: the
+     loudness's 1.5 s average over its 12 s one, `clamp((short / long − 1) / 0.5, −1, 1)` kept positive for the rise,
+     negated for the fall. The two averages move only while sound is heard, are the mean so far until a window has
+     passed, and the section sources read 0 for the first 4 s heard. They ignore Level / Hits.
   2. Onset mode only: how much it just rose, over that route's own running peak. Not for the event sources: an event
      is a hit already, and Hits reads it as Level does (normalizing it erased its strength).
   3. Hit threshold `t` (0–0.95, default 0): at or under `t` reads 0, above it `(x − t) / (1 − t)`.
@@ -34,7 +41,7 @@ audio element ─► analyser (band envelopes, beat) ─► stems ─► router 
   5. `floor + gain × value` while sound is heard (playing, or the stem delay line still draining after a pause or the
      end of the file); once nothing is heard (and before the first play), 0: no floor. A **stand-in** route reads 0
      while stem events are live (as if not heard: it releases), and acts again when they stop.
-  6. Rise at once, fall over `releaseMs`. Once a route acts on nothing (nothing heard, muted, a stand-in while events
+  6. Rise over `attackMs` (default 0: at once; `v += (target − v) × (1 − e^(−dt / attack))`, 63 % in `attackMs`), fall over `releaseMs`. Once a route acts on nothing (nothing heard, muted, a stand-in while events
      are live), a value released below 1e-3 (`AudioRestCutoff`, Ludo to confirm) is 0: it rests at exactly 0, never a
      denormal tail.
   7. Duck.
@@ -45,7 +52,7 @@ audio element ─► analyser (band envelopes, beat) ─► stems ─► router 
 1. **The shared signal path is fixed.** Stems, bands and beat stay as committed (HEAD b1cdfbb72). No change to them to
    make one preset look better: every route and every preset reads them.
 2. **Shaping is opt-in, per route.** Gain, floor, release, curve (Linear, Log, Exp), mode (Level, Hits), Hit
-   threshold, Stand-in and the `Loudness (vs. the song)` source act on one route only. Linear, threshold 0 and no
+   threshold, Stand-in, Attack and the `Loudness (vs. the song)` sources act on one route only. Linear, threshold 0 and no
    stand-in are the defaults and are exactly the old behaviour; saved routes without them load so.
 3. **Routes have one owner: the user.** Only these replace the routes:
    - a preset chip;

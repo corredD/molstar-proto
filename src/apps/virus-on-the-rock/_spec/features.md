@@ -67,6 +67,9 @@ References are `file › symbol`, the file relative to `src/apps/virus-on-the-ro
 | Beat | Spectral-flux onset over its EMA baseline × threshold (no tempo) | Tested | audio-reactor.ts:388-395 |
 | Prominence | level + onsetWeight × leaky onset, softmax with temperature over the active bands; sums to 1 playing, 0 silent | Tested | audio-prominence.ts |
 | Loudness (vs. the song) | Loudness over twice its 8 s average, capped at 1 (the song's average reads 0.5) | Tested (wip) | audio-routing.ts |
+| Loudness (vs. the song, soft) | r / (1 + r) over the 8 s average: 0.5 at the average, 0.8 at 4×, no clamp | Tested | audio-routing.ts, audio-route-shaping.spec.ts |
+| Pitch (dominant frequency) | the loudest bin's Hz on a log scale, A2 to A7 as 0 to 1 | Tested | audio-routing.ts, audio-route-shaping.spec.ts |
+| Section (rise), Section (fall) | the 1.5 s loudness over the 12 s one, (short / long − 1) / 0.5, clamped; 0 for the first 4 s heard | Tested | audio-routing.ts, audio-route-shaping.spec.ts |
 | Treble above 12 kHz | Read | Partial | most presets analyse at 24 kHz with a linear resampler and no anti-alias filter: treble covers 8–12 kHz, above aliases |
 
 ## 5. Stems
@@ -89,12 +92,12 @@ References are `file › symbol`, the file relative to `src/apps/virus-on-the-ro
 
 | Feature | Expected behaviour | Status | Where |
 | --- | --- | --- | --- |
-| A route | enabled, source, mode (Level / Hits), curve (Linear / Log / Exp, wip), target, gain, floor, release, Hit threshold, Stand-in, Who | Tested | audio-routing.ts › AudioRoute |
+| A route | enabled, source, mode (Level / Hits), curve (Linear / Log / Exp, wip), target, gain, floor, attack, release, Hit threshold, Stand-in, Who | Tested | audio-routing.ts › AudioRoute |
 | Hit threshold | the source at or under it reads 0, above it (x − t) / (1 − t); 0 by default | Tested | audio-routing.spec.ts › stem events |
 | Stand-in | the route rests while stem events arrive, acts again when they stop; Drums & Bass Burst's drums and bass routes | Tested | audio-routing.spec.ts, audio-pipeline.spec.ts › stem events |
 | Route math | floor + gain × curve(input); rise at once, fall over release; duck; sum per channel, cap 40 | Tested (curve, duck, slots, cap on parse), Measured (gain, sync); release not tested | audio-routing.ts:180-243 |
 | Hits mode | the rise over its own 3 s running peak; on an event source (stem events) the event's strength, as Level | Built (bands), Tested (events) | bands: no test; events: audio-routing.spec.ts › stem events |
-| Sources | Drums, Bass, Other, Vocals (stems), Kick, Snare/hats, Bass notes (stem events), Beat, Loudness, Loudness (vs. the song), Sub-bass, Bass band, Low-mids, Mids, High-mids, Treble, Mids/Treble | Tested | audio-routing.ts › AudioRouteSources |
+| Sources | Drums, Bass, Other, Vocals (stems), Kick, Snare/hats, Bass notes (stem events), Beat, Loudness, Loudness (vs. the song), Sub-bass, Bass band, Low-mids, Mids, High-mids, Treble, Mids/Treble, Pitch (dominant frequency), Loudness (vs. the song, soft), Section (rise), Section (fall) | Tested | audio-routing.ts › AudioRouteSources |
 | Duck (wip) | A duck route scales every other route by max(0.1, 1 − its value); its own source, other duck and camera-step routes untouched | Tested | |
 | Gain ×2 → motion ×2 | linear | Measured | 1.96 |
 | Routes survive a load | same routes after a song or model load | Measured | `keep.mjs` |
@@ -124,6 +127,7 @@ or text). CPU channels run in the app after each draw, so they exist only in Vot
 | Camera spin | 0.5 rad/s per unit about the view's up axis | Built | |
 | Camera rock | ±0.25 rad per unit, 4 s period | Built | |
 | Camera step (wip) | π/4 every 16th rise of the route, eased over 1.6 s | Built | `cpu-channels.ts › CpuChannels.updateCameraStep` |
+| Camera step (every rise) | the same turn on each rise of its route (a section source rises once per section; Phrase Tour) | Tested | `cpu-channels.ts › RiseTrigger`, `cpu-channels.spec.ts` |
 | Background flash (wip) | Toward `#e8eef4`, at most 60 %, at most one flash per 400 ms (WCAG 2.3.1) | Built | `cpu-channels.ts › backgroundFlashShare`, `CpuChannels.updateBackground` |
 | Clip object: position, size | A plane moves 50 Å per unit along its normal; sphere, cube, cylinder scale 1 + drive, cone 1 + drive/2 | Partial | the card is to add a sphere and a plane clip (D4); today the app gives no way to add a clip object; nothing happens until one exists and Clip Reactivity is On |
 | Duck the other routes (wip) | See §6 | Tested | |
