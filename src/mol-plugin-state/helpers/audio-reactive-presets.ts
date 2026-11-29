@@ -40,13 +40,13 @@ export type AudioReactivePresetDefinition = {
 /**
  * The routes every new preset pairs for a hit (lane presets, 2026-11-28): the kick and bass-note events when a stem
  * model keeps up, and the beat's onsets as the stand-in that acts only without events (the default routes' pair). The
- * beat, not the drums stand-in: over seven clips the scorer found 52 % of the reference onsets hit and 13 % extra
+ * beat, not the drums stand-in (the Hit threshold, if any, is on all three: with a model, only the strong hits pass): over seven clips the scorer found 52 % of the reference onsets hit and 13 % extra
  * against 38 % and 33 % (progress/2026-11-28-presets.md)
  */
 function hitRoutes(target: AudioRouteTarget, gain: number, releaseMs: number, threshold = 0): AudioRoute[] {
     return [
-        createAudioRoute({ enabled: true, source: 'stemKick', mode: 'level', target, gain, floor: 0, releaseMs }),
-        createAudioRoute({ enabled: true, source: 'stemBassNote', mode: 'level', target, gain: gain * 0.45, floor: 0, releaseMs }),
+        createAudioRoute({ enabled: true, source: 'stemKick', mode: 'level', target, gain, floor: 0, releaseMs, threshold }),
+        createAudioRoute({ enabled: true, source: 'stemBassNote', mode: 'level', target, gain: gain * 0.45, floor: 0, releaseMs, threshold }),
         createAudioRoute({ enabled: true, source: 'beat', mode: 'onset', target, gain, floor: 0, releaseMs, threshold, standIn: true }),
     ];
 }
@@ -601,7 +601,7 @@ export const AudioReactivePresetDefinitions: readonly AudioReactivePresetDefinit
     {
         name: 'spectral-garden',
         label: 'Spectral Garden',
-        description: 'Melody and colour: the mids and treble run a wave over the copies and turn the hues, the kick and the beat make the surface breathe along its normal, the voice lights it, the mids and treble sway the atoms and turn the camera slowly.',
+        description: 'Melody and colour: the mids and treble run a wave over the copies and turn the hues, the kick and the beat make the surface breathe along its normal, the voice lights it (with Stem Separation on), the mids and treble sway the atoms and turn the camera slowly.',
         analysis: BurstAnalysis,
         animation: BurstMotion,
         routes: () => [

@@ -70,4 +70,12 @@ describe('the preset set', () => {
             expect(routes.some(r => r.mode === 'level' && !r.source.startsWith('stem') && r.curve === 'log')).toBe(true);
         });
     }
+
+    it('a Hit threshold on a hit target applies to its event routes as well as its stand-in', () => {
+        // step 3 of the router: the threshold reads on every source, so a soft preset's kick events must not fire at full
+        const soft = getPresetRoutes(getAudioReactivePreset('soft-focus')).filter(r => r.target === 'symAxis');
+        expect(soft.map(r => r.threshold)).toEqual([0.5, 0.5, 0.5]);
+        const flash = getPresetRoutes(getAudioReactivePreset('club-pump')).filter(r => r.target === 'background');
+        expect(flash.map(r => r.threshold)).toEqual([0.3, 0.3, 0.3]);
+    });
 });
