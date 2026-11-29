@@ -6,6 +6,7 @@
  */
 
 import * as React from 'react';
+import { distinctUntilChanged, map } from 'rxjs';
 import { useBehavior } from '../../../mol-plugin-ui/hooks/use-behavior';
 import { AudioReactivePresetDefinitions, type AudioReactivePresetName } from '../../../mol-plugin-state/helpers/audio-reactive-presets';
 import { getAudioDelaySeconds } from '../../../mol-plugin-state/manager/audio-reactive-animation';
@@ -83,7 +84,7 @@ function HeardInBar({ app }: { app: VirusOnTheRockApp }) {
     const params = useBehavior(manager.state.params);
     const [heardInMs, setHeardInMs] = React.useState(0);
     React.useEffect(() => {
-        const sub = manager.state.status.subscribe(status => setHeardInMs(status.heardInMs));
+        const sub = manager.state.status.pipe(map(status => status.heardInMs), distinctUntilChanged()).subscribe(setHeardInMs);
         return () => sub.unsubscribe();
     }, [manager]);
     const delayMs = params ? getAudioDelaySeconds(params) * 1000 : 0;
