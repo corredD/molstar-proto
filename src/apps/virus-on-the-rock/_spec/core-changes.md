@@ -161,7 +161,7 @@ manager has no audio and no Who.
   creation and on a delay change before the reset; re-sent after each load) and runs the oldest audio first; times derive from
   the absolute sample index; `StemRunner.run` gains an optional fifth argument `hurry` (HTDemucs skips its pauses to the renderer
   while behind); `createWarmStemRunner` (stem-models.ts) runs a model once on silence, used by `stem-worker.ts`. No change to the
-  response messages. Spec `stem-worker-core.spec.ts` ("the stream buffer"), `htdemucs-yield.spec.ts`, `stem-separator.spec.ts`.
+  response messages. `scripts/votr-sync/livesync.mjs` (new, outside the app folder): the instrument that finds every stretch with no kick. Spec `stem-worker-core.spec.ts` ("the stream buffer"), `htdemucs-yield.spec.ts`, `stem-separator.spec.ts`.
 - **Listening to the stems** (stem-listen, 2026-11-28): additive. Protocol `{ type: 'listen', on }` and the `listen`
   field of the `stems` response; `StemRunner.run(…, allStems)` (other and vocals audio too); `audio-stems/stem-player.ts`;
   the manager's mix gain (delay → gain → destination in `ensureAnalyser` and `flushDelayLine`), `state.stemListen` and

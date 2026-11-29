@@ -646,6 +646,21 @@ export class AudioReactiveAnimationManager {
     }
 
     /**
+     * A pause from playing (not the end of the file): the context suspends and the line freezes, so what is heard stops at once.
+     * One path for whichever sees the stop first: the tick (the element's `paused` leads its queued event, and a pause()
+     * is followed by a tick before the event) or the event. Every pause from playing suspends, whatever `frozen` or the state read:
+     * a pause, a play and a pause before a tick (a hidden tab, media keys) and a state that settles late must still end
+     * suspended. A rejected suspend (a closed context) falls back to the tail
+     */
+    private freezeLine(ctx: AudioContext) {
+        this.frozen = true;
+        ctx.suspend().catch(() => {
+            this.frozen = false;
+            if (Number.isNaN(this.stoppedAt)) this.stoppedAt = this.getOutputClock(ctx).now();
+        });
+    }
+
+    /**
      * the element's pause or ended event, only from playing (a flush comes before the queued event). A pause suspends the
      * context: what is heard stops at once. The end of the file fires pause with `ended` already set: its tail starts now
      */
@@ -653,14 +668,7 @@ export class AudioReactiveAnimationManager {
         const ctx = this.audioContext;
         if (this.heardUntil === Infinity && Number.isNaN(this.stoppedAt) && ctx) {
             if (!this.state.audioPlayer.value?.ended) {
-                // every pause from playing suspends, whatever `frozen` or the state read: a pause, a play and a pause before a
-                // tick (a hidden tab, media keys) and a state that settles late must still end suspended. A rejected suspend
-                // (a closed context) falls back to the tail
-                this.frozen = true;
-                ctx.suspend().catch(() => {
-                    this.frozen = false;
-                    if (Number.isNaN(this.stoppedAt)) this.stoppedAt = this.getOutputClock(ctx).now();
-                });
+                this.freezeLine(ctx);
             } else if (!this.frozen) {
                 this.stoppedAt = this.getOutputClock(ctx).now();
             }
@@ -998,6 +1006,9 @@ export class AudioReactiveAnimationManager {
             this.frozen = false;
         } else if (this.frozen) {
             // paused with the context suspended: the line is frozen, not draining (heardAt: a suspended context hears nothing)
+        } else if (this.heardUntil === Infinity && !audio.ended && Number.isNaN(this.stoppedAt)) {
+            // the first tick to see a pause (before the element's event): the same stop as the event's
+            this.freezeLine(this.audioContext);
         } else if (this.heardUntil !== -Infinity) {
             if (Number.isNaN(this.stoppedAt)) this.stoppedAt = this.clockNow;
             this.heardUntil = this.stoppedAt + delayS;

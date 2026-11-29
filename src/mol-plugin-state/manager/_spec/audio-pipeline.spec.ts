@@ -609,6 +609,25 @@ describe('audio pipeline (offline, 16 ms frames at 48 kHz)', () => {
             expect(heard.slice(frameAt(8) + 3, frameAt(14)).some(h => h)).toBe(false);
         });
 
+        it('manager.pause() (the app\'s button) suspends at once: its own tick sees the element paused before the queued event, which must not leave a tail', () => {
+            const state: string[] = [], heard: boolean[] = [];
+            runAudioPipeline(kickTrack(48000, 20), getDefaultAudioRoutes(), {
+                analysis: burst, stemDelayS: 6, durationS: 16,
+                onFrame: ({ index, timeMs, manager, contextState, fire }) => {
+                    state.push(contextState); heard.push(manager.state.status.value.heardPlaying);
+                    // the animation loop's tick runs before the element's queued pause event (the browser's order; headed and headless)
+                    if (index === frameAt(8)) { manager.pause(); manager.tick(timeMs + 1); }
+                    // the element's play event resumes the context (the helper keeps the element paused after a manager pause, so only the resume
+                    // is checked here, not that the line is heard again)
+                    if (index === frameAt(13)) fire('play');
+                },
+            });
+            // suspended from the frame after the pause (the pause's own status update ran the tick before the event), nothing heard
+            expect(state.slice(frameAt(8) + 1, frameAt(13) + 1).every(x => x === 'suspended')).toBe(true);
+            expect(heard.slice(frameAt(8) + 2, frameAt(13) + 1).some(h => h)).toBe(false);
+            expect(state[frameAt(13) + 1]).toBe('running');
+        });
+
         it('a suspend that settles a frame late (a browser\'s state lags) is followed by the resume of a quick play: the context ends running', () => {
             let ctx: any, frame = 0;
             const queued: { to: 'suspended' | 'running', due: number }[] = [];

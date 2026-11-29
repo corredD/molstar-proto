@@ -9,7 +9,7 @@
  * Every kick of the track is a kick event, so a stretch with none is a stop of the signal.
  *
  * node scripts/votr-sync/livesync.mjs --port 1354 [--model htdemucs] [--delay 25] [--seconds 120] [--provider webgpu]
- *     [--headed] [--gap 0.6] [--out file.json]
+ *     [--headed] [--lookahead] [--gap 0.6] [--out file.json]
  * `--in file.json` analyses a saved run again. A headed Chrome renderer on this machine dies at random: the run is retried (--tries, 3 by default).
  * @author Ludovic Autin <autin@scripps.edu>
  */
@@ -31,6 +31,7 @@ const tries = +arg('tries', 3);
 const outFile = arg('out', '');
 const inFile = arg('in', '');
 const headed = argv.includes('--headed');
+const lookahead = argv.includes('--lookahead');
 
 function loadPlaywright() {
     try { return createRequire(join(process.cwd(), 'x.js'))('playwright'); } catch (e) { /* the npx cache */ }
@@ -50,12 +51,13 @@ async function once() {
     try {
         const page = await browser.newPage();
         page.on('pageerror', e => console.error('pageerror', e.message));
+        page.on('requestfailed', r => { if (!r.url().includes('radio-proxy')) console.error('request failed', r.url().slice(0, 140), r.failure() && r.failure().errorText); });
         await page.goto(`http://localhost:${port}/build/virus-on-the-rock/`);
         await page.waitForFunction(() => !!window.__vorProbe, null, { timeout: 60000 });
         await page.waitForTimeout(12000);
-        return await page.evaluate(async ([model, delay, seconds, provider]) => {
+        return await page.evaluate(async ([model, delay, seconds, provider, lookahead]) => {
             const app = window.__vorProbe, m = app.viewer.plugin.managers.audioReactive;
-            m.setParams({ stemModel: model, stemExecutionProvider: provider, stemDelaySeconds: delay, lookahead: false });
+            m.setParams({ stemModel: model, stemExecutionProvider: provider, stemDelaySeconds: delay, lookahead });
             let seed = 12345;
             const rnd = () => { seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0; return seed / 4294967296; };
             const sr = 44100, n = Math.ceil((seconds + delay + 2) * sr), pcm = new Int16Array(n);
@@ -78,6 +80,19 @@ async function once() {
             for (let i = 0; i < 100 && !m['separator']; i++) await new Promise(r => setTimeout(r, 100));
             const sep = m['separator'];
             if (!sep) throw new Error('no separator');
+            // as a listener does: the model is ready (loaded, its tap in place, warmed up on WebGPU) before the song plays
+            // (a model that failed to load, a fetch dropped by the network: picked again, up to 3 times)
+            for (let retry = 0, i = 0; i < 1800; i++) {
+                const state = m.state.status.value.stemStatus.state;
+                if (state === 'warming' || state === 'running') break;
+                if (state === 'error') {
+                    if (retry++ >= 3) break;
+                    m.setParams({ stemModel: 'off' });
+                    await new Promise(r => setTimeout(r, 1000));
+                    m.setParams({ stemModel: model });
+                }
+                await new Promise(r => setTimeout(r, 100));
+            }
             const T0 = performance.now();
             const frames = [], runs = [], inputs = [], statuses = [];
             // per frame: the events read
@@ -109,8 +124,6 @@ async function once() {
                 expected = time + left.length / sampleRate;
                 tm(e);
             };
-            // as a listener does: the model is ready (loaded and warmed up) before the song plays
-            for (let i = 0; i < 1200 && !['warming', 'running', 'error'].includes(m.state.status.value.stemStatus.state); i++) await new Promise(r => setTimeout(r, 100));
             await m.play();
             const a = m.state.audioPlayer.value;
             const startCtx = ctx.currentTime, startMedia = a.currentTime;
@@ -119,7 +132,7 @@ async function once() {
             const status = m.state.status.value.stemStatus;
             m.stop();
             return { frames, runs, inputs, statuses, startCtx, startMedia, endCtx, status: `${status.state} ${status.message || ''}`, delay };
-        }, [model, delay, seconds, provider]);
+        }, [model, delay, seconds, provider, lookahead]);
     } finally {
         await browser.close().catch(() => { });
     }

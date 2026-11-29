@@ -617,8 +617,41 @@ describe('stem worker core: the stream buffer', () => {
         const gap = stems[1].events!.from - stems[0].events!.until;
         expect(gap).toBeGreaterThan(1);
         expect(Math.abs((stems[1].lostMs ?? 0) / 1000 - gap)).toBeLessThan(0.05);
+        // the floor is the chunk (D less the 10 s run leaves under it): it keeps one chunk of the 10 s that waited
+        expect(stems[1].events!.until - stems[1].events!.from).toBeCloseTo(5, 3);
         // what it kept is what the delay can still use: the run's start is within the delay of the newest audio
         expect(s.pending.length).toBe(1);
+    });
+
+    it('one slow run does not make the next drop audio that would arrive in time (the compute estimate is a median of the last runs)', async () => {
+        const s = streamSetup(25);
+        await flush();
+        await s.feed(5.1);
+        // runs of 7 s, a spike of 15 s, then 7 s again: the backlog of the spike (15 s) is within 25 - 7 - 1 - the hold-back
+        for (const c of [7, 7, 7, 7, 15, 7]) {
+            await s.feed(c);
+            await s.finish();
+        }
+        for (const m of s.stems()) expect(m.lostMs ?? 0).toBe(0);
+        expect(s.stems().length).toBe(6);
+    });
+
+    it('a run that arrives after its audio is heard says how late (lateMs), whether or not audio was dropped', async () => {
+        const s = streamSetup(14);
+        await flush();
+        await s.feed(5.1);
+        // the first run takes 20 s: its region's start (the stream's start) was due 14 s after it entered
+        await s.feed(20);
+        await s.finish();
+        const m = s.stems()[0];
+        expect(m.lostMs ?? 0).toBe(0);
+        // (5.1 s + 20 s of audio arrived) less the delay, 14 s, less the hold-back's share: about 11.5 s
+        expect(m.lateMs).toBeGreaterThan(11 * 1000);
+        expect(m.lateMs).toBeLessThan(12 * 1000);
+        // a run on time says nothing
+        await s.feed(0.2);
+        await s.finish();
+        expect(s.stems()[1]?.lateMs ?? 0).toBe(0);
     });
 
     it('a run hurries (no pauses for the renderer) while another waits behind it, and not when it has caught up', async () => {

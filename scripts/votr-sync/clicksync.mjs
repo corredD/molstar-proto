@@ -96,7 +96,23 @@ async function run(gainScale, routesSpec) {
         if (routesSpec === 'bassOnly') m.setRoutes(m.state.routes.value.filter(r => r.source === 'stemBass' && r.target === 'symAxis'));
         if (routesSpec === 'kickEvents') m.setRoutes(m.state.routes.value.filter(r => r.source === 'stemKick' && r.target === 'symAxis'));
         for (const r of m.state.routes.value) m.updateRoute(r.id, { gain: r.gain * gainScale });
-        await m.loadFile(file); await m.play();
+        await m.loadFile(file);
+        // as a listener does: the model is ready (loaded and warmed up on WebGPU) before the song plays
+        // (a model that failed to load, a fetch dropped by the network: picked again, up to 3 times)
+        if (sync.stemModel !== 'off') {
+            for (let retry = 0, i = 0; i < 1800; i++) {
+                const state = m.state.status.value.stemStatus.state;
+                if (state === 'warming' || state === 'running') break;
+                if (state === 'error') {
+                    if (retry++ >= 3) break;
+                    m.setParams({ stemModel: 'off' });
+                    await new Promise(r => setTimeout(r, 1000));
+                    m.setParams({ stemModel: sync.stemModel });
+                }
+                await new Promise(r => setTimeout(r, 100));
+            }
+        }
+        await m.play();
         const a = m.state.audioPlayer.value; const ctx = m['audioContext']; const out = [];
         // the delays the manager set: what is heard, what is analysed
         const delayS = m['delayNode'].delayTime.value, leadS = delayS - m['analysisDelayNode'].delayTime.value;

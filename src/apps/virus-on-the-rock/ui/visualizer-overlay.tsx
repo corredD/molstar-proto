@@ -11,6 +11,7 @@ import { useBehavior } from '../../../mol-plugin-ui/hooks/use-behavior';
 import { getAudioRouteSourceLabel, getAudioRouteTargetLabel, type AudioRoute } from '../../../mol-plugin-state/manager/audio-routing';
 import { type AudioReactiveStatus } from '../../../mol-plugin-state/manager/audio-reactive-animation';
 import type { VirusOnTheRockApp } from '../app';
+import { heardRoutes } from './wave-lines';
 
 function clamp(value: number, min: number, max: number) {
     return Math.min(max, Math.max(min, value));
@@ -71,6 +72,7 @@ const RouteLineSamples = 150;
 const RouteLineMinScale = 0.25;
 const RouteSourceColors: Partial<Record<AudioRoute['source'], string>> = {
     stemDrums: '#ff7b72', stemBass: '#79c0ff', stemOther: '#7ee787', stemVocals: '#d2a8ff',
+    stemKick: '#ff5d52', stemSnare: '#ffd43b', stemBassNote: '#4c9aff',
     beat: '#ffd166', amplitude: '#f0f6fc', subBass: '#4dabf7', bass: '#56d4ff', lowMids: '#63e6be',
     mids: '#a9e34b', highMids: '#ffa94d', treble: '#ff8787', midsTreble: '#e599f7',
 };
@@ -106,6 +108,7 @@ export function AudioVisualizerOverlay(props: {
     const [radialOffset, setRadialOffset] = React.useState(() => ({ x: 0, y: 0 }));
     const [radialScale, setRadialScale] = React.useState(1);
     const routes = useBehavior(props.app.viewer.plugin.managers.audioReactive.state.routes);
+    const listen = useBehavior(props.app.viewer.plugin.managers.audioReactive.state.stemListen);
     // each route's recent values, a ring per route, pushed once per status update (~30 Hz)
     const historyRef = React.useRef({ values: new Map<number, Float32Array>(), head: 0, lastStatus: undefined as AudioReactiveStatus | undefined });
     const sceneCenterScreen = React.useMemo(() => Vec4(), []);
@@ -128,7 +131,8 @@ export function AudioVisualizerOverlay(props: {
     const barMaxHeight = Math.min(height * 0.24, 170);
     const reflectionMaxHeight = Math.min(height * 0.12, 72);
 
-    // the wave line: one line per enabled audio route, what it sent over the last seconds
+    // the wave line: one line per enabled audio route, what it sent over the last seconds; while a stem is listened to, only
+    // the routes of the stems heard (the drawing only, never the routes)
     const waveCenterY = barBaseY - Math.min(120, height * 0.14);
     const waveAmplitude = Math.min(height * 0.11, 82);
     if (status !== historyRef.current.lastStatus) {
@@ -142,7 +146,7 @@ export function AudioVisualizerOverlay(props: {
     }
     const routeLines: { id: number, path: string, color: string, label: string, labelX: number, labelY: number }[] = [];
     if (props.showWaveformLine) {
-        const enabled = (routes ?? []).filter(r => r.enabled);
+        const enabled = heardRoutes(routes, listen);
         const x0 = width * 0.08, x1 = width * 0.9;
         enabled.forEach((route, k) => {
             const h = historyRef.current.values.get(route.id);

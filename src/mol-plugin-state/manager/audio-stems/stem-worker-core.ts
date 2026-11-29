@@ -3,11 +3,11 @@
  *
  * @author Ludovic Autin <autin@scripps.edu>
  *
- * The stem worker's logic, apart from its runtime: buffers the captured audio (resampled to 44.1 kHz) in a window of the
- * model's context, runs the model every chunk of new audio, and posts the stem energies of that chunk's frames with the
- * audio-context time of each, and the stem events found in the separated drums and bass (EventHoldBackS behind the
- * window's end: their detector looks that far ahead). `stem-worker.ts` wires it to onnxruntime-web and the worker's
- * messages.
+ * The stem worker's logic, apart from its runtime: keeps the captured audio (resampled to 44.1 kHz) in a stream buffer bounded by
+ * the heard delay and runs the model on it oldest first, each run covering up to the window less the event hold-back, and posts the stem
+ * energies of that region's frames with the audio-context time of each, and the stem events found in the separated drums and bass
+ * (EventHoldBackS behind the window's end: their detector looks that far ahead). `stem-worker.ts` wires it to onnxruntime-web and the
+ * worker's messages.
  */
 
 import { LinearResampler, StemSampleRate } from './dsp';
@@ -21,6 +21,8 @@ import type { StemWorkerEvents, StemWorkerListen, StemWorkerRequest, StemWorkerR
  * its deadline (headed, HTDemucs, delay 25 s)
  */
 const DeliverySlackS = 1;
+/** the runs the compute estimate (their median) is taken over: one slow run (a stall) does not make the next drop audio */
+const ComputeRuns = 5;
 
 export type StemExecutionProvider = 'webgpu' | 'wasm';
 
@@ -55,7 +57,8 @@ export class StemWorkerCore {
     private done = 0;
     /** the audio delay the listener hears, seconds (0: not told): the backlog a run can still deliver in time is bounded by it */
     private delayS = 0;
-    /** the runs' compute time lately, seconds: the part of the delay a run in flight takes */
+    /** the compute time of the last runs, seconds (ComputeRuns of them): the part of the delay a run in flight takes is their (upper) median */
+    private readonly computes: number[] = [];
     private computeS = 0;
     /** audio-context time just after the window's last sample */
     private windowEndTime = 0;
@@ -193,6 +196,9 @@ export class StemWorkerCore {
             await old.dispose();
         }
         this.model = id;
+        // another model's runs say nothing of this one's compute
+        this.computes.length = 0;
+        this.computeS = 0;
         if (this.events?.windowSamples !== StemModels[id].windowSamples) this.events = new StemEventDetector(StemModels[id].windowSamples);
         this.resetWindow();
         const ep = this.ports.prepare(wasmPath, executionProvider);
@@ -301,11 +307,15 @@ export class StemWorkerCore {
                 for (const s of StemNames) energies[s][j] = result.energies[s][i];
             });
             const computeMs = this.ports.now() - t0;
-            this.computeS = this.computeS > 0 ? (this.computeS + computeMs / 1000) / 2 : computeMs / 1000;
+            this.computes.push(computeMs / 1000);
+            if (this.computes.length > ComputeRuns) this.computes.shift();
+            this.computeS = [...this.computes].sort((a, b) => a - b)[this.computes.length >> 1];
+            // how late the run came: its region's start was due (heard) `delay` after it entered, and the newest audio is now
+            const lateMs = this.delayS > 0 ? Math.max(0, (this.windowEndTime - (timeOf(rs) + this.delayS)) * 1000) : 0;
             const transfer: Transferable[] = [times.buffer, ...StemNames.map(s => energies[s].buffer)];
             if (events) transfer.push(events.times.buffer, events.dbfs.buffer, events.kinds.buffer);
             if (listen) transfer.push(...StemNames.map(s => listen.samples[s].buffer));
-            this.ports.post({ type: 'stems', model, times, energies, computeMs, audioMs: consumed / sr * 1000, epoch: requestEpoch, events, lostMs, listen }, transfer);
+            this.ports.post({ type: 'stems', model, times, energies, computeMs, audioMs: consumed / sr * 1000, epoch: requestEpoch, events, lostMs, lateMs, listen }, transfer);
         } catch (e) {
             // a run cancelled by a newer load or Off says nothing; an error is its own model's, never the next one's
             if (gen === this.generation) this.ports.post({ type: 'status', state: 'error', model, message: `${e}` });
