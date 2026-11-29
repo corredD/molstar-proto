@@ -37,6 +37,9 @@ export const AudioRouteSources = [
     ['highMids', 'High-mids'],
     ['treble', 'Treble'],
     ['midsTreble', 'Mids/Treble'],
+    ['onsetFlux', 'Onset (flux)'],
+    ['percussive', 'Percussive level'],
+    ['harmonic', 'Harmonic level'],
 ] as const;
 export type AudioRouteSource = typeof AudioRouteSources[number][0];
 
@@ -224,6 +227,9 @@ export function getAudioRouteSourceValue(source: AudioRouteSource, frame: AudioR
         case 'highMids': return b.highMids;
         case 'treble': return b.treble;
         case 'midsTreble': return Math.min(2, frame.mix * 0.25 + b.mids * 0.45 + b.highMids * 0.35 + b.treble * 0.25);
+        case 'onsetFlux': return frame.onsetFlux;
+        case 'percussive': return frame.percussive;
+        case 'harmonic': return frame.harmonic;
     }
 }
 
