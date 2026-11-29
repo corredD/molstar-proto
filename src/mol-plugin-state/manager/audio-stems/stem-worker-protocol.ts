@@ -27,7 +27,7 @@ export type StemWorkerResponse =
      * stem events of [from, until) (audio-context seconds; `kinds` indexes StemEventKinds, each kind in time order);
      * `epoch`: the last load's or reset's when the run started; `lostMs`: the audio since the last run that the window
      * could not hold (the run before this one took longer than the window less the hold-back): it has no events;
-     * `lateMs`: how long after its first audio was heard (the delay past it) this run arrived: 0 on time
+     * `lateMs`: how long after its first audio was heard (the delay past it) this run arrived (against the newest audio received, so about a tap block, 0.1 s, under): 0 on time
      */
     | { type: 'stems', model: StemModelId, times: Float64Array, energies: StemEnergies, computeMs: number, audioMs: number, epoch: number, events?: StemWorkerEvents, lostMs?: number, lateMs?: number, listen?: StemWorkerListen };
 
