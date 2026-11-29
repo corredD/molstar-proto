@@ -106,7 +106,7 @@ export function StemSeparationCard({ app }: { app: VirusOnTheRockApp }) {
         </div>}
         {delay > 0 && <p className='vor-help'>
             The audio is heard <b>{delay.toFixed(delay < 1 ? 2 : 1)} s</b> late{current !== 'off' ? ' so the stems line up with it' : ''}{params.lookahead ? <>; the analysis runs <b>{leadMs.toFixed(0)} ms</b> ahead of it</> : ''}.
-            {current !== 'off' && <> Use the <b>Stem</b> sources (or the Stem Drift preset) to drive the motion by stem.</>}
+            {current !== 'off' && <> Use the <b>Stem</b> sources (or the Heartbeat preset, which reads them) to drive the motion by stem.</>}
         </p>}
     </div>;
 }
