@@ -16,10 +16,13 @@
 const BandsPerOctave = 8;
 /** the log magnitude is `log1p(LogGain * m)`: a quiet partial counts, a loud one does not swamp it */
 const LogGain = 40;
-/** frames of history for the time median (harmonic): 9 frames, ~150 ms at 60 fps; its output lags by half of it */
-const HistoryFrames = 9;
-/** the flux compares with the spectrum this long ago (frames of the spectra kept: this + 1) */
-const MaxFluxLag = 3;
+/** the time median (harmonic) looks back this long (~150 ms: 9 frames at 60 fps); its output lags by half of it */
+const HistoryMs = 150;
+/** frames of history kept: enough for HistoryMs at 240 Hz */
+const HistoryFrames = 37;
+const MinHistoryFrames = 3;
+/** the flux compares with the spectrum this long ago, as a frame count; the spectra kept: this + 1 (8 frames: 240 Hz) */
+const MaxFluxLag = 8;
 const FluxLagMs = 33;
 /** half-width of the frequency median (percussive), in bands */
 const FrequencyHalfWidth = 3;
@@ -58,6 +61,7 @@ export class AudioFluxHpss {
     private readonly history: Float32Array;
     private historyHead = 0;
     private historyFilled = 0;
+    private historySpan = 0;
     private readonly band: Float32Array;
     private readonly scratch: Float32Array;
     readonly values: AudioFluxHpssValues = { onsetFlux: 0, percussive: 0, harmonic: 0 };
@@ -75,7 +79,7 @@ export class AudioFluxHpss {
     reset() {
         this.logRing.fill(0);
         this.history.fill(0);
-        this.logHead = this.logFilled = this.historyHead = this.historyFilled = 0;
+        this.logHead = this.logFilled = this.historyHead = this.historyFilled = this.historySpan = 0;
         this.values.onsetFlux = this.values.percussive = this.values.harmonic = 0;
     }
 
@@ -113,6 +117,8 @@ export class AudioFluxHpss {
         this.historyHead = (this.historyHead + 1) % HistoryFrames;
         for (let b = 0; b < bandCount; ++b) history[this.historyHead * bandCount + b] = band[b];
         if (this.historyFilled < HistoryFrames) this.historyFilled++;
+        // the median spans the same time at any frame rate; only the frames seen so far count
+        this.historySpan = Math.min(this.historyFilled, Math.max(MinHistoryFrames, Math.min(HistoryFrames, Math.round(HistoryMs / Math.max(dtMs, 1)))));
         let pSum = 0, hSum = 0;
         for (let b = 0; b < bandCount; ++b) {
             const h = this.timeMedian(b);
@@ -128,8 +134,9 @@ export class AudioFluxHpss {
     }
 
     private timeMedian(b: number) {
-        const n = this.historyFilled, s = this.scratch;
-        for (let i = 0; i < n; ++i) s[i] = this.history[i * this.bandCount + b];
+        const n = this.historySpan, s = this.scratch;
+        // the newest `n` frames, the head being the newest
+        for (let i = 0; i < n; ++i) s[i] = this.history[((this.historyHead - i + HistoryFrames) % HistoryFrames) * this.bandCount + b];
         return median(s, n);
     }
 

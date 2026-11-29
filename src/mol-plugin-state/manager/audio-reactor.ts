@@ -270,7 +270,7 @@ export class AudioReactor<K extends string = DefaultAudioBandKey> {
     private beatFluxBaseline = 0;
     private bandKeys: K[];
     private prominence: AudioProminenceTracker<K>;
-    private fluxHpss: AudioFluxHpss;
+    private fluxHpss!: AudioFluxHpss;
     private state: AudioReactorState<K>;
 
     constructor(params?: Partial<AudioReactorParams<K>>) {
@@ -284,7 +284,6 @@ export class AudioReactor<K extends string = DefaultAudioBandKey> {
         this.magnitudes = new Float32Array(0);
         this.previousMagnitudes = new Float32Array(0);
         this.analysisSamples = new Float32Array(0);
-        this.fluxHpss = new AudioFluxHpss(1);
         this.state = {
             amplitude: 0,
             peakAmplitude: 0,

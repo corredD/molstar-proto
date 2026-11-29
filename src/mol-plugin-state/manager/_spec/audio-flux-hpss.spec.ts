@@ -53,9 +53,8 @@ const pad = (out: Float32Array, amp: number) => {
     }
 };
 
-const peaksAfter = (hits: number[], series: number[][], settleS = 0.5) => {
-    // the largest value of each hit's window [t, t + 0.12] over the steady level before it
-    void settleS;
+const peaksAfter = (hits: number[], series: number[][]) => {
+    // the largest value in each hit's window [t, t + 0.12]
     return hits.map(t => Math.max(...series.filter(([ts]) => ts >= t && ts <= t + 0.12).map(r => r[1])));
 };
 
@@ -107,9 +106,37 @@ for (const frameMs of [1000 / 60, 1000 / 120]) {
             // the pad carries the harmonic level: a kick does not change it much
             expect(mean(Hp)).toBeGreaterThan(0.1);
             expect(Math.abs(mean(Hk) - mean(Hp))).toBeLessThan(0.35 * mean(Hp));
+            // a single broadband level fails these: the split is real. Percussive well under harmonic on the pad alone,
+            // and a kick lifts percussive far more than harmonic
+            expect(mean(Pp)).toBeLessThan(0.8 * mean(Hp));
+            const dP = Math.max(...peaks) - mean(Pp);
+            const hPeaks = peaksAfter(kicks, (() => { const h: number[][] = []; frames(withKicks, frameMs, (f, t) => h.push([t, f.raw.harmonic])); return h; })());
+            expect(Math.max(...hPeaks) - mean(Hp)).toBeLessThan(0.5 * dP);
         });
     });
 }
+
+describe('flux and percussive / harmonic: start and rate', () => {
+    it('the first frames of a steady pad (and after reset) read near the steady values, not a false hit', () => {
+        const sig = new Float32Array(SR * 3);
+        pad(sig, 0.06);
+        for (const frameMs of [1000 / 60, 1000 / 120]) {
+            const first: number[][] = [], steady: number[][] = [];
+            frames(sig, frameMs, (f, t) => { (t < 0.1 ? first : t > 2 ? steady : []).push([f.raw.percussive, f.raw.harmonic]); });
+            const sp = steady[steady.length - 1][0], sh = steady[steady.length - 1][1];
+            expect(first[0][0]).toBeLessThan(1.2 * sp + 0.01);
+            expect(first[0][1]).toBeGreaterThan(0.5 * sh);
+        }
+    });
+
+    it('a kick leaks into the harmonic level alike at 60 and 120 fps', () => {
+        const sig = new Float32Array(SR * 6);
+        for (let t = 1; t < 5.5; t += 0.5) kick(sig, t);
+        const peak = (frameMs: number) => { let m = 0; frames(sig, frameMs, (f, t) => { if (t > 1) m = Math.max(m, f.raw.harmonic); }); return m; };
+        const a60 = peak(1000 / 60), a120 = peak(1000 / 120);
+        expect(Math.abs(a120 - a60)).toBeLessThan(0.3 * Math.max(a60, a120));
+    });
+});
 
 describe('flux and percussive / harmonic: plumbing', () => {
     it('silence reads 0 on all three', () => {

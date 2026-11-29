@@ -29,7 +29,7 @@ audio element ─► analyser (band envelopes, beat) ─► stems ─► router 
   `Onset (flux)` (a max-filtered log-spectral flux, SuperFlux: a hit or a note onset, little on vibrato), `Percussive level` and
   `Harmonic level` (a median across frequency and across time, FitzGerald; the soft mask splits each band, the level is the rms over
   the bands). They are 0-1, ride the presented frame like the bands (heard-synced), are not stem sources (a stem solo mutes them as it
-  mutes the bands), and read 0 in silence. The time median looks back 9 frames (~75 ms at 60 fps; a frame count, so it is 37 ms at 120 fps), so the harmonic level lags by half of that. Additions: no
+  mutes the bands), and read 0 in silence. The time median looks back 150 ms (a frame count that follows the frame time, 9 frames at 60 fps), so the harmonic level lags ~75 ms. Additions: no
   existing source moves. `audio-flux-hpss.ts`.
 - **Router**, per route:
   1. Raw source value.

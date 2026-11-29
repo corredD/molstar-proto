@@ -7,7 +7,7 @@
  *
  *   npx esbuild src/mol-plugin-state/manager/_spec/audio-reactor-cost.bench.ts --bundle --platform=node --outfile=/tmp/bench.js && node /tmp/bench.js
  *
- * (for a "before": `git stash` the reactor, or check out its base, and bundle again).
+ * (for a "before": bundle the base from a separate worktree; the stash stack is shared by every lane).
  *
  * @author Ludovic Autin <autin@scripps.edu>
  */

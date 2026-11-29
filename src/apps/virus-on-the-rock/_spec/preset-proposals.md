@@ -109,7 +109,7 @@ that needs it. Sizes are production lines, tests not counted, read from the code
   level carries the whole preset. SuperFlux cuts false onsets by up to about 60 % on vibrato [B1]; FitzGerald's
   median-filter split is fast and simple [B2].
 - **The change.** In `audio-reactor.ts` (the reactor keeps one spectrum per frame): a max-filtered log-spectral flux
-  (~40 lines, a ring of 3 spectra), and a running median across time (percussive) and across frequency (harmonic)
+  (~40 lines, a ring of 3 spectra), and a running median across time (harmonic) and across frequency (percussive)
   per band group (~60 lines, preallocated), exposed as `onsetFlux`, `percussive`, `harmonic` on the frame (~10) and
   as sources `Onset (flux)`, `Percussive level`, `Harmonic level` (~10). Cost: about one more pass of the spectrum
   per frame; the rings must be preallocated (the per-frame path allocates nothing, AGENTS.md; no scaling guard exists yet). Rule 1 of the
