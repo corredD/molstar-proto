@@ -172,7 +172,7 @@ manager has no audio and no Who.
   an optional `tap` node its gains also feed; the manager passes the listened stems to the router from the first chunk's heard
   time and fills the visualization arrays from a second, silent analyser on the gains while the mix is muted; the status gains
   `mixMuted` (read at heard time). No change with no speaker on. `scripts/votr-sync/heardsync.mjs` (new, outside the app folder): the
-  instrument that measures the screen against the stem heard over several plays (offset, drift, steps). Specs `audio-routing.spec.ts`, `audio-heard-routes.spec.ts`, `stem-player.spec.ts`.
+  instrument that measures the screen against the stem heard over several plays (offset, drift, steps). Specs `audio-routing.spec.ts`, `audio-heard-routes.spec.ts`, `audio-reactive-ports.spec.ts`, `stem-player.spec.ts`.
 - **`audio-stems/`** (DSP tested): Spleeter, HTDemucs, SCNet runners, worker, separator. *votr only*; weights on
   Hugging Face `resolve/main` (not pinned). `StemSeparator.onWorkerMessage` stores a non-finite worker energy as 0 (a NaN
   in the model output stuck the running peaks and every stem level for good; router-nan-guard, 2026-11-26).

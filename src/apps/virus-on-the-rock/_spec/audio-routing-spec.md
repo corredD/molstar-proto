@@ -63,7 +63,7 @@ audio element ─► analyser (band envelopes, beat) ─► stems ─► router 
 5. **A non-finite source reads as 0.** One NaN or infinite stem, band, amplitude or beat, or a non-finite `dtMs`, is read
    as 0 where the router reads it, before the song average, onset and curve; the route recovers on the next finite
    frame, as a fresh route would. Nothing else in the route math changes.
-7. **React only to what you hear** (Ludo, 2026-11-28, heard-sync). While any stem speaker is on and the stem player has muted
+6. **React only to what you hear** (Ludo, 2026-11-28, heard-sync). While any stem speaker is on and the stem player has muted
    the mix (from the first stem chunk's heard time; before it the mix is heard and nothing changes), a route whose source is a stem
    not heard (stemBass and stemBassNote with only the drums on, other, vocals) or the mix (bands, beat, loudness, song loudness) is
    not heard: it releases with its own release and rests at exactly 0, as when nothing is heard (`AudioRouter.update`'s `listen`,
@@ -71,7 +71,7 @@ audio element ─► analyser (band envelopes, beat) ─► stems ─► router 
    ducks nothing. All speakers off (or the model off): today, exactly. The bars and the waveform are read from the stems as heard
    (a silent analyser on the stem player's gains) from the same moment; the wave lines and the ring's pulse (the mix's loudness,
    beat and bass) follow the status's `mixMuted` (the same signal, read at heard time), not the toggle.
-8. **No change is shown to Ludo before it passes the expectations below.** Each source edit rebuilds and reloads the
+7. **No change is shown to Ludo before it passes the expectations below.** Each source edit rebuilds and reloads the
    open page, which stops the song and resets the routes. Do not edit while Ludo is testing.
 
 ## Expectations (measured by `scripts/votr-sync/clicksync.mjs`, its generated click track; the offline baseline is `src/mol-plugin-state/manager/_spec/audio-pipeline.spec.ts`)
@@ -118,7 +118,7 @@ The last row is the committed behaviour. The drums route has a release of 260 ms
    reverted, and `audio-reactive-animation.ts` is identical to HEAD.
 2. **Song and model loads replaced the routes.** This broke rule 3. It was already in the committed code. Since the
    route sets moved to the Saved list, a load wiped a set or a single route that Ludo had built. It is fixed.
-3. **Many rebuilds while Ludo was testing.** This broke rule 6.
+3. **Many rebuilds while Ludo was testing.** This broke rule 7.
 
 ## Not measured yet
 

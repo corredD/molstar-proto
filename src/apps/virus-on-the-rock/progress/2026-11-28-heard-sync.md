@@ -62,8 +62,9 @@ bars and waveform follow the drums; add bass → bass notes join; all off → as
 
 ### Size
 
-Brief: ~80 production lines for step 2. Done: 81 added, 36 removed in production files (`git diff --numstat`): routing +30 (the
-table moved here), the stem player +11, the manager +26, the overlay +6, the wave lines net -17. Tests about 230 lines.
+Brief: ~80 production lines for step 2. Done (`git diff --numstat`, production files): routing +30/-4, stem player +14/-3, manager
++36/-2, overlay +7/-5, wave lines net -12; about +95 added in all. Tests about 260 lines.
+
 
 Step 1: the script ~250 lines (tooling, not counted). Step 2: ~80 production lines. A timing fix, if any: unknown,
 record it.
@@ -88,7 +89,7 @@ record it.
   exactly 0); `routeSourceStem`/`isRouteHeard` moved to `audio-routing.ts` (one table, the wave lines import it);
   `StemPlayer.mutesMixAt(t)`; the manager passes the listened stems from the first chunk's heard time; a silent analyser on the
   stem gains feeds the bars and the waveform while the mix is muted; the overlay's ring pulse (mix loudness, beat, bass) is not drawn
-  while a speaker is on; specs (routing rule 7, ui, features, core-changes).
+  while a speaker is on; specs (routing rule 6, ui, features, core-changes).
 
 ## Decided
 
@@ -164,3 +165,9 @@ stays the ground truth for the absolute offset (3-5 ms), heardsync's contributio
 ## Size
 
 ## Review
+
+Gate: one lane-reviewer, one lane-skeptic. Findings and their outcome are in the PR body; fixed in this lane: a listened stem's routes now
+rest while the model has not covered what is heard (test first), the `listening` getter no longer allocates a closure per tick,
+the rule numbering. Clicksync (no model, 8 s, 1355, headed, 60 ms frames): gain x2 -> peak ratio 1.94 (expect 1.9-2.1); HEARD median
+88 ms (full preset), 65 (drums only), 75 (bass only), which at 60-63 ms frames is within heard-frame's "0-50 ms + one frame".
+Open: `mixMuted` at heard time is only tested at latency 0; the bars lag the mix analyser's lookahead lead by about 31 ms when lookahead is on.

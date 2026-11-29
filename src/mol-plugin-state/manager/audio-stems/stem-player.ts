@@ -44,7 +44,7 @@ export class StemPlayer {
 
     /** whether any stem is on */
     get listening() {
-        return StemNames.some(s => this.on[s]);
+        return this.on.drums || this.on.bass || this.on.other || this.on.vocals;
     }
 
     /**
@@ -52,7 +52,7 @@ export class StemPlayer {
      * mix plays until it; a stretch the worker lost stays silent, the mix stays muted)
      */
     mutesMixAt(t: number) {
-        return this.listening && t >= this.firstHeardAt;
+        return t >= this.firstHeardAt && this.listening;
     }
 
     /** the number of chunks' nodes scheduled or playing */

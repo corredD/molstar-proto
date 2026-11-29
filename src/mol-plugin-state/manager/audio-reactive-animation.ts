@@ -1071,7 +1071,8 @@ export class AudioReactiveAnimationManager {
                 writeWaveformSamples(this.heardTimeDomainData, this.visualization.waveform);
                 writeSpectrumSamples(this.heardFrequencyDomainData, this.visualization.spectrum);
             }
-            this.router.update(this.state.routes.value, this.currentFrame, this.currentStems, dtMs, heard, this.stemEvents, listen);
+            // the stems not separated for what is heard (the model behind, a hole) are the muted mix's band stand-ins: silence is heard, so they read 0
+            this.router.update(this.state.routes.value, this.currentFrame, listen && !this.stemsSeparated ? ZeroStems : this.currentStems, dtMs, heard, this.stemEvents, listen);
         } catch (e) {
             error = `${e}`;
         }
