@@ -28,7 +28,7 @@ const CameraRockPeriodSeconds = 4;
 const CameraStepEvery = 16;
 /** with a tempo lock the step counts bars instead: a phrase of this many, the turn on the first (a bar of 4 beats: the same 16 beats) */
 const CameraStepBars = 4;
-/** the route counts as on if its drive was over the floor within this long, ms (a switched-off route stops the turns at once) */
+/** the route counts as on if its drive was over the floor within this long, ms (a switched-off route stops the turns after this long) */
 const CameraStepOnMs = 2500;
 const CameraStepRadians = Math.PI / 4;
 const CameraStepSeconds = 1.6;

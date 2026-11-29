@@ -163,7 +163,7 @@ describe('tempo tracker', () => {
         expect(tr.values).toBe(values);
     });
 
-    it('a non-finite or huge clock is ignored (no hang), and a pad with no pulse lets the lock go after 15 s', () => {
+    it('a non-finite clock is ignored (no hang), and a pad with no pulse lets the lock go after 15 s', () => {
         const tr = new TempoTracker();
         const { out } = feed(tr, 120, 12);
         tr.update(0, Infinity); tr.update(0, NaN); tr.update(NaN, 13);
