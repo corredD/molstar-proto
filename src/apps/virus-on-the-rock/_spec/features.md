@@ -191,7 +191,7 @@ or text). CPU channels run in the app after each draw, so they exist only in Vot
 | --- | --- | --- | --- |
 | Saved routings | browser storage, files | Built | §6 |
 | Everything else kept (preset, sliders, representation, visualizers, ring, stem model) | starts fresh at each reload | Built (D6) | only routings persist |
-| Record a dance | A Record button writes the Mol\* canvas to WebM, no overlays (D17) | **Expected** | none today |
+| Record a dance | A Record button writes one WebM of the Mol\* canvas (no overlays) and the sound that is heard (D17; audio added Ludo, 2026-11-29) | **Expected** | none today |
 
 ## 14. Known issues found on the way
 

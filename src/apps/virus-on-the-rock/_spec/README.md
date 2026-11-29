@@ -42,6 +42,8 @@ From Ludo, as written in the routing spec, the commits and the project notes. Wh
    every hidden control in the UI, rigid whole object, prominence as a source, labels follow the code, split by card,
    canvas recording, no culling of bursts; nothing upstream, no URL parameters, no mic, no multi-fold):
    [architecture.md §7](architecture.md#7-decisions-ludo-2026-11-26).
+8. **A recording carries the sound** (2026-11-29): the WebM is the canvas (no SVG overlays) plus what is heard, so the
+   dance and the song stay together. Decision 17 of the interview was canvas only; this replaces that part.
 
 In the code but not on record as Ludo's: HIV (cellPACK), Exosome and Machinery of Life are kept out of Random (a code
 comment: 0.7–1.1 GB of JS heap, measured 2026-11-25), and Nipah is local only.

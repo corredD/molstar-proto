@@ -75,8 +75,8 @@ mid-run no longer breaks the worker; HTDemucs' energy is its stems' audio. Left 
     as one body.
 11. **Bursts are not culled** (D18): while audio drives, bounding spheres grow by the largest motion the drives can
     give (frustum, LOD, fog, near/far). Check: a full burst close up, nothing pops out at the screen edge.
-12. **Record a dance** (D17): a Record button writes the Mol\* canvas to WebM (no SVG overlays). Check: record 10 s,
-    the file plays the dance.
+12. **Record a dance** (D17): a Record button writes one WebM of the Mol\* canvas (no SVG overlays) and the sound that
+    is heard. Check: record 10 s, the file plays the dance and the song together.
 13. **The clip pass rests on a paused song** (architecture §4, still open in §7): the clip rest check is an exact 0,
     which a released route's drive never reached. 1e-3 proposed and built in `sound-stops` (once nothing is heard a
     route value below it is 0); Ludo confirms the number. Check: clip route on, pause, the clip pass stops.
