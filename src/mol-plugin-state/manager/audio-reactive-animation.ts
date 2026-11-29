@@ -916,6 +916,13 @@ export class AudioReactiveAnimationManager {
         this.updateStatus(void 0, true);
     }
 
+    /** a stem model runs: not off, and not still loading, warming up or failed (a fake or a first status counts as running) */
+    private hasStemModel() {
+        if (this.state.params.value.stemModel === 'off') return false;
+        const st = this.stemStatus.state;
+        return st !== 'loading' && st !== 'warming' && st !== 'error';
+    }
+
     private clearStemEvents() {
         const e = this.stemEvents;
         e.kick = e.snare = e.bassNote = 0;
@@ -1096,7 +1103,7 @@ export class AudioReactiveAnimationManager {
                 writeSpectrumSamples(this.heardFrequencyDomainData, this.visualization.spectrum);
             }
             // the stems not separated for what is heard (the model behind, a hole) are the muted mix's band stand-ins: silence is heard, so they read 0
-            this.router.update(this.state.routes.value, this.currentFrame, listen && !this.stemsSeparated ? ZeroStems : this.currentStems, dtMs, heard, this.stemEvents, listen, this.tempo.values);
+            this.router.update(this.state.routes.value, this.currentFrame, listen && !this.stemsSeparated ? ZeroStems : this.currentStems, dtMs, heard, this.stemEvents, listen, this.tempo.values, this.hasStemModel());
         } catch (e) {
             error = `${e}`;
         }
