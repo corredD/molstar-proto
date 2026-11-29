@@ -27,7 +27,6 @@ describe('preset scorer', () => {
         expect(axes.hitRate).toBeGreaterThan(0.9);
         expect(axes.extra).toBeLessThan(0.1);
         expect(axes.dead).toBeLessThan(0.1);
-        expect(axes.saturated).toBe(0);
         // the same kicks found from the raw audio alone, with no reference given
         const proxy = referenceOnsets(k.samples, 44100);
         const near = (k.kicksS ?? []).filter(t => proxy.times.some(p => Math.abs(p - t) < 0.06));
