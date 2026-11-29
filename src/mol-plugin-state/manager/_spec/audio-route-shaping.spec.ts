@@ -148,6 +148,30 @@ describe('section sources', () => {
         expect(max).toBeLessThan(0.4);
     });
 
+    it('silence in the middle of a song counts: the fall fires and the rise rests, and the loud return rises again', () => {
+        const router = new AudioRouter();
+        const rise = createAudioRoute({ enabled: true, source: 'sectionRise', mode: 'level', target: 'cameraZoom', gain: 1, floor: 0, releaseMs: 0 });
+        const fall = createAudioRoute({ enabled: true, source: 'sectionFall', mode: 'level', target: 'cameraSpin', gain: 1, floor: 0, releaseMs: 0 });
+        const at = (amplitude: number, ms: number) => { let up = 0, down = 0; for (let i = 0; i < ms / 16; i++) { router.update([rise, fall], { ...EmptyFrame, amplitude }, stems, 16); up = Math.max(up, router.drives.cameraZoom); down = Math.max(down, router.drives.cameraSpin); } return { up, down, endUp: router.drives.cameraZoom }; };
+        at(0.1, 15000);
+        const quiet = at(0, 8000);
+        expect(quiet.down).toBeGreaterThan(0.9);
+        expect(quiet.endUp).toBe(0);
+        // the 12 s average has half forgotten the loud part: a clear rise, not the full one
+        expect(at(0.1, 2000).up).toBeGreaterThan(0.4);
+    });
+
+    it('a route switched to another source and back starts its section averages again', () => {
+        const router = new AudioRouter();
+        const route = createAudioRoute({ enabled: true, source: 'sectionRise', mode: 'level', target: 'cameraZoom', gain: 1, floor: 0, releaseMs: 0 });
+        const run = (r: typeof route, amplitude: number, ms: number) => { for (let i = 0; i < ms / 16; i++) router.update([r], { ...EmptyFrame, amplitude }, stems, 16); };
+        run(route, 0.02, 16000);
+        const mids = { ...route, source: 'mids' as const };
+        run(mids, 0.2, 32000);
+        run(route, 0.2, 2000);
+        expect(router.drives.cameraZoom).toBe(0);
+    });
+
     it('a pause does not read as a drop: the averages stand still while nothing is heard', () => {
         // quiet, 30 s of nothing heard (the amplitude still arrives, loud, as a delay line draining would), then quiet again
         const router = new AudioRouter();

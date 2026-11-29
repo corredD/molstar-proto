@@ -307,8 +307,8 @@ export class AudioRouter {
                 }
             } else if (route.source === 'sectionRise' || route.source === 'sectionFall') {
                 // Level or Hits alike. The averages move only while sound is heard: a pause must not read as a drop on resume
-                // (and only while there is sound and time passes: silence is no history, and a dt of 0 would divide 0 by 0)
-                if (heard && dtMs > 0 && raw > SongAverageFloor) {
+                // (only once sound has started and while time passes: a silent lead-in is no history, silence in the song is, and a dt of 0 would divide 0 by 0)
+                if (heard && dtMs > 0 && (raw > SongAverageFloor || state.sectionLong > 0)) {
                     state.sectionHeardMs += dtMs;
                     if (state.sectionLong <= 0) state.sectionShort = state.sectionLong = raw;
                     else {
@@ -326,6 +326,8 @@ export class AudioRouter {
                 input = Math.min(1, rise / state.peak);
             }
             state.previous = raw;
+            // a route not on a section source keeps no section history: switching back to one starts again
+            if (route.source !== 'sectionRise' && route.source !== 'sectionFall') state.sectionShort = state.sectionLong = state.sectionHeardMs = 0;
             const t = route.threshold;
             if (t > 0) input = input <= t ? 0 : (input - t) / (1 - t);
             input = applyAudioRouteCurve(route.curve, input);
