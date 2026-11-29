@@ -55,18 +55,22 @@ describe('AudioReactiveAnimationManager: routes react to what is heard', () => {
         step(4);
         expect(manager.drives.symAxis).toBeGreaterThan(0);
         expect(peak()).toBeCloseTo(0.3);
+        // what the overlay reads: the mix is not muted yet, so its routes and its pulse are still drawn
+        expect(manager.state.status.value.mixMuted).toBe(false);
         const mixBars = bars();
         step(5.5);
         expect(manager.drives.symAxis).toBe(0);
         // the bars and the waveform read the stems as heard, not the mix
         expect(peak()).toBeCloseTo(0.9);
         expect(bars()).toBeGreaterThan(mixBars);
+        expect(manager.state.status.value.mixMuted).toBe(true);
         // all off: the mix is back, the route too
         listening = false;
         manager.state.stemListen.next({ drums: false, bass: false, other: false, vocals: false });
         step(6);
         expect(manager.drives.symAxis).toBeGreaterThan(0);
         expect(peak()).toBeCloseTo(0.3);
+        expect(manager.state.status.value.mixMuted).toBe(false);
         manager.dispose();
     });
 });

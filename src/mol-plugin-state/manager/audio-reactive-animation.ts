@@ -104,6 +104,11 @@ export type AudioReactiveStatus = {
      */
     heardPlaying: boolean,
     analysisBlocked: boolean,
+    /**
+     * whether the stem player has muted the mix as of what is heard now (output latency late, as `frame`): a stem is listened to and
+     * its first chunk is heard. Until then the mix is what is heard, whichever speakers are on: for what draws what is heard
+     */
+    mixMuted: boolean,
     sampleRate?: number,
     /** the audio analysis as heard now; the same object every emission (see above) */
     frame: Readonly<AudioReactiveFrame<DefaultAudioBandKey>>,
@@ -627,6 +632,7 @@ export class AudioReactiveAnimationManager {
             playing: !!audio && !audio.paused && !audio.ended,
             heardPlaying: this.presented.playing,
             analysisBlocked: this.silenceWhilePlayingMs > 2000,
+            mixMuted: this.stemPlayer?.mutesMixAt(this.clockNow - this.clockLatency) === true,
             sampleRate: this.audioContext?.sampleRate,
             // what is heard now: the presented objects, the same every emission
             frame: this.presented.frame,
