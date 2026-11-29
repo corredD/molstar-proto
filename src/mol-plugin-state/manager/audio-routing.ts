@@ -307,7 +307,8 @@ export class AudioRouter {
                 }
             } else if (route.source === 'sectionRise' || route.source === 'sectionFall') {
                 // Level or Hits alike. The averages move only while sound is heard: a pause must not read as a drop on resume
-                if (heard) {
+                // (and only while there is sound and time passes: silence is no history, and a dt of 0 would divide 0 by 0)
+                if (heard && dtMs > 0 && raw > SongAverageFloor) {
                     state.sectionHeardMs += dtMs;
                     if (state.sectionLong <= 0) state.sectionShort = state.sectionLong = raw;
                     else {

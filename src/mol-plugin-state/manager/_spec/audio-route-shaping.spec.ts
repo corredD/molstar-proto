@@ -124,6 +124,30 @@ describe('section sources', () => {
         expect(Math.max(...seen.slice(250))).toBeLessThan(0.05);
     });
 
+    it('a frame with no time passed never makes the averages NaN', () => {
+        const router = new AudioRouter();
+        const rise = createAudioRoute({ enabled: true, source: 'sectionRise', mode: 'level', target: 'cameraZoom', gain: 1, floor: 0, releaseMs: 0 });
+        const frame = { ...EmptyFrame, amplitude: 0.1 };
+        for (const dt of [0, 0, NaN, 16, 16]) router.update([rise], frame, stems, dt);
+        for (let i = 0; i < 400; i++) router.update([rise], frame, stems, 16);
+        expect(router.drives.cameraZoom).toBe(0);
+    });
+
+    it('a silent lead-in and a fade-in are not a drop: silence does not count toward the warm-up', () => {
+        const router = new AudioRouter();
+        const rise = createAudioRoute({ enabled: true, source: 'sectionRise', mode: 'level', target: 'cameraZoom', gain: 1, floor: 0, releaseMs: 0 });
+        let max = 0;
+        // 3 s of silence, a 1 s fade-in, 20 s of a steady tone
+        for (let i = 0; i < 24 * 62.5; i++) {
+            const t = i * 16 / 1000;
+            const amplitude = t < 3 ? 0 : t < 4 ? 0.3 * (t - 3) : 0.3;
+            router.update([rise], { ...EmptyFrame, amplitude }, stems, 16);
+            max = Math.max(max, router.drives.cameraZoom);
+        }
+        // a fade-in is a little of a rise (its first quiet frames weigh on the average): under Phrase Tour's Hit threshold of 0.4, where without the fix it read 1
+        expect(max).toBeLessThan(0.4);
+    });
+
     it('a pause does not read as a drop: the averages stand still while nothing is heard', () => {
         // quiet, 30 s of nothing heard (the amplitude still arrives, loud, as a delay line draining would), then quiet again
         const router = new AudioRouter();
