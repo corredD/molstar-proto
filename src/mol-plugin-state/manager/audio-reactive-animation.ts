@@ -11,6 +11,7 @@ import { AudioAffect, AudioAffectLevel, AudioRoute, AudioRouteDrives, AudioRoute
 import { audioAffectFromLoci, clampAffectToLevel, resolveAudioAffect, specializeAudioAffect } from '../helpers/audio-affect';
 import { StructureElement } from '../../mol-model/structure';
 import { StemPlayer } from './audio-stems/stem-player';
+import { NoTempo, TempoTracker, TempoValues } from './audio-tempo';
 import { StemLevels, StemSeparator, StemSeparatorOptions, StemSeparatorStatus } from './audio-stems/stem-separator';
 import { ParamDefinition as PD } from '../../mol-util/param-definition';
 import { PluginContext } from '../../mol-plugin/context';
@@ -119,6 +120,8 @@ export type AudioReactiveStatus = {
     /** whether `stems` came from the separation model this frame */
     stemsSeparated: boolean,
     stemStatus: StemSeparatorStatus,
+    /** the tempo of the beat pulses as analysed now (a little ahead of what is heard by the output latency); the same object every emission */
+    tempo: Readonly<TempoValues>,
     /** each visual channel's drive as heard now (the sum of its routes); the same object every emission */
     drives: Readonly<AudioRouteDrives>,
     /** each route's value as heard now, by route id; the same Map every emission */
@@ -195,6 +198,7 @@ const InitialAudioReactiveStatus: AudioReactiveStatus = {
     stems: ZeroStems,
     stemsSeparated: false,
     stemStatus: { state: 'off' },
+    tempo: NoTempo,
     drives: createZeroDrives(),
     routeValues: new Map(),
 };
@@ -343,6 +347,8 @@ export class AudioReactiveAnimationManager {
     private lastTickMs = 0;
     private silenceWhilePlayingMs = 0;
     private reactor = new AudioReactor();
+    /** the tempo of the beat pulses (audio-tempo.ts); its values feed the beat LFO and bar phase sources and the status */
+    private tempo = new TempoTracker();
     /** what is heard runs through this to the speakers, late by the audio delay (getAudioDelaySeconds; 0 with no model and no lookahead) */
     private delayNode?: DelayNode;
     /** what is analysed runs through this to the analyser (and a silent sink), late by the audio delay less the lead (getAnalysisLeadSeconds) */
@@ -428,6 +434,11 @@ export class AudioReactiveAnimationManager {
     /** each route's value as heard now, by route id (read-only; the offline pipeline spec reads them per frame) */
     get routeValues(): ReadonlyMap<number, number> {
         return this.presented.routeValues;
+    }
+
+    /** the tempo of the beat pulses as analysed now (a little ahead of what is heard); the same object always */
+    get tempoValues(): Readonly<TempoValues> {
+        return this.tempo.values;
     }
 
     /** each visual channel's drive as heard now, from the routes on All */
@@ -641,6 +652,7 @@ export class AudioReactiveAnimationManager {
             stems: this.presented.stems,
             stemsSeparated: this.presented.stemsSeparated,
             stemStatus: this.stemStatus,
+            tempo: this.tempo.values,
             drives: this.presented.drives,
             routeValues: this.presented.routeValues,
             error,
@@ -703,6 +715,7 @@ export class AudioReactiveAnimationManager {
         this.seeking = true;
         if (this.heardUntil !== -Infinity) this.flushDelayLine();
         this.reactor.reset();
+        this.tempo.reset();
         this.separator?.reset();
         this.updateStatus(void 0, true);
     }
@@ -816,6 +829,7 @@ export class AudioReactiveAnimationManager {
 
         this.sourceLabel = label;
         this.reactor.reset();
+        this.tempo.reset();
         this.separator?.reset();
         this.currentFrame = EmptyAudioReactiveFrame;
         clearAudioReactiveVisualization(this.visualization);
@@ -860,6 +874,7 @@ export class AudioReactiveAnimationManager {
         audio.currentTime = 0;
         this.flushDelayLine();
         this.reactor.reset();
+        this.tempo.reset();
         this.separator?.reset();
         this.currentFrame = EmptyAudioReactiveFrame;
         clearAudioReactiveVisualization(this.visualization);
@@ -880,6 +895,7 @@ export class AudioReactiveAnimationManager {
         this.sourceLabel = void 0;
         this.flushDelayLine();
         this.reactor.reset();
+        this.tempo.reset();
         this.separator?.reset();
         // the drives rest at once (D2): tick takes the no-audio branch from now on, which never updates the router
         this.router.reset();
@@ -1060,6 +1076,8 @@ export class AudioReactiveAnimationManager {
                 writeSpectrumSamples(this.frequencyDomainData, this.visualization.spectrum);
                 this.currentFrame = this.reactor.analyze(this.timeDomainData, sampleRate, dtMs);
             }
+            // the beat pulses as analysed (a gap in the analysis reads 0: a breakdown, the tempo is held)
+            this.tempo.update(analysed ? this.currentFrame.raw.beatIntensity : 0, this.clockNow);
             this.updateStems(dtMs, !(stemLeadS > 0 ? this.heardAt(playing, stemLeadS) : heard), delayS, stemLeadS, heard);
             // while the stem player has muted the mix, the routes follow the stems heard (the others rest) and the bars and the waveform
             // are read from them; at the click, until the first chunk, the mix is heard
@@ -1072,7 +1090,7 @@ export class AudioReactiveAnimationManager {
                 writeSpectrumSamples(this.heardFrequencyDomainData, this.visualization.spectrum);
             }
             // the stems not separated for what is heard (the model behind, a hole) are the muted mix's band stand-ins: silence is heard, so they read 0
-            this.router.update(this.state.routes.value, this.currentFrame, listen && !this.stemsSeparated ? ZeroStems : this.currentStems, dtMs, heard, this.stemEvents, listen);
+            this.router.update(this.state.routes.value, this.currentFrame, listen && !this.stemsSeparated ? ZeroStems : this.currentStems, dtMs, heard, this.stemEvents, listen, this.tempo.values);
         } catch (e) {
             error = `${e}`;
         }

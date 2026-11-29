@@ -11,6 +11,7 @@
 import type { AudioReactiveFrame, DefaultAudioBandKey } from './audio-reactor';
 import type { StemName } from './audio-stems/stem-models';
 import type { StemLevels } from './audio-stems/stem-separator';
+import { NoTempo, TempoValues } from './audio-tempo';
 
 /**
  * The stem events heard this frame: each kind's strength (0-1, the strongest that fired; 0 on a frame with none), and
@@ -37,6 +38,10 @@ export const AudioRouteSources = [
     ['highMids', 'High-mids'],
     ['treble', 'Treble'],
     ['midsTreble', 'Mids/Treble'],
+    ['beatLfo1', 'Beat LFO (1/1)'],
+    ['beatLfo2', 'Beat LFO (1/2)'],
+    ['beatLfo4', 'Beat LFO (1/4)'],
+    ['barPhase', 'Bar phase (4 beats)'],
 ] as const;
 export type AudioRouteSource = typeof AudioRouteSources[number][0];
 
@@ -205,7 +210,7 @@ export function isRouteHeard(source: AudioRouteSource, listen: Readonly<Record<S
     return stem !== undefined && listen[stem];
 }
 
-export function getAudioRouteSourceValue(source: AudioRouteSource, frame: AudioReactiveFrame<DefaultAudioBandKey>, stems: StemLevels, events: Readonly<StemEventValues> = NoStemEvents) {
+export function getAudioRouteSourceValue(source: AudioRouteSource, frame: AudioReactiveFrame<DefaultAudioBandKey>, stems: StemLevels, events: Readonly<StemEventValues> = NoStemEvents, tempo: Readonly<TempoValues> = NoTempo) {
     const b = frame.frequencyBands;
     switch (source) {
         case 'stemDrums': return stems.drums;
@@ -224,6 +229,11 @@ export function getAudioRouteSourceValue(source: AudioRouteSource, frame: AudioR
         case 'highMids': return b.highMids;
         case 'treble': return b.treble;
         case 'midsTreble': return Math.min(2, frame.mix * 0.25 + b.mids * 0.45 + b.highMids * 0.35 + b.treble * 0.25);
+        // the tempo's sources read 0 under its confidence gate (audio-tempo.ts)
+        case 'beatLfo1': return tempo.lfo1;
+        case 'beatLfo2': return tempo.lfo2;
+        case 'beatLfo4': return tempo.lfo4;
+        case 'barPhase': return tempo.bar;
     }
 }
 
@@ -252,10 +262,11 @@ export class AudioRouter {
      * each route releases to 0 (no floor) with its own release and rests at exactly 0 below AudioRestCutoff. `events`:
      * the stem events heard this frame; while they are live, the stand-in routes release to 0 as if not heard. `listen`: the
      * stems heard on their own while the mix is muted (undefined: the mix is heard); a route whose source is not heard then
-     * (a stem off, a band, the beat, the loudness) acts on nothing, as when nothing is heard
+     * (a stem off, a band, the beat, the loudness, the tempo's sources) acts on nothing, as when nothing is heard. `tempo`: the
+     * tempo tracker's values for the beat LFOs and the bar phase
      */
     update(routes: readonly AudioRoute[], frame: AudioReactiveFrame<DefaultAudioBandKey>, stems: StemLevels, dtMs: number, heard = true, events: Readonly<StemEventValues> = NoStemEvents,
-        listen?: Readonly<Record<StemName, boolean>>) {
+        listen?: Readonly<Record<StemName, boolean>>, tempo: Readonly<TempoValues> = NoTempo) {
         // a non-finite dt counts as 0: the value follows its target at once, the song average does not step
         if (!Number.isFinite(dtMs)) dtMs = 0;
         for (const t of Object.keys(this.drives) as AudioRouteTarget[]) this.drives[t] = 0;
@@ -267,7 +278,7 @@ export class AudioRouter {
             let state = this.states.get(route.id);
             if (!state) this.states.set(route.id, state = { previous: 0, peak: OnsetPeakFloor, songAverage: 0, value: 0 });
             // a non-finite source reads as 0: one NaN frame must not stay in the route's state for good
-            const read = getAudioRouteSourceValue(route.source, frame, stems, events);
+            const read = getAudioRouteSourceValue(route.source, frame, stems, events, tempo);
             const raw = Number.isFinite(read) ? read : 0;
             let input = raw;
             if (route.source === 'songLoudness' && route.mode === 'level') {

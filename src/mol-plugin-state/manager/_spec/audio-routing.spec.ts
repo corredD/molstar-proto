@@ -382,10 +382,11 @@ describe('audio routing: react only to what you hear', () => {
         enabled: true, source, mode: 'level', target: (['symAxis', 'wiggle', 'illumination', 'object', 'cameraZoom', 'cameraSpin'] as const)[i % 6], gain: 1, floor: 0, releaseMs: 0,
     }));
     const frame = { ...EmptyFrame, amplitude: 0.5, beatIntensity: 0.5, frequencyBands: { subBass: 0.5, bass: 0.5, lowMids: 0.5, mids: 0.5, highMids: 0.5, treble: 0.5 } };
+    const tempo = { bpm: 120, confidence: 0.8, locked: true, lfo1: 0.5, lfo2: 0.5, lfo4: 0.5, bar: 0.5, bars: 0 };
     const valuesOf = (listen?: typeof none) => {
         const router = new AudioRouter();
         const rs = routes();
-        router.update(rs, frame, stems, 16, true, events, listen);
+        router.update(rs, frame, stems, 16, true, events, listen, tempo);
         return new Map(rs.map(r => [r.source, router.values.get(r.id) ?? 0]));
     };
 
@@ -438,5 +439,30 @@ describe('audio routing: react only to what you hear', () => {
         for (let i = 0; i < 200; i++) router.update([route], EmptyFrame, stems, 16, true, events, drums);
         expect(router.drives.symAxis).toBe(0);
         expect(router.values.get(route.id)).toBe(0);
+    });
+});
+
+describe('audio routing: tempo sources (tempo-bar)', () => {
+    const frame = { ...EmptyFrame, amplitude: 0.5 };
+    const stems = { drums: 0, bass: 0, other: 0, vocals: 0 };
+    const sources = ['beatLfo1', 'beatLfo2', 'beatLfo4', 'barPhase'] as const;
+    const read = (tempo?: Parameters<AudioRouter['update']>[7]) => {
+        const router = new AudioRouter();
+        const rs = sources.map(source => createAudioRoute({ enabled: true, source, mode: 'level', target: 'wiggle', gain: 1, floor: 0, releaseMs: 0 }));
+        router.update(rs, frame, stems, 16, true, undefined, undefined, tempo);
+        return rs.map(r => router.values.get(r.id));
+    };
+
+    it('read the tempo tracker\'s values, one each', () => {
+        expect(read({ bpm: 120, confidence: 0.8, locked: true, lfo1: 0.1, lfo2: 0.2, lfo4: 0.3, bar: 0.4, bars: 2 })).toEqual([0.1, 0.2, 0.3, 0.4]);
+    });
+
+    it('read 0 with no tempo (the default): every route of an older saved set reads as before', () => {
+        expect(read()).toEqual([0, 0, 0, 0]);
+    });
+
+    it('are mix sources: not heard while a stem speaker is on', () => {
+        const listen = { drums: true, bass: false, other: false, vocals: false };
+        for (const s of sources) expect(isRouteHeard(s, listen)).toBe(false);
     });
 });
