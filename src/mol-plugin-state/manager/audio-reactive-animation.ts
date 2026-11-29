@@ -916,11 +916,12 @@ export class AudioReactiveAnimationManager {
         this.updateStatus(void 0, true);
     }
 
-    /** a stem model runs: one is chosen and the separator is not loading, warming up or failed (a status still off is the moment before the separator reports: the model counts) */
+    /** a stem model runs: one is chosen and the separator is not loading, warming up or failed with no timeline left (a status still off is the moment before the separator reports: the model counts) */
     private hasStemModel() {
         if (this.state.params.value.stemModel === 'off') return false;
         const st = this.stemStatus.state;
-        return st !== 'loading' && st !== 'warming' && st !== 'error';
+        // a failed run leaves the timeline: while it still separates, the model counts
+        return st !== 'loading' && st !== 'warming' && (st !== 'error' || this.stemsSeparated);
     }
 
     private clearStemEvents() {

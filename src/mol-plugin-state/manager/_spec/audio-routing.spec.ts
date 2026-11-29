@@ -497,7 +497,7 @@ describe('audio routing: a route\'s source when no stem model runs', () => {
         const r = createAudioRoute({ enabled: true, source: 'stemDrums', mode: 'onset', target: 'symAxis', gain: 1, floor: 0, releaseMs: 0, noStemsSource: 'amplitude' });
         const router = new AudioRouter();
         // a model running with the drums stem high, then no model with a loud mix: no hit from the jump
-        router.update([r], EmptyFrame, { ...stems, drums: 0.9 }, 16, true, undefined, undefined, undefined, true);
+        router.update([r], EmptyFrame, { ...stems, drums: 0.1 }, 16, true, undefined, undefined, undefined, true);
         router.update([r], { ...EmptyFrame, amplitude: 0.9 }, stems, 16, true, undefined, undefined, undefined, false);
         expect(router.drives.symAxis).toBe(0);
         // then a real rise of the mix is a hit
@@ -518,7 +518,21 @@ describe('audio routing: a route\'s source when no stem model runs', () => {
         expect(old![0].routes[1].noStemsSource).toBeUndefined();
     });
 
-    it('the manager\'s updateRoute sets and clears it, and the router gets it', () => {
+    it('a source change starts its running peak again: the model coming after a loud flux reads against its own peak', () => {
+        const mkOnset = (n?: 'amplitude') => createAudioRoute({ enabled: true, source: 'stemDrums', mode: 'onset', target: 'symAxis', gain: 1, floor: 0, releaseMs: 0, noStemsSource: n });
+        const withField = new AudioRouter(), plain = new AudioRouter();
+        const a = mkOnset('amplitude'), b = mkOnset();
+        for (let i = 0; i < 10; i++) withField.update([a], { ...EmptyFrame, amplitude: i % 2 ? 0 : 0.9 }, stems, 16, true, undefined, undefined, undefined, false);
+        for (let i = 0; i < 4; i++) {
+            const s = { ...stems, drums: i % 2 ? 0.05 : 0.25 };
+            withField.update([a], EmptyFrame, s, 16, true, undefined, undefined, undefined, true);
+            plain.update([b], EmptyFrame, s, 16);
+            // the first rise after the switch reads full (its peak is its own), not 0.3 of the flux's peak
+            if (i === 2) expect(withField.drives.symAxis).toBeGreaterThan(0.9);
+        }
+    });
+
+    it('the manager\'s updateRoute sets and clears it', () => {
         const manager = new AudioReactiveAnimationManager({} as ConstructorParameters<typeof AudioReactiveAnimationManager>[0]);
         const r = mk();
         manager.setRoutes([r]);

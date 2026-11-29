@@ -325,7 +325,7 @@ export class AudioRouter {
             let input = raw;
             // the source changed (a model came or went): its first value is no rise from the other's last
             if (state.source !== source) {
-                if (state.source !== undefined) state.previous = raw;
+                if (state.source !== undefined) { state.previous = raw; state.peak = OnsetPeakFloor; state.songAverage = 0; }
                 state.source = source;
             }
             if ((source === 'songLoudness' || source === 'songLoudnessSoft') && route.mode === 'level') {
