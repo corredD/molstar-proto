@@ -8,6 +8,8 @@ queue ([TODO.md](../TODO.md)).
 
 ## Waiting on Ludo
 
-- The overnight of 2026-11-27: eight lanes merged on `votr/overnight` (#67–#74), one PR into `virus-on-the-rock`
-  ([record](2026-11-27-overnight.md#built)). Ludo: the checks by ear listed there, the four "Ludo to confirm" decisions,
-  then merge.
+- `stem-live`: PR #79 into `virus-on-the-rock` ([record](2026-11-28-stem-live.md); port 1354). Its build to
+  341703156 is already on `virus-on-the-rock` (Ludo: "much better, commit and push"), with #75–#78 inside it; the PR
+  adds the gate fixes, the instant pause from the app's button, wave lines that follow the stem speakers. Open: a
+  0.9 s detector gap every ~75 s, S2/S5/N1/N2 in the record, by ear.
+- #75–#78 (overnight, lookahead-sync, stem-events, stem-listen): already in `virus-on-the-rock`; Ludo closes them.
