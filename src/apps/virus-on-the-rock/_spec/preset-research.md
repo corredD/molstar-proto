@@ -15,9 +15,9 @@ engine: presets compute their own (see A2). The guide's example turns the averag
 `zoom + 0.1 * (volume - 1)`, i.e. the motion is centred on the *average*, small, and relative. Its warnings about a
 screen washing out to white are the same failure as a pinned drive. Source: Ryan Geiss, MilkDrop preset authoring guide,
 https://www.geisswerks.com/milkdrop/milkdrop_preset_authoring.html, seen 2026-11-28 (R7 has the same page).
-→ for us: every preset's amplitude is *relative to the song* (`songLoudness`, 1.0 = average) and small; a fast copy
-(onset or Hits) and a slow copy (level with a long release) of the same band drive different targets (transient versus
-sway). The router has both shapes already.
+→ for us: small, slow sustained motion plus a fast hit, on different targets (transient versus sway); the router has
+both shapes. The "relative to the average" part was tried as `songLoudness` and measured against (C3: it sits at its
+clamp 12-67 % of the music); the shipped presets read a band through the Log curve instead.
 
 **A2. A preset that finds its own beats.** Presets in the projectM / Butterchurn corpus detect a beat inside the
 preset: a running maximum of `bass_att`, a beat flagged when the volume is high and the bass is near that maximum and a
@@ -27,8 +27,9 @@ https://gfiber.googlesource.com/vendor/opensource/projectM/+/master/presets_milk
 https://sources.debian.org/src/projectm/2.1.0+dfsg-1/presets_milkdrop/ , seen 2026-11-28. Butterchurn itself:
 https://github.com/jberg/butterchurn (R16).
 → for us: that is exactly our onset mode (rise over a running peak, 3 s decay, `OnsetPeakDecayMs`) plus the refractory
-time the beat detector already has. No new source needed; presets should use Hits with a threshold, never Level, for
-anything meant to tick.
+time the beat detector already has. No new source needed. A hit is the kick and bass-note *events* (a Level route on an
+event source is a hit already) plus the beat's onsets as the stand-in; a Hit threshold goes on all of them where a
+preset wants only strong hits (Soft Focus, the flash of Club Pump).
 
 **A3. Synesthesia's audio model: level, hits, presence, time, BPM LFO.** Per band (bass, mid, mid-high, high and a
 total): a *level* (smoothed loudness), *hits* (transients on percussive sounds), *presence* (whether the band's
@@ -106,8 +107,9 @@ https://audiolabs-erlangen.de/resources/MIR/FMP/C4/C4S4_NoveltySegmentation.html
 **B5. Adaptive normalization.** MilkDrop reads against the average (A1); Synesthesia has `Intensity`; our
 `songLoudness` has an 8 s running average that reads 0.5 at the average and 1 at twice it. It is the only source that
 does not depend on how loud the file was mastered or whether the stand-ins are weak.
-→ for us: every continuous (Level) route in a new preset sits on `songLoudness`, a stem (dB under its own peak) or an
-event, never on a raw band, unless a Log curve and the numbers (below) say it reaches 0.3-0.7. The scorer measures it.
+→ for us: `songLoudness` was the first idea and C3 shows its clamp (12-67 % of the music); the shipped presets put
+every continuous (Level) route on a band through the Log curve (`midsTreble`, `mids`), which never reached its clamp
+on any clip, and add a stem level on top for when separation is on.
 
 ## C. Mapping design
 
@@ -116,8 +118,9 @@ snippets) and the entries above agree: transients drive short, hard motion; sust
 and size; the hit's tail should be about half a beat to feel like a pump (sidechain compression, Pack 2020, R20); the
 camera and big state changes move on phrase boundaries (R22 snippet). Restraint: 3-5 mappings, spread over the bands;
 all-to-bass is "the most common mistake" (R13, R14, weak sources).
-→ for us: each new preset has 5-7 routes, at most two per target, every source used once per timescale. The hit route
-sets a Hit threshold so a busy track does not run it at 100 % of the time (the scorer's saturation test).
+→ for us: each new preset has 6-12 routes over 4-7 targets (a hit target carries its three routes: kick events, bass
+notes, the beat stand-in; a sway target at most two); the hit's strength is spread by the Hit threshold only where the
+preset wants hard hits only (Soft Focus 0.5, the flash 0.3).
 
 **C2. Latency.** Visuals may trail audio by up to about 125 ms before it shows and lead by at most about 45 ms
 (ITU-R BT.1359-1, R21). Already handled by the heard-frame path; presets keep releases >= 60 ms so a hit is seen.
@@ -136,8 +139,9 @@ by listening, and by the file names: speech-like), a synthetic ambient pad (no o
 - **Hits without stems:** the beat's onsets hit 52 % of the reference onsets with 13 % extra on the seven clips,
   the drums stand-in 38 % and 33 % (the band stand-ins fire on every band); a Hit threshold of 0.3 on the beat cut the
   hits to 41 % and the extras to 3 %. So the new presets use the beat onsets as their stand-in, with no threshold.
-- **Ambient and speech:** no hits to follow (the proxy finds 22-37 % and the pad has none): their hit targets are
-  frozen by design, and only the sustained routes keep them alive.
+- **Ambient and speech:** few hits to follow (the beat detector fires on a pad's chord swells and a babble's
+  syllables, the proxy reference marks 4.0 and 2.0 onsets a second on them, and the hit rates there are 22-27 % with
+  57 % extras on speech): their hit targets are frozen in places, by design, and the sustained routes keep them alive.
 - **Ragtime and rock:** dense, equal onsets in every band: the choice of the source matters more than the threshold
   (mean extras 33 % on the drums stand-in, 13 % on the beat, 3-4 % on the beat with a threshold of 0.3).
 - **Techno:** a constant kick: a Level route on the bass band is at its clamp most of the time (Bass Groove Strong
