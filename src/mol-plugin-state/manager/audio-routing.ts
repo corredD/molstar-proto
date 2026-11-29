@@ -377,6 +377,14 @@ export class AudioRouter {
         return this.drives;
     }
 
+    /**
+     * The section sources start again (their averages are of what came before: a new song, a seek, a stop): the next 4 s
+     * heard read 0, so a loud start after a quiet end is not a drop
+     */
+    restartSections() {
+        for (const state of this.states.values()) state.sectionShort = state.sectionLong = state.sectionHeardMs = 0;
+    }
+
     reset() {
         this.states.clear();
         this.values.clear();

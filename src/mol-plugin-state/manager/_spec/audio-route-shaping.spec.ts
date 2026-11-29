@@ -136,6 +136,29 @@ describe('section sources', () => {
     });
 });
 
+describe('section sources across a seek or a new song', () => {
+    it('a seek restarts the section averages: quiet, a seek into a loud part, and no drop is read for the first 4 s', () => {
+        // 12 s of a quiet tone, then a loud one
+        const sr = 44100;
+        const samples = new Float32Array(sr * 20);
+        for (let i = 0; i < samples.length; i++) samples[i] = (i < 12 * sr ? 0.03 : 0.5) * Math.sin(2 * Math.PI * 440 * i / sr);
+        const rise = createAudioRoute({ enabled: true, source: 'sectionRise', mode: 'level', target: 'colorSpectrum', gain: 1, floor: 0, releaseMs: 0 });
+        const loud = createAudioRoute({ enabled: true, source: 'amplitude', mode: 'level', target: 'cameraZoom', gain: 1, floor: 0, releaseMs: 0 });
+        const run = (seekAt?: number) => runAudioPipeline({ name: 'seek', sampleRate: sr, samples }, [rise, loud], { frameMs: 1000 / 60, onFrame: ({ index, fire }) => {
+            if (index === seekAt) fire('seeking');
+            if (index === seekAt! + 1) fire('seeked');
+        } });
+        // the loud part's first frame at the router; with no seek it reads as a drop at once, a seek lands two frames before it
+        const first = run();
+        const loudAt = first.drives.cameraZoom.findIndex(v => v > 0.2);
+        expect(loudAt).toBeGreaterThan(300);
+        expect(Math.max(...first.drives.colorSpectrum.slice(loudAt, loudAt + 60))).toBeGreaterThan(0.9);
+        const seeked = run(loudAt - 2).drives.colorSpectrum;
+        // after the seek the next 3 s read 0 (the averages start again), instead of a drop at once
+        expect(Math.max(...seeked.slice(loudAt - 1, loudAt + 3 * 60))).toBe(0);
+    });
+});
+
 describe('attack on a route', () => {
     const make = (attackMs?: number, releaseMs = 300) => createAudioRoute({ enabled: true, source: 'mids', mode: 'level', target: 'cameraZoom', gain: 2, floor: 0, releaseMs, attackMs });
     const step = (route: ReturnType<typeof make>, bands: number[], dtMs: number) => {
