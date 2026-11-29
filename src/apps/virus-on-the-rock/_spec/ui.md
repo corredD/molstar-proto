@@ -62,9 +62,9 @@ inputs below."
 - Hit threshold 0–0.95, step 0.05 (title: "Hit threshold: the source at or under it sends nothing; above it, the rest is
   spread over the full range"); Stand-in checkbox (title: "Only while no stem events arrive (no model, or the model
   falling behind)"). The Mode select's title on an event source: "An event source is a hit already: Level and Hits
-  both read its strength on the frame it is heard".
+  both read its strength on the frame it is heard"; on a Section source: "A section source is a change already: Level and Hits read it the same".
 - Attack 0–2000 ms, step 10 (title: "Attack: how long the rise takes (63 % of the way in this long); 0 is immediate, which a hit wants, and a held note swells in over 300-800 ms"), above the Hit threshold.
-- Missing: floor and release. **Mismatch**: an imported gain above 20 shows the slider pinned.
+- Missing: floor and release. **Mismatch**: an imported gain above 20, or an imported attack above 2000 ms, shows the slider pinned.
 - Buttons: + Add route (drums hits → symmetry axes, gain 1), + Instance wave (drums → wave, gain 6), Defaults.
 - Library: Name ("My routing"), Save, Saved… (Saved in this browser; Inspired by acclaimed audio-visual works), Delete
   (not for built-in), Export, Import.

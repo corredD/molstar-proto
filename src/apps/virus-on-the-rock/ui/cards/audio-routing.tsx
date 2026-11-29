@@ -201,7 +201,7 @@ export function AudioRoutingCard({ app }: { app: VirusOnTheRockApp }) {
                     <select className='vor-select' value={route.source} onChange={e => manager.updateRoute(route.id, { source: e.target.value as AudioRoute['source'] })}>
                         {AudioRouteSources.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
                     </select>
-                    <select className='vor-select vor-route-mode' value={route.mode} title={isStemEventSource(route.source) ? 'An event source is a hit already: Level and Hits both read its strength on the frame it is heard' : 'Level follows how loud the source is; Hits follows how much it just rose'} onChange={e => manager.updateRoute(route.id, { mode: e.target.value as AudioRoute['mode'] })}>
+                    <select className='vor-select vor-route-mode' value={route.mode} title={isStemEventSource(route.source) ? 'An event source is a hit already: Level and Hits both read its strength on the frame it is heard' : route.source === 'sectionRise' || route.source === 'sectionFall' ? 'A section source is a change already: Level and Hits read it the same' : 'Level follows how loud the source is; Hits follows how much it just rose'} onChange={e => manager.updateRoute(route.id, { mode: e.target.value as AudioRoute['mode'] })}>
                         <option value='level'>Level</option>
                         <option value='onset'>Hits</option>
                     </select>
