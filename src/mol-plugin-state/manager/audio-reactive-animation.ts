@@ -189,6 +189,7 @@ const InitialAudioReactiveStatus: AudioReactiveStatus = {
     playing: false,
     heardPlaying: false,
     analysisBlocked: false,
+    mixMuted: false,
     frame: EmptyAudioReactiveFrame,
     visualization: EmptyAudioReactiveVisualization,
     stems: ZeroStems,
