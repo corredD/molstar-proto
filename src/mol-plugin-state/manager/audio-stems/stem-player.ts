@@ -46,6 +46,14 @@ export class StemPlayer {
         return StemNames.some(s => this.on[s]);
     }
 
+    /**
+     * whether the mix is muted at context time `t`: a stem is on and the first chunk since the last reset is heard by then (the
+     * mix plays until it; a stretch the worker lost stays silent, the mix stays muted)
+     */
+    mutesMixAt(t: number) {
+        return this.listening && t >= this.firstHeardAt;
+    }
+
     /** the number of chunks' nodes scheduled or playing */
     get scheduled() {
         return this.nodes.size;

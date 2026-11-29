@@ -1041,7 +1041,9 @@ export class AudioReactiveAnimationManager {
                 this.currentFrame = this.reactor.analyze(this.timeDomainData, sampleRate, dtMs);
             }
             this.updateStems(dtMs, !(stemLeadS > 0 ? this.heardAt(playing, stemLeadS) : heard), delayS, stemLeadS, heard);
-            this.router.update(this.state.routes.value, this.currentFrame, this.currentStems, dtMs, heard, this.stemEvents);
+            // while the stem player has muted the mix, the routes follow the stems heard (the others rest); at the click, until the first chunk, the mix is heard
+            const listen = this.stemPlayer?.mutesMixAt(this.clockNow) ? this.state.stemListen.value : undefined;
+            this.router.update(this.state.routes.value, this.currentFrame, this.currentStems, dtMs, heard, this.stemEvents, listen);
         } catch (e) {
             error = `${e}`;
         }

@@ -119,6 +119,22 @@ describe('stem player', () => {
         expect(player.scheduled).toBe(0);
     });
 
+    it('mutesMixAt: only while a stem is on and from the first chunk\'s heard time (the mix is heard until then, and a hole keeps it muted)', () => {
+        const { player, ctx } = setup(10);
+        expect(player.mutesMixAt(100)).toBe(false);
+        ctx.currentTime = 3;
+        player.setStem('drums', true);
+        // on, but no chunk yet: the mix still plays
+        expect(player.mutesMixAt(100)).toBe(false);
+        player.schedule(chunk(5, 2));
+        expect(player.mutesMixAt(14.9)).toBe(false);
+        expect(player.mutesMixAt(15)).toBe(true);
+        expect(player.mutesMixAt(1000)).toBe(true);
+        // every stem off: the mix is back at once
+        player.setStem('drums', false);
+        expect(player.mutesMixAt(1000)).toBe(false);
+    });
+
     it('the mix stays up at the click and goes to 0 when the first chunk plays; back at 1 at once when all are off', () => {
         const { player, mix, ctx } = setup(10);
         ctx.currentTime = 3;
