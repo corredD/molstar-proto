@@ -32,8 +32,8 @@ audio element ─► analyser (band envelopes, beat) ─► stems ─► router 
      of Nyquist, 0.03–0.07 on a piano line); `Loudness (vs. the song, soft)`: `r / (1 + r)` with `r` the loudness over
      its 8 s average, 0.5 at the average, 0.8 at 4×, never clamped; `Section (rise)` and `Section (fall)`: the
      loudness's 1.5 s average over its 12 s one, `clamp((short / long − 1) / 0.5, −1, 1)` kept positive for the rise,
-     negated for the fall. The two averages move only while sound is heard, are the mean so far until a window has
-     passed, and the section sources read 0 for the first 4 s heard. They ignore Level / Hits.
+     negated for the fall. The two averages move only while sound is heard (a silent lead-in is skipped, silence in the song counts), are the mean so far until a window has
+     passed, restart on a seek, a stop, a new song or a change of the route's source, and the section sources read 0 for the first 4 s heard. They ignore Level / Hits.
   2. Onset mode only: how much it just rose, over that route's own running peak. Not for the event sources: an event
      is a hit already, and Hits reads it as Level does (normalizing it erased its strength).
   3. Hit threshold `t` (0–0.95, default 0): at or under `t` reads 0, above it `(x − t) / (1 − t)`.
