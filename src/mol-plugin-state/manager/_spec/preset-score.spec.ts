@@ -27,8 +27,6 @@ describe('preset scorer', () => {
         expect(axes.hitRate).toBeGreaterThan(0.9);
         expect(axes.extra).toBeLessThan(0.1);
         expect(axes.dead).toBeLessThan(0.1);
-        // the cap counts the stand-ins here (no events): the two level stand-ins add to more than a kick track reaches of it
-        expect(axes.saturated).toBeGreaterThanOrEqual(0);
         // the same kicks found from the raw audio alone, with no reference given
         const proxy = referenceOnsets(k.samples, 44100);
         const near = (k.kicksS ?? []).filter(t => proxy.times.some(p => Math.abs(p - t) < 0.06));
@@ -45,16 +43,13 @@ describe('preset scorer', () => {
         const k = kickTrack(44100, 8);
         const routes = [
             createAudioRoute({ enabled: true, source: 'stemKick', mode: 'level', target: 'symAxis', gain: 5, floor: 0, releaseMs: 100 }),
-            createAudioRoute({ enabled: true, source: 'songLoudness', mode: 'level', target: 'symAxis', gain: 5, floor: 0, releaseMs: 100, standIn: true, threshold: 0 }),
+            createAudioRoute({ enabled: true, source: 'beat', mode: 'onset', target: 'symAxis', gain: 3, floor: 0, releaseMs: 100, standIn: true }),
+            createAudioRoute({ enabled: true, source: 'mids', mode: 'level', target: 'symAxis', gain: 1, floor: 0, releaseMs: 100 }),
         ];
         const clip = { name: 'kick', sampleRate: 44100, samples: k.samples, refOnsetsS: k.kicksS };
-        const s = scoreRoutes(clip, routes, { analysis: burst, frameMs: 1000 / 60 }).targets[0];
-        // without events the cap is the stand-in's 5 (the event route reads 0); with them, the event route's 5
-        expect(s.cap).toBe(5);
-        expect(s.saturated).toBeGreaterThanOrEqual(0);
-        const both = [...routes, createAudioRoute({ enabled: true, source: 'beat', mode: 'level', target: 'symAxis', gain: 2, floor: 0, releaseMs: 100 })];
-        expect(scoreRoutes(clip, both, { analysis: burst, frameMs: 1000 / 60, events: true }).targets[0].cap).toBe(7);
-        expect(scoreRoutes(clip, both, { analysis: burst, frameMs: 1000 / 60 }).targets[0].cap).toBe(7);
+        // without events: the stand-in (3) and the non-event route (1); with them: the event route (5) and the non-stand-in (1)
+        expect(scoreRoutes(clip, routes, { analysis: burst, frameMs: 1000 / 60 }).targets[0].cap).toBe(4);
+        expect(scoreRoutes(clip, routes, { analysis: burst, frameMs: 1000 / 60, events: true }).targets[0].cap).toBe(6);
     });
 
     it('a route that is always on is reported saturated, a floor alone dead', () => {
