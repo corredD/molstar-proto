@@ -6,6 +6,9 @@ queue ([TODO.md](../TODO.md)).
 
 ## In flight
 
+- `clear-scene-hud`: building ([brief](2026-11-29-clear-scene-hud.md); port 1361). Clear scene, the HUD as the only UI,
+  a heard-in bar from the delay line.
+
 ## Waiting on Ludo
 
 - `no-stems-source`: PR #85 ([record](2026-11-29-no-stems-source.md); port 1360). A route's source when no stem model
