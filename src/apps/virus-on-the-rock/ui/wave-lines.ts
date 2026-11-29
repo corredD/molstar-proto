@@ -13,3 +13,8 @@ import type { StemName } from '../../../mol-plugin-state/manager/audio-stems/ste
 export function heardRoutes<R extends Pick<AudioRoute, 'enabled' | 'source'>>(routes: readonly R[] | undefined, listen: Readonly<Record<StemName, boolean>>): R[] {
     return (routes ?? []).filter(r => r.enabled && isRouteHeard(r.source, listen));
 }
+
+/** whether any stem is listened to: the mix is muted (or about to be), what the mix's frame says (its loudness, the beat, the bass) is not heard */
+export function listensToStems(listen: Readonly<Record<StemName, boolean>>) {
+    return listen.drums || listen.bass || listen.other || listen.vocals;
+}

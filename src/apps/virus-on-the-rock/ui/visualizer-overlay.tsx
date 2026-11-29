@@ -11,7 +11,7 @@ import { useBehavior } from '../../../mol-plugin-ui/hooks/use-behavior';
 import { getAudioRouteSourceLabel, getAudioRouteTargetLabel, type AudioRoute } from '../../../mol-plugin-state/manager/audio-routing';
 import { type AudioReactiveStatus } from '../../../mol-plugin-state/manager/audio-reactive-animation';
 import type { VirusOnTheRockApp } from '../app';
-import { heardRoutes } from './wave-lines';
+import { heardRoutes, listensToStems } from './wave-lines';
 
 function clamp(value: number, min: number, max: number) {
     return Math.min(max, Math.max(min, value));
@@ -118,9 +118,11 @@ export function AudioVisualizerOverlay(props: {
     const { spectrum } = status.visualization;
     const sceneFrame = getSceneVisualizerFrame(props.app, width, height, sceneCenterScreen);
     const overlayOpacity = status.playing ? 1 : status.loaded ? 0.58 : 0.22;
-    const mix = status.frame.mix;
-    const beat = status.frame.beatIntensity;
-    const bass = Math.max(status.frame.frequencyBands.subBass, status.frame.frequencyBands.bass);
+    // the ring's pulse follows the mix's loudness, beat and bass: not drawn while a stem is listened to (they are not heard); the spectrum is the stems'
+    const mixHeard = !listensToStems(listen);
+    const mix = mixHeard ? status.frame.mix : 0;
+    const beat = mixHeard ? status.frame.beatIntensity : 0;
+    const bass = mixHeard ? Math.max(status.frame.frequencyBands.subBass, status.frame.frequencyBands.bass) : 0;
 
     const barCount = Math.max(20, Math.min(56, Math.floor(width / 14)));
     const barSpan = Math.min(width * 0.78, 960);
