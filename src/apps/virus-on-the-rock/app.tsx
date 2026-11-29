@@ -476,16 +476,8 @@ export class VirusOnTheRockApp {
         this.patchState({ showRadialVisualizer: visible });
     }
 
-    setSidebarVisible(visible: boolean) {
-        this.patchState({ showSidebar: visible });
-    }
-
     setHistogramBarsVisible(visible: boolean) {
         this.patchState({ showHistogramBars: visible });
-    }
-
-    setSessionInfoVisible(visible: boolean) {
-        this.patchState({ showSessionInfo: visible });
     }
 
     private async updateAxisCycle(status: ReturnType<typeof this.viewer.plugin.managers.audioReactive.state.status.getValue>) {

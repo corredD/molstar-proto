@@ -14,6 +14,9 @@ import type { VirusOnTheRockApp } from '../app';
 import { AudioUrlPresets, DefaultAudioUrlPreset, DefaultPdbId, FeaturedPresetNames, IsLocalHost, MesoscaleExamples } from '../catalog';
 import { RandomStructurePdbIds } from '../random-structures';
 import { formatPresetLabel, type VirusOnTheRockState } from '../state';
+import { AxisModeCard } from './cards/axis-mode';
+import { EntriesCard } from './cards/entries';
+import { SessionCard } from './cards/session';
 import { AudioAnalysisWarning, AudioRoutingCard, AudioRoutingLibrary } from './cards/audio-routing';
 import { ClipReactivityCard } from './cards/clip-reactivity';
 import { LoadStructureCard } from './cards/load-structure';
@@ -23,9 +26,6 @@ import { StemMeters, StemSeparationCard } from './cards/stem-separation';
 import { describeStemStatus, shortStemStatus } from './cards/stem-status';
 import { useStateSlice } from './state-slice';
 import './perform-hud.scss';
-
-/** The page opens here. A reload returns to it; the sidebar is one click away. */
-export type VotrUiMode = 'legacy' | 'new';
 
 const selectPerform = (s: VirusOnTheRockState) => ({
     currentStructureLabel: s.currentStructureLabel,
@@ -76,19 +76,6 @@ function shortStructure(label: string | undefined): string {
 function isPlaylistUrl(url: string): boolean {
     const path = url.toLowerCase().split(/[?#]/, 1)[0];
     return path.endsWith('.pls') || path.endsWith('.m3u') || path.endsWith('.m3u8');
-}
-
-export function UiModeButtons({ mode, onChange, divided = false }: { mode: VotrUiMode, onChange: (mode: VotrUiMode) => void, divided?: boolean }) {
-    return <span className={divided ? 'vor-ui-switch' : undefined} role='group' aria-label='Interface'>
-        <button type='button' className={`votr-alt-btn ${mode === 'legacy' ? 'is-active' : ''}`} aria-pressed={mode === 'legacy'} title='Legacy UI: the sidebar' onClick={() => onChange('legacy')}>Legacy UI</button>
-        <button type='button' className={`votr-alt-btn ${mode === 'new' ? 'is-active' : ''}`} aria-pressed={mode === 'new'} title='New UI: the performance HUD' onClick={() => onChange('new')}>New UI</button>
-    </span>;
-}
-
-export function UiModeToggle({ mode, onChange }: { mode: VotrUiMode, onChange: (mode: VotrUiMode) => void }) {
-    return <div className='votr-alt-pill'>
-        <UiModeButtons mode={mode} onChange={onChange} />
-    </div>;
 }
 
 function LoadDelayBar({ label, seconds, onDone }: { label: string, seconds: number, onDone: () => void }) {
@@ -188,18 +175,19 @@ function RoutesSection({ app }: { app: VirusOnTheRockApp }) {
 }
 
 /**
- * The glass performance HUD (04d). The drawer holds the live cards. Axis Mode, Entries, and Session stay on the
- * legacy sidebar. Rec is the D17 placeholder: the file is not written yet.
+ * The glass performance HUD (04d), the only layout. The drawer holds the live cards, Axis Mode, Entries and Session
+ * too. Rec is the D17 placeholder: the file is not written yet.
  */
-export function PerformHud({ app, uiMode, onUiMode }: { app: VirusOnTheRockApp, uiMode: VotrUiMode, onUiMode: (mode: VotrUiMode) => void }) {
+export function PerformHud({ app }: { app: VirusOnTheRockApp }) {
     const state = useStateSlice(app, selectPerform);
     const [zen, setZen] = React.useState(false);
     const [drawerOpen, setDrawerOpen] = React.useState(false);
-    const [fold, setFold] = React.useState({ motions: false, stems: false, clip: false, prominence: false });
+    const [fold, setFold] = React.useState({ motions: false, stems: false, clip: false, prominence: false, axis: false, entries: false, session: false });
     const [virusOpen, setVirusOpen] = React.useState(false);
     const [audioOpen, setAudioOpen] = React.useState(false);
     const [pdbDraft, setPdbDraft] = React.useState(DefaultPdbId);
     const [urlDraft, setUrlDraft] = React.useState<string>(DefaultAudioUrlPreset.url);
+
     const [loadDelay, setLoadDelay] = React.useState<{ id: number, label: string, seconds: number } | null>(null);
     const loadDelayId = React.useRef(0);
 
@@ -222,12 +210,11 @@ export function PerformHud({ app, uiMode, onUiMode }: { app: VirusOnTheRockApp, 
     const representationTitle = state.representationMode === 'spacefill' ? SpacefillTitle : BlobTitle;
 
     const zenButton = <button type='button' className='votr-alt-btn' title={zen ? 'Show the HUD' : 'Hide the HUD'} onClick={() => { setDrawerOpen(false); setZen(v => !v); }}>Zen</button>;
-    const modeSwitch = <UiModeButtons mode={uiMode} onChange={onUiMode} divided />;
 
     return <div className='vor-perform'>
         {loadDelay && <LoadDelayBar key={loadDelay.id} label={loadDelay.label} seconds={loadDelay.seconds} onDone={() => setLoadDelay(null)} />}
         {zen ? <div className='votr-c-bottom-right'>
-            <div className='votr-alt-pill'>{zenButton}{modeSwitch}</div>
+            <div className='votr-alt-pill'>{zenButton}</div>
         </div> : <>
             <div className='votr-c-top-left'>
                 <div className='votr-alt-pill'>
@@ -426,6 +413,7 @@ export function PerformHud({ app, uiMode, onUiMode }: { app: VirusOnTheRockApp, 
                             onKeyDown={e => {
                                 if (e.key !== 'Enter') return;
                                 void app.loadAudioUrl(urlDraft);
+                            startLoadDelay(isPlaylistUrl(urlDraft) ? 'Playlist' : 'URL');
                                 startLoadDelay(isPlaylistUrl(urlDraft) ? 'Playlist' : 'URL');
                                 setAudioOpen(false);
                             }}
@@ -455,7 +443,6 @@ export function PerformHud({ app, uiMode, onUiMode }: { app: VirusOnTheRockApp, 
                     <button type='button' className={`votr-alt-btn ${state.showRadialVisualizer ? 'is-active' : ''}`} onClick={() => app.setRadialVisualizerVisible(!state.showRadialVisualizer)}>Ring</button>
                     <button type='button' className={`votr-alt-btn ${state.audioClipEnabled ? 'is-active' : ''}`} title='Clip objects in the scene react to audio' onClick={() => app.setAudioClipEnabled(!state.audioClipEnabled)}>Clip</button>
                     {zenButton}
-                    {modeSwitch}
                 </div>
             </div>
 
@@ -485,6 +472,15 @@ export function PerformHud({ app, uiMode, onUiMode }: { app: VirusOnTheRockApp, 
                 </Fold>
                 <Fold title='Prominence' open={fold.prominence} onToggle={() => setFold(current => ({ ...current, prominence: !current.prominence }))}>
                     <ProminenceCard app={app} />
+                </Fold>
+                <Fold title='Axis Mode' open={fold.axis} onToggle={() => setFold(current => ({ ...current, axis: !current.axis }))}>
+                    <AxisModeCard app={app} />
+                </Fold>
+                <Fold title='Entries' open={fold.entries} onToggle={() => setFold(current => ({ ...current, entries: !current.entries }))}>
+                    <EntriesCard app={app} />
+                </Fold>
+                <Fold title='Session' open={fold.session} onToggle={() => setFold(current => ({ ...current, session: !current.session }))}>
+                    <SessionCard app={app} />
                 </Fold>
             </aside>}
         </>}
