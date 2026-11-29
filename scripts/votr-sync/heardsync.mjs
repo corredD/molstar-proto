@@ -37,7 +37,6 @@ const url = arg('url', 'examples/angine.mp3');
 const outFile = arg('out', '');
 const frameMs = +arg('frame', 17);
 const headless = argv.includes('--headless');
-const seek2 = +arg('seek2', 0);
 
 function loadPlaywright() {
     try { return createRequire(join(process.cwd(), 'x.js'))('playwright'); } catch (e) { /* the npx cache */ }
@@ -60,7 +59,7 @@ async function measure() {
         await page.goto(`http://localhost:${port}/build/virus-on-the-rock/`);
         await page.waitForFunction(() => !!window.__vorProbe, null, { timeout: 60000 });
         await page.waitForTimeout(12000);
-        return await page.evaluate(async ([model, provider, delay, url, listen, plays, seconds, seek2]) => {
+        return await page.evaluate(async ([model, provider, delay, url, listen, plays, seconds]) => {
             const app = window.__vorProbe, m = app.viewer.plugin.managers.audioReactive;
             m.setParams({ stemModel: model, stemExecutionProvider: provider, stemDelaySeconds: delay, lookahead: false });
             await app.applyAudioPreset('drums-bass-burst');
@@ -122,12 +121,12 @@ async function measure() {
                 // the end of the song, then the delay line's tail plays out before the next play
                 a.pause();
                 await new Promise(r => setTimeout(r, (delay + 2) * 1000));
-                a.currentTime = seek2;
+                a.currentTime = 0;
             }
             recording = false; on = false;
             m.stop();
-            return { seek2, frames, blocks, blockSeconds: 256 / ctx.sampleRate, starts, routes, delay, listen, stemIndex, model, provider, seconds, plays };
-        }, [model, provider, delay, url, listen, plays, seconds, seek2]);
+            return { frames, blocks, blockSeconds: 256 / ctx.sampleRate, starts, routes, delay, listen, stemIndex, model, provider, seconds, plays };
+        }, [model, provider, delay, url, listen, plays, seconds]);
     } finally {
         await browser.close().catch(() => { });
     }
@@ -250,16 +249,16 @@ function analyse(r) {
             for (let k = 0; ; k++) {
                 const ons = onsets.filter(T => T >= t0 + k * 30 && T < t0 + (k + 1) * 30).sort((x, y) => x - y);
                 if (k * 30 > seconds + 1) break;
-                if (ons.length >= 15 && firstFinite >= 0) res.windows.push({ play: p, t: (t0 + k * 30 - starts[p].ctx - D) / 60, lag: lagOf(ons), n: ons.length });
+                if (ons.length >= 15 && firstFinite >= 0) res.windows.push({ play: p, t: (t0 + k * 30 - t00) / 60, tp: k / 2, lag: lagOf(ons), n: ons.length });
             }
         }
         // per play: the windows' slope; and play 1 against play 2 by song time (window k with window k): if they follow each other the
         // trend is the song's content (attack shapes), not the clock, which does not start again with the song
-        res.playSlopes = starts.map((_, p) => { const w = res.windows.filter(x => x.play === p && Number.isFinite(x.lag)); return slope(w.map(x => x.t), w.map(x => x.lag)); });
+        res.playSlopes = starts.map((_, p) => { const w = res.windows.filter(x => x.play === p && Number.isFinite(x.lag)); return slope(w.map(x => x.tp), w.map(x => x.lag)); });
         const byPlay = starts.map((_, p) => res.windows.filter(x => x.play === p));
-        // by song time (a play after the first starts --seek2 s in): window of play 2 at song time x against play 1's at x
-        const seek = r.seek2 || 0, songT = (w, p) => Math.round((w.t * 60 + (p > 0 ? seek : 0)) / 30);
-        res.playDiff = byPlay.length > 1 ? byPlay[1].map(w2 => { const w1 = byPlay[0].find(w => songT(w, 0) === songT(w2, 1)); return w1 && Number.isFinite(w1.lag) && Number.isFinite(w2.lag) ? w2.lag - w1.lag : NaN; }).filter(Number.isFinite) : [];
+        // by song time (every play starts at 0)
+        const songT = w => Math.round(w.tp * 2);
+        res.playDiff = byPlay.length > 1 ? byPlay[1].map(w2 => { const w1 = byPlay[0].find(w => songT(w) === songT(w2)); return w1 && Number.isFinite(w1.lag) && Number.isFinite(w2.lag) ? w2.lag - w1.lag : NaN; }).filter(Number.isFinite) : [];
         const good = res.windows.filter(w => Number.isFinite(w.lag));
         res.lagMedian = med(good.map(w => w.lag));
         res.lagDrift = slope(good.map(w => w.t), good.map(w => w.lag));
