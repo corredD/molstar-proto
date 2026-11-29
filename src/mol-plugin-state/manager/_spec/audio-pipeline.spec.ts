@@ -1139,6 +1139,8 @@ describe('audio pipeline (offline, 16 ms frames at 48 kHz)', () => {
             delays.forEach(([d, a], i) => { expect(d).toBeCloseTo(expected[i][0], 9); expect(a).toBeCloseTo(expected[i][1], 9); });
             // setParams before the run sets the delay (one reset, frame -1); the delay change at frame 20 resets
             expect(t.stemResets).toEqual([-1, 20]);
+            // the separator is told the delay at each change, before the reset (its stream buffer is bounded by it)
+            expect(t.stemDelays).toEqual([[-1, 1], [20, 2]]);
         });
 
         describe('the stems line up with the bands', () => {

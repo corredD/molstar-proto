@@ -87,6 +87,8 @@ export type AudioPipelineTrace = {
     analysed: Uint8Array,
     /** with stemDelayS: the frame index of each call of the stub separator's reset */
     stemResets: number[],
+    /** with stemDelayS: the delay each call of the stub separator's setDelay was given, with its frame index */
+    stemDelays: [number, number][],
 };
 
 /**
@@ -179,6 +181,7 @@ export function runAudioPipeline(signal: AudioSignal, routes: readonly AudioRout
     manager.setRoutes([...routes]);
     const stemSamples: { index: number, time: number }[] = [];
     const stemResets: number[] = [];
+    const stemDelays: [number, number][] = [];
     let stemParams = {};
     if (opts.stemDelayS !== void 0 || opts.lookahead !== void 0) {
         const stemFakes = manager as unknown as ManagerStemFakes;
@@ -197,7 +200,7 @@ export function runAudioPipeline(signal: AudioSignal, routes: readonly AudioRout
                 energies: { drums: new Float32Array(0), bass: new Float32Array(0), other: new Float32Array(0), vocals: new Float32Array(0) } });
         }
         (manager as unknown as ManagerStemFakes).separator = {
-            async setModel() { }, dispose() { },
+            async setModel() { }, dispose() { }, setDelay(seconds: number) { stemDelays.push([frameIndex, seconds]); },
             reset() { stemResets.push(frameIndex); },
             sample(time: number, dtMs: number, attackMs: number, releaseMs: number) {
                 stemSamples.push({ index: frameIndex, time });
@@ -224,6 +227,7 @@ export function runAudioPipeline(signal: AudioSignal, routes: readonly AudioRout
         stemSamples,
         analysed: new Uint8Array(count),
         stemResets,
+        stemDelays,
     };
     for (const t of Object.keys(createZeroDrives()) as AudioRouteTarget[]) trace.drives[t] = new Float64Array(count);
     let mediaFrames = 0;
