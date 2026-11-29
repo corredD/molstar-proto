@@ -4,7 +4,7 @@
  * @author Ludovic Autin <autin@scripps.edu>
  */
 
-import { describeStemStatus } from '../ui/cards/stem-status';
+import { describeStemStatus, shortStemStatus } from '../ui/cards/stem-status';
 
 describe('stem status line', () => {
     const running = { state: 'running' as const, executionProvider: 'webgpu' as const, loadFactor: 1.27, headroom: 7.4 };
@@ -18,5 +18,14 @@ describe('stem status line', () => {
         // a run that came after its audio was heard says so, with nothing dropped
         expect(describeStemStatus({ ...running, lostMs: 0, lateMs: 2300 }, false)).toContain('came 2.3 s after its audio was heard');
         expect(describeStemStatus({ ...running, lateMs: 0 }, true)).not.toContain('behind');
+    });
+
+    it('shortens the same states for the performance HUD', () => {
+        expect(shortStemStatus({ state: 'off' })).toBe('Bands');
+        expect(shortStemStatus({ state: 'loading' })).toBe('Loading');
+        expect(shortStemStatus({ state: 'error' })).toBe('Failed');
+        expect(shortStemStatus({ ...running, lostMs: 1400 })).toBe('Behind');
+        expect(shortStemStatus({ ...running, lostMs: 0 })).toBe('7.4 s ahead');
+        expect(shortStemStatus({ state: 'running' })).toBe('Separating');
     });
 });

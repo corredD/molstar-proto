@@ -11,6 +11,7 @@ does not; the text is to follow the code (decision 14, [architecture.md §7](arc
 - A left sidebar (280–360 px) over it; one column under 980 px. "←" hides it; a title and "→" bring it back.
 - A full-screen SVG overlay (histogram, wave lines, radial ring); opacity 1 playing, 0.58 loaded, 0.22 otherwise. While any stem speaker is on, the wave lines are only those of the routes of the stems heard (`ui/wave-lines.ts`: drums for stemDrums, stemKick and stemSnare; bass for stemBass and stemBassNote; other; vocals); the mix bands, beat and loudness are hidden, since the mix is muted. All speakers off: every enabled route. The wave lines count the speakers only once the mix is muted (the status's `mixMuted`: from the first stem chunk heard; before it the mix is heard whichever speakers are on, so every route is drawn); the router rests the same routes from then (audio-routing-spec rule 6); the histogram bars and the waveform are read from the stems as heard from then, and the ring's pulse (mix loudness, beat, bass) is not drawn (Ludo, 2026-11-28, heard-sync).
 - The session panel, bottom right; "✕" closes it, "i" brings it back.
+- Two interfaces. The page opens on the performance HUD (`ui/perform-hud.tsx`), the glass Alt C screen. **Legacy UI / New UI** sits in the bottom-right pill, next to Zen. On the sidebar, the same switch sits next to "i" (or above the session panel when that is open), so either screen can reach the other. A reload returns to the new HUD. Zen hides the capsules and leaves Zen and the switch in that corner. Rec is shown and disabled: the WebM is not written yet. The delay bar uses the heard delay at the moment of the load (`getAudioDelaySeconds`), and stays hidden when that delay is 0. Axis Mode, Entries, and Session stay on the sidebar.
 - Drag and drop anywhere: the first audio file plays, the rest load as structures.
 - Keyboard: Enter in the PDB id and the Audio URL. No shortcuts of its own.
 
@@ -41,7 +42,8 @@ inputs below."
 - "Tempo: NNN BPM" (a help line, tempo-bar, 2026-11-29) once a steady beat is locked (confidence ≥ 0.3 and the pulses on the beat grid); nothing otherwise, so ragtime, rubato and ambient music show none.
 
 **Stem Separation.**
-- Chips Off, Spleeter 4-stem, HTDemucs, SCNet.
+- Chips Off, Spleeter 4-stem, HTDemucs, SCNet. Startup is HTDemucs, Audio Delay 25 s (Ludo, 2026-11-29). 0 would show
+  "Default (10 s)" for HTDemucs.
 - Four meters (drums, bass, other, vocals); faded when they are band stand-ins. A small speaker toggle beside each
   (disabled with no model; off at startup, not saved): the separated stem is heard instead of the mix, in time with the
   visuals; the mix is muted while any is on (from the first stem chunk that plays), back when all are off.
@@ -68,7 +70,8 @@ inputs below."
 - Missing: floor and release. **Mismatch**: an imported gain above 20, or an imported attack above 2000 ms, shows the slider pinned.
 - Buttons: + Add route (drums hits → symmetry axes, gain 1), + Instance wave (drums → wave, gain 6), Defaults.
 - Library: Name ("My routing"), Save, Saved… (Saved in this browser; Inspired by acclaimed audio-visual works), Delete
-  (not for built-in), Export, Import.
+  (not for built-in), Export, Import. While Saved… is still empty and the live routes match a routing saved in this
+  browser, that name is selected. Startup stores pump2 when this browser has no routing of that name, and selects it.
 - Once 8 routes are narrowed, the level select of every route still on All is disabled (title: the note), and the note "8 routes
   are narrowed (on or off): widen one to All first" shows once at the top of the card; the Who ▸ picker in Loaded Structures disables those routes' options
   (D3).
@@ -79,8 +82,8 @@ are no such controls.
 
 **Representation.** Spacefill / Blob Surface (default).
 
-**Audio Presets.** Drums & Bass Burst (default), Heartbeat, Club Pump, Phrase Tour, Soft Focus, Spectral Garden, Full
-Spectrum. Replace the routes. Each chip's tooltip says what moves on what. Subtle Drift, Stem Drift, Bass + Spectrum,
+**Audio Presets.** Drums & Bass Burst (default; the page opens on its motions), Heartbeat, Club Pump, Phrase Tour, Soft Focus, Spectral Garden, Full
+Spectrum. Replace the routes. The routes the page opens on are the saved routing pump2, not this preset's. Each chip's tooltip says what moves on what. Subtle Drift, Stem Drift, Bass + Spectrum,
 Bass Groove Strong and Ambient Pulse left the chips (lane presets, 2026-11-28: scored, they saturate or go dead on some
 clips; they stay in the shared list). **Mismatch**: Stem Drift's description says it is picked when separation goes on.
 

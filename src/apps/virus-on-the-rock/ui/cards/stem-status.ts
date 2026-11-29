@@ -6,6 +6,17 @@
 
 import type { StemSeparatorStatus } from '../../../../mol-plugin-state/manager/audio-stems/stem-separator';
 
+/** The short form on the performance HUD. The sentence is `describeStemStatus`. */
+export function shortStemStatus(s: StemSeparatorStatus): string {
+    if (s.state === 'off') return 'Bands';
+    if (s.state === 'loading') return 'Loading';
+    if (s.state === 'warming') return 'Warming';
+    if (s.state === 'error') return 'Failed';
+    if (s.lostMs && s.lostMs >= 50) return 'Behind';
+    if (s.headroom !== undefined) return `${s.headroom.toFixed(1)} s ahead`;
+    return 'Separating';
+}
+
 export function describeStemStatus(s: StemSeparatorStatus, separated: boolean) {
     switch (s.state) {
         case 'off': return 'Off: the stems come from the frequency bands.';

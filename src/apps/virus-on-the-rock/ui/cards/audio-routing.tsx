@@ -9,7 +9,7 @@ import * as React from 'react';
 import { useBehavior } from '../../../../mol-plugin-ui/hooks/use-behavior';
 import { InspiredRoutings } from '../../../../mol-plugin-state/helpers/audio-routing-inspired';
 import { describeAudioAffect, listAudioAffectChoices } from '../../../../mol-plugin-state/helpers/audio-affect';
-import { AudioAffectLevels, AudioRouteCurves, AudioRouteSources, AudioRouteTargets, AudioScopeSlotCount, canonicalAudioAffect, createAudioRoute, draftsFromRoutes, maxScopeLevel, narrowedRouteCount, getDefaultAudioRoutes, isStemEventSource, loadStoredAudioRouting, parseAudioRouting, routesFromDrafts, storeAudioRouting, type AudioAffect, type AudioRoute, type AudioRoutingPreset } from '../../../../mol-plugin-state/manager/audio-routing';
+import { AudioAffectLevels, AudioRouteCurves, AudioRouteSources, AudioRouteTargets, AudioScopeSlotCount, canonicalAudioAffect, createAudioRoute, draftsFromRoutes, maxScopeLevel, narrowedRouteCount, getDefaultAudioRoutes, isStemEventSource, loadStoredAudioRouting, parseAudioRouting, routesFromDrafts, sameAudioAffect, storeAudioRouting, type AudioAffect, type AudioRoute, type AudioRouteDraft, type AudioRoutingPreset } from '../../../../mol-plugin-state/manager/audio-routing';
 import { type AudioReactiveStatus } from '../../../../mol-plugin-state/manager/audio-reactive-animation';
 import type { VirusOnTheRockApp } from '../../app';
 
@@ -81,12 +81,36 @@ export function RouteAffectRow({ app, route, slotsFull }: { app: VirusOnTheRockA
 /** the built-in route sets in the Saved list: their option values carry this prefix, so a saved routing of the same name stays apart */
 export const InspiredPrefix = 'inspired:';
 
+function sameRouteDrafts(a: readonly AudioRouteDraft[], b: readonly AudioRouteDraft[]) {
+    if (a.length !== b.length) return false;
+    for (let i = 0; i < a.length; i++) {
+        const x = a[i], y = b[i];
+        if (x.enabled !== y.enabled || x.source !== y.source || x.mode !== y.mode || x.curve !== y.curve
+            || x.target !== y.target || x.gain !== y.gain || x.floor !== y.floor || x.releaseMs !== y.releaseMs
+            || x.attackMs !== y.attackMs || x.threshold !== y.threshold || x.standIn !== y.standIn
+            || !sameAudioAffect(x.affect, y.affect)) return false;
+    }
+    return true;
+}
+
 export function AudioRoutingLibrary({ app }: { app: VirusOnTheRockApp }) {
     const manager = app.viewer.plugin.managers.audioReactive;
+    const routes = useBehavior(manager.state.routes);
     const [presets, setPresets] = React.useState<AudioRoutingPreset[]>(() => loadStoredAudioRouting());
     const [name, setName] = React.useState('My routing');
     const [picked, setPicked] = React.useState('');
     const fileRef = React.useRef<HTMLInputElement>(null);
+
+    // nothing chosen yet, and the live routes are a routing saved in this browser: show that name (startup is pump2)
+    React.useEffect(() => {
+        if (!routes || picked) return;
+        const stored = loadStoredAudioRouting();
+        const match = stored.find(preset => sameRouteDrafts(preset.routes, draftsFromRoutes(routes)));
+        if (!match) return;
+        if (!presets.some(preset => preset.name === match.name)) setPresets(stored);
+        setPicked(match.name);
+        setName(current => current === 'My routing' ? match.name : current);
+    }, [routes, picked, presets]);
 
     const remember = (next: AudioRoutingPreset[]) => {
         const stored = storeAudioRouting(next);
@@ -180,7 +204,11 @@ export function AudioRoutingLibrary({ app }: { app: VirusOnTheRockApp }) {
     </div>;
 }
 
-export function AudioRoutingCard({ app }: { app: VirusOnTheRockApp }) {
+/**
+ * The route rows. `rowsOnly` leaves out the saved-routing library and the long help, so the performance HUD can keep
+ * the library visible while the rows collapse. The sidebar calls it with neither.
+ */
+export function AudioRoutingCard({ app, rowsOnly = false }: { app: VirusOnTheRockApp, rowsOnly?: boolean }) {
     const manager = app.viewer.plugin.managers.audioReactive;
     const routes = useBehavior(manager.state.routes);
     const status = useBehavior(manager.state.status) as AudioReactiveStatus | undefined;
@@ -250,10 +278,10 @@ export function AudioRoutingCard({ app }: { app: VirusOnTheRockApp }) {
             <button className='vor-chip' title='A traveling wave on instance positions. Its height is this route’s source — pick the stem on the new row. It moves even when Instance Beats is off.' onClick={() => manager.setRoutes([...routes, createAudioRoute({ enabled: true, source: 'stemDrums', mode: 'level', target: 'instanceWave', gain: 6, floor: 0, releaseMs: 280 })])}>+ Instance wave</button>
             <button className='vor-chip' title='Kicks and bass notes (stem events) to the symmetry axes, the drums and bass levels standing in without them; other to the atoms, vocals to the illumination' onClick={() => manager.setRoutes(getDefaultAudioRoutes())}>Defaults</button>
         </div>
-        <AudioRoutingLibrary app={app} />
-        <p className='vor-help'>
+        {!rowsOnly && <AudioRoutingLibrary app={app} />}
+        {!rowsOnly && <p className='vor-help'>
             Each route sends an audio source to a visual channel; a channel sums its routes. Who narrows a route to one model, entity, instance or chain (atom wiggle, illumination and colours down to one residue or atom); ◎ takes what you clicked in the viewer. Camera, clipping and opacity always act on the whole view. Up to 8 routes can be narrowed at once; then the Who of the others is disabled. The wave's height is its route's source. Save keeps the routes and who each moves.
-        </p>
+        </p>}
     </div>;
 }
 

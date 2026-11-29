@@ -13,6 +13,7 @@ import { BlobSurfaceRepresentationProvider } from '../../mol-repr/structure/repr
 import { SpacefillRepresentationProvider } from '../../mol-repr/structure/representation/spacefill';
 import { AudioReactivePresetName } from '../../mol-plugin-state/helpers/audio-reactive-presets';
 import { AudioReactiveAnimationManagerValues } from '../../mol-plugin-state/manager/audio-reactive-animation';
+import { type AudioRouteDraft } from '../../mol-plugin-state/manager/audio-routing';
 import { MmcifFormat } from '../../mol-model-formats/structure/mmcif';
 import { Trajectory } from '../../mol-model/structure';
 
@@ -95,10 +96,26 @@ export const DefaultEffectKnobs: Partial<AudioReactiveAnimationManagerValues> = 
     beatThreshold: 1.1,
 };
 /**
- * The audio sync at startup: lookahead on, so a hit moves the visuals on the frame it is heard (the audio 0.25 s late
- * with no stem model). Off in the core manager's defaults (lane lookahead-sync; Ludo to confirm)
+ * The audio sync at startup (Ludo, 2026-11-29): lookahead on, HTDemucs, the sound 25 s late. Set before any load: the
+ * delay lines are built from it. A delay of 0 would use the model's own 10 s.
  */
-export const DefaultAudioSync: Partial<AudioReactiveAnimationManagerValues> = { lookahead: true };
+export const DefaultAudioSync: Partial<AudioReactiveAnimationManagerValues> = {
+    lookahead: true,
+    stemModel: 'htdemucs',
+    stemDelaySeconds: 25,
+};
+/**
+ * The routing the page opens on: Ludo's saved preset pump2. A copy of that name already in this browser is used as it
+ * is; this is the copy a new browser stores. Drums & Bass Burst stays the audio preset (its motions), and picking it
+ * still replaces these routes.
+ */
+export const DefaultRoutingName = 'pump2';
+export const DefaultRoutingDrafts: AudioRouteDraft[] = [
+    { enabled: true, source: 'stemKick', mode: 'level', curve: 'linear', target: 'symAxis', gain: 7.1, floor: 0, releaseMs: 220, attackMs: 0, threshold: 0, standIn: false, affect: { level: 'all' } },
+    { enabled: true, source: 'stemBass', mode: 'onset', curve: 'linear', target: 'illumination', gain: 2.8, floor: 0, releaseMs: 250, attackMs: 0, threshold: 0, standIn: false, affect: { level: 'all' } },
+    { enabled: true, source: 'stemOther', mode: 'onset', curve: 'linear', target: 'instanceWave', gain: 6.8, floor: 0, releaseMs: 250, attackMs: 0, threshold: 0, standIn: false, affect: { level: 'all' } },
+    { enabled: true, source: 'stemVocals', mode: 'onset', curve: 'linear', target: 'colorSpectrum', gain: 8, floor: 0, releaseMs: 250, attackMs: 0, threshold: 0, standIn: false, affect: { level: 'all' } },
+];
 /**
  * The preset chips (lane presets, 2026-11-28): Drums & Bass Burst, the reference, then five that were scored on nine
  * clips and two synthetic stretches (progress/2026-11-28-presets.md), then Full Spectrum, the one older preset that

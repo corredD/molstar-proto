@@ -17,7 +17,7 @@ import { PluginConfig } from '../../mol-plugin/config';
 import { clearStructureWiggle } from '../../mol-plugin-state/helpers/structure-wiggle';
 import { AudioReactivePresetName, getAudioReactivePreset, getPresetRoutes } from '../../mol-plugin-state/helpers/audio-reactive-presets';
 import { audioAffectForEntry, getMesoscalePartLabel } from '../../mol-plugin-state/helpers/audio-affect';
-import { type AudioAffect } from '../../mol-plugin-state/manager/audio-routing';
+import { type AudioAffect, loadStoredAudioRouting, routesFromDrafts, storeAudioRouting } from '../../mol-plugin-state/manager/audio-routing';
 import { AudioReactiveAnimationManagerValues } from '../../mol-plugin-state/manager/audio-reactive-animation';
 import { AudioReactiveAssemblyAxisOrder } from '../../mol-plugin-state/helpers/assembly-symmetry-axis';
 import { StructureRef } from '../../mol-plugin-state/manager/structure/hierarchy-state';
@@ -37,7 +37,7 @@ import { BeatCycle } from './beat-cycle';
 import { BackgroundBaseColor, CpuChannels, type CpuChannelTarget } from './cpu-channels';
 import { createCanvas3DChannelTarget } from './canvas3d-channel-target';
 import { patchIfChanged } from './state-patch';
-import { AudioUrlPresets, DefaultAudioFallbackLabel, DefaultAudioFallbackUrl, DefaultAudioLabel, DefaultAudioSync, DefaultAudioUrl, DefaultEffectKnobs, DefaultPdbId, DefaultPresetName, FrameRadiusPadding, LargeStructureElementThreshold, LargeStructureLodLevels, MesoscaleExample, MesoscaleExamples, NearClipAfterCameraReset, RepresentationMode, getBlobSurfaceTypeParams, getDefaultMultiScaleOcclusionProps, getPetworldGroups, getSpacefillTypeParams } from './catalog';
+import { AudioUrlPresets, DefaultAudioFallbackLabel, DefaultAudioFallbackUrl, DefaultAudioLabel, DefaultAudioSync, DefaultAudioUrl, DefaultEffectKnobs, DefaultPdbId, DefaultPresetName, DefaultRoutingDrafts, DefaultRoutingName, FrameRadiusPadding, LargeStructureElementThreshold, LargeStructureLodLevels, MesoscaleExample, MesoscaleExamples, NearClipAfterCameraReset, RepresentationMode, getBlobSurfaceTypeParams, getDefaultMultiScaleOcclusionProps, getPetworldGroups, getSpacefillTypeParams } from './catalog';
 import { AxisCycleTarget, LoadedEntry, VirusOnTheRockState, createInitialState, getAssemblyOrderFromCycleTarget, getAxisAnimationPatch, getAxisOptions, getDefaultCycleTargets, getEnabledCycleOptions, getLocalAxisFromCycleTarget, getMotionTargetState, getPresetAnimationPatch, isLocalCycleTarget, sanitizeCycleTargets } from './state';
 import { createRouteMotionsFollower } from './route-motions';
 import { VirusOnTheRockControls } from './ui/controls';
@@ -273,25 +273,44 @@ export class VirusOnTheRockApp {
     }
 
     private async initializeDefaults() {
-        // first, before any await: the delay lines are made with the lookahead's delay, and a song loaded or played while
-        // the structure loads finds lookahead on
+        // first, before any await: the delay lines are made from this (HTDemucs, 25 s, lookahead on), and a song
+        // loaded or played while the structure loads finds that sync
         this.viewer.plugin.managers.audioReactive.setParams(DefaultAudioSync);
+        this.applyBootRouting();
+        // the model first: play() can stay pending when autoplay is blocked, and the structure must not wait on it
+        const machinery = MesoscaleExamples.find(example => example.id === 'machineryoflife');
         try {
-            await this.loadPdb(DefaultPdbId);
+            if (!machinery) throw new Error('missing machineryoflife');
+            await this.loadMesoscaleExample(machinery);
         } catch (error) {
-            this.viewer.plugin.log.error(`Failed to load default structure ${DefaultPdbId.toUpperCase()}: ${error}`);
+            this.viewer.plugin.log.error(`Failed to load Machinery of Life: ${error}`);
+            try {
+                await this.loadPdb(DefaultPdbId);
+            } catch (fallback) {
+                this.viewer.plugin.log.error(`Failed to load default structure ${DefaultPdbId.toUpperCase()}: ${fallback}`);
+            }
         }
-
+        // the effect scales and beat threshold are the user's knobs, kept across presets: set once here.
+        // Burst's motions stay (the symmetry axes need instance tumble); its routes are put back to pump2 just after.
+        // Audio last: a play() that never settles must not block the model or these routes.
+        this.viewer.plugin.managers.audioReactive.setParams(DefaultEffectKnobs);
+        await this.applyAudioPreset(DefaultPresetName);
+        this.applyBootRouting();
+        await this.syncSelectedStructure();
         try {
             await this.loadDefaultAudio();
         } catch (error) {
             this.viewer.plugin.log.error(`Failed to load default audio ${DefaultAudioLabel}: ${error}`);
         }
+    }
 
-        // the effect scales and beat threshold are the user's knobs, kept across presets: set once here
-        this.viewer.plugin.managers.audioReactive.setParams(DefaultEffectKnobs);
-        await this.applyAudioPreset(DefaultPresetName);
-        await this.syncSelectedStructure();
+    /** pump2. A routing of that name already saved in this browser is kept as saved; a new browser stores the built-in copy. */
+    private applyBootRouting() {
+        const stored = loadStoredAudioRouting();
+        const saved = stored.find(preset => preset.name === DefaultRoutingName);
+        const drafts = saved && saved.routes.length > 0 ? saved.routes : DefaultRoutingDrafts;
+        if (!saved) storeAudioRouting([{ version: 1, name: DefaultRoutingName, routes: DefaultRoutingDrafts }, ...stored]);
+        this.viewer.plugin.managers.audioReactive.setRoutes(routesFromDrafts(drafts));
     }
 
     private async loadDefaultAudio() {

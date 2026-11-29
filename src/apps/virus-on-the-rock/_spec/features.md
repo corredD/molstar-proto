@@ -20,9 +20,9 @@ References are `file › symbol`, the file relative to `src/apps/virus-on-the-ro
 
 | Feature | Expected behaviour | Status | Where |
 | --- | --- | --- | --- |
-| A capsid at once | Tomato bushy stunt virus (2TBV) loads, blob surface, mesoscale preset, SSAO multi-scale, dark background `#09111a`, no illumination | Built | `app.tsx › initializeDefaults` |
+| A model at once | Machinery of Life loads (spacefill, in place). Mesoscale preset, SSAO multi-scale, dark background `#09111a`, no illumination. If that download fails, tomato bushy stunt virus (2TBV) loads instead | Built | `app.tsx › initializeDefaults` |
 | Music at once | The live stream Le Son Parisien starts; if it fails, `examples/angine.mp3`, copied into the build (D9); if autoplay is blocked, the status says to press Play | **Broken** (fallback) | `app.tsx › loadDefaultAudio`. Served at `/build/virus-on-the-rock/`, the fallback's relative path is `build/virus-on-the-rock/examples/angine.mp3`, which the build does not copy: it 404s |
-| The reference effect at once | Drums & Bass Burst: its 6 routes (with stem events the kicks and bass notes hit the axes, the drums and bass levels stand in without them), axis amplitude 15, beat threshold 1.1 | Built | `catalog.ts › DefaultEffectKnobs`, `app.tsx › initializeDefaults` |
+| The show at once | HTDemucs, lookahead on, the sound 25 s late. Routes are pump2 (kick level → symmetry axes, gain 7.1, release 220 ms; bass hits → illumination 2.8; other hits → instance wave 6.8; vocals hits → color spectrum 8). Drums & Bass Burst stays the audio preset so its motions stay on, and picking it still replaces the routes. Axis amplitude 15, beat threshold 1.1 | Built | `catalog.ts › DefaultAudioSync`, `DefaultRoutingDrafts`, `DefaultEffectKnobs`, `app.tsx › initializeDefaults` |
 | Large structures stay fluid | Above 500,000 elements, LOD strides 1/15/70/200 at 500/2000/6000 Å | Built | `catalog.ts › LargeStructureElementThreshold`, `LargeStructureLodLevels` |
 | Framed | The camera frames the visible scene × 1.3 | Built | `app.tsx › resetCamera` |
 | URL parameters (`?pdb=`, `?audio=`, `?preset=`, `?routing=`) | A link opens a given virus, song and routing | Not planned (D7) | the app reads no URL |
@@ -215,15 +215,17 @@ or text). CPU channels run in the app after each draw, so they exist only in Vot
 Start: `node ./scripts/build.mjs -a virus-on-the-rock`, open `http://localhost:1338/build/virus-on-the-rock/`. Do not
 edit the code while testing (each rebuild reloads).
 
-1. Startup: 2TBV, blob surface, Le Son Parisien plays (or press Play Current). The capsid bursts along its axes on the
-   kick; the Axis Mode status steps fold to fold (Beat Cycle).
+1. Startup: Machinery of Life (spacefill), Le Son Parisien plays (or press Play Current). The sound is 25 s late and
+   HTDemucs is on. Four routes: kick → axes, bass → light, other → wave, vocals → spectrum. Saved routing reads
+   pump2. The audio preset menu reads Drums & Bass Burst (its motions; picking it replaces the routes).
 2. Audio File: `examples/vitalic.mp3`. Routes unchanged (count them before and after).
-3. Load `2plv`: it appears beside 2TBV; both burst, each on its own axes. Remove 2TBV in Loaded Structures.
+3. Load `2plv`: it is added beside Machinery of Life. Remove one in Loaded Structures.
 4. Random On: a new virus at once; Audio File again: a new virus and the note "…on new audio source". Turn Random Off.
 5. Mesoscale › SARS-CoV-2: Spacefill forced; Loaded Structures shows membrane and protein; give the drums route to the
    membrane with its Who ▸; the membrane alone moves. Remove the virion (Loaded Structures › Remove), then load
    `2tbv`: blob surface comes back.
-6. Stem Separation › SCNet: status loading → warming → running; the sound is ~11 s late; the stem meters go solid. Off.
+6. Stem Separation › SCNet: status loading → warming → running. Audio Delay stays at 25 until the slider moves; set it
+   to 0 and the sound is ~11 s late (that model's default). The stem meters go solid. Off.
 7. Audio Routing: + Instance wave; Curve Log on a route; Save as "test"; Defaults; Saved… › test brings it back; Export,
    Import the file. Saved… › Sidechain Pump: the other routes dip on each kick.
 8. Presets: Heartbeat, then Drums & Bass Burst: the routes are replaced each time.

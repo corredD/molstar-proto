@@ -23,6 +23,7 @@ import { SessionCard } from './cards/session';
 import { StemSeparationCard } from './cards/stem-separation';
 import { VisualizersCard } from './cards/visualizers';
 import { ControlCard } from './control-card';
+import { PerformHud, UiModeToggle, type VotrUiMode } from './perform-hud';
 import { useStateSlice } from './state-slice';
 import { AudioVisualizerOverlay } from './visualizer-overlay';
 
@@ -38,8 +39,9 @@ export function VirusOnTheRockControls({ app }: { app: VirusOnTheRockApp }) {
     const state = useStateSlice(app, selectControls);
     const [pdbId, setPdbId] = React.useState(DefaultPdbId);
     const [audioUrl, setAudioUrl] = React.useState<string>(DefaultAudioUrlPreset.url);
+    const [uiMode, setUiMode] = React.useState<VotrUiMode>('new');
 
-    return <div className='vor-overlay'>
+    return <div className={`vor-overlay ${uiMode === 'new' ? 'vor-overlay-perform' : ''}`} data-ui={uiMode}>
         <AudioVisualizerOverlay
             app={app}
             showWaveformLine={state.showWaveformLine}
@@ -47,7 +49,9 @@ export function VirusOnTheRockControls({ app }: { app: VirusOnTheRockApp }) {
             showRadialVisualizer={state.showRadialVisualizer}
         />
 
-        {state.showSidebar && <div className='vor-controls'>
+        {uiMode === 'new' && <PerformHud app={app} uiMode={uiMode} onUiMode={setUiMode} />}
+
+        {uiMode === 'legacy' && state.showSidebar && <div className='vor-controls'>
             {/* Sidebar header with close button at top-right */}
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px' }}>
                 <h1 style={{ margin: 0, fontSize: '1.5rem', letterSpacing: '-0.03em' }}>Virus on the Rock</h1>
@@ -95,7 +99,7 @@ export function VirusOnTheRockControls({ app }: { app: VirusOnTheRockApp }) {
         </div>}
 
         {/* EXPAND BUTTON — appears at top-left when sidebar is CLOSED */}
-        {!state.showSidebar && (
+        {uiMode === 'legacy' && !state.showSidebar && (
             <div
                 style={{
                     position: 'absolute',
@@ -128,29 +132,31 @@ export function VirusOnTheRockControls({ app }: { app: VirusOnTheRockApp }) {
         )}
 
         {/* Session widget (when open) */}
-        {state.showSessionInfo && <div className='vor-status'>
+        {uiMode === 'legacy' && state.showSessionInfo && <div className='vor-status'>
+            <div className='vor-status-mode'>
+                <UiModeToggle mode={uiMode} onChange={setUiMode} />
+            </div>
             <SessionCard app={app} />
         </div>}
 
-        {/* Floating "Show Session" button — appears only when closed, bottom-right */}
-        {!state.showSessionInfo && (
-            <button
-                className="vor-chip vor-toggle-small"
-                onClick={() => app.setSessionInfoVisible(true)}
-                title="Show Session Info"
-                style={{
-                    position: 'absolute',
-                    bottom: '18px',
-                    right: '18px',
-                    zIndex: 10,
-                    minWidth: '36px',
-                    height: '36px',
-                    padding: 0,
-                    fontSize: '1.1rem'
-                }}
-            >
-                i
-            </button>
+        {/* Session "i" and the UI switch share the bottom-right corner */}
+        {uiMode === 'legacy' && !state.showSessionInfo && (
+            <div className='vor-legacy-corner'>
+                <UiModeToggle mode={uiMode} onChange={setUiMode} />
+                <button
+                    className="vor-chip vor-toggle-small"
+                    onClick={() => app.setSessionInfoVisible(true)}
+                    title="Show Session Info"
+                    style={{
+                        minWidth: '36px',
+                        height: '36px',
+                        padding: 0,
+                        fontSize: '1.1rem'
+                    }}
+                >
+                    i
+                </button>
+            </div>
         )}
     </div>;
 }
