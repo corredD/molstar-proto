@@ -6,10 +6,9 @@ queue ([TODO.md](../TODO.md)).
 
 ## In flight
 
-- `presets` (Sonnet, port 1356, overnight): research with provenance, 4-6 presets measured on every genre, a menu of
-  code-change proposals ([brief](2026-11-28-presets.md), on `votr/presets`).
-
 ## Waiting on Ludo
 
 - `heard-sync`: PR #80 into `virus-on-the-rock` ([record](2026-11-28-heard-sync.md); port 1355). No offset or drift over
   two plays of angine; routes, bars and waveform of what is not heard rest while a stem speaker is on. Open: in the PR.
+- `presets`: PR #81 into `virus-on-the-rock` ([record](2026-11-28-presets.md); port 1356). Five new presets scored on 9
+  clips, research with provenance, 7 proposals. Open: the scorer reads no Who-narrowed routes; four presets untimed with a model.
