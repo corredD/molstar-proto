@@ -3,11 +3,11 @@
  *
  * @author Ludovic Autin <autin@scripps.edu>
  *
- * The stem worker's logic, apart from its runtime: buffers the captured audio (resampled to 44.1 kHz) in a window of the
- * model's context, runs the model every chunk of new audio, and posts the stem energies of that chunk's frames with the
- * audio-context time of each, and the stem events found in the separated drums and bass (EventHoldBackS behind the
- * window's end: their detector looks that far ahead). `stem-worker.ts` wires it to onnxruntime-web and the worker's
- * messages.
+ * The stem worker's logic, apart from its runtime: keeps the captured audio (resampled to 44.1 kHz) in a stream buffer bounded by
+ * the heard delay and runs the model on it oldest first, each run covering up to the window less the event hold-back, and posts the stem
+ * energies of that region's frames with the audio-context time of each, and the stem events found in the separated drums and bass
+ * (EventHoldBackS behind the window's end: their detector looks that far ahead). `stem-worker.ts` wires it to onnxruntime-web and the
+ * worker's messages.
  */
 
 import { LinearResampler, StemSampleRate } from './dsp';
