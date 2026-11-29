@@ -6,7 +6,7 @@ queue ([TODO.md](../TODO.md)).
 
 ## In flight
 
-- `no-stems-source` (Sonnet, port 1360): a route's source when no stem model runs; Drums & Bass Burst hits on the flux
-  onset without stems ([brief](2026-11-29-no-stems-source.md)).
-
 ## Waiting on Ludo
+
+- `no-stems-source`: PR #85 ([record](2026-11-29-no-stems-source.md); port 1360). A route's source when no stem model
+  runs; Burst hits on the flux onset without stems. Ludo checks a radio stream with Separation off.
