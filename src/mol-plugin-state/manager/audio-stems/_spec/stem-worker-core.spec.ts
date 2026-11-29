@@ -617,6 +617,8 @@ describe('stem worker core: the stream buffer', () => {
         const gap = stems[1].events!.from - stems[0].events!.until;
         expect(gap).toBeGreaterThan(1);
         expect(Math.abs((stems[1].lostMs ?? 0) / 1000 - gap)).toBeLessThan(0.05);
+        // the floor is the chunk (D less the 10 s run leaves under it): it keeps one chunk of the 10 s that waited
+        expect(stems[1].events!.until - stems[1].events!.from).toBeCloseTo(5, 3);
         // what it kept is what the delay can still use: the run's start is within the delay of the newest audio
         expect(s.pending.length).toBe(1);
     });

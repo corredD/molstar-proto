@@ -69,6 +69,24 @@ describe('HTDemucs runner: yields to the renderer', () => {
         }
     });
 
+    it('a warm-up only where there are shaders to compile (WebGPU), and with the renderer pauses', async () => {
+        const wasm = fakes();
+        try {
+            await createWarmStemRunner('htdemucs', { ort: wasm.ort, baseUrl: 'x/', executionProvider: 'wasm', yieldToRenderer: async () => { } });
+            expect(wasm.counter.runs).toBe(0);
+        } finally {
+            wasm.restore();
+        }
+        const gpu = fakes();
+        try {
+            const at: number[] = [];
+            await createWarmStemRunner('htdemucs', { ort: gpu.ort, baseUrl: 'x/', executionProvider: 'webgpu', yieldToRenderer: async () => { at.push(gpu.counter.runs); } });
+            expect(at.length).toBeGreaterThan(0);
+        } finally {
+            gpu.restore();
+        }
+    });
+
     it('a warm-up that fails does not fail the load', async () => {
         const { ort, restore } = fakes();
         try {
