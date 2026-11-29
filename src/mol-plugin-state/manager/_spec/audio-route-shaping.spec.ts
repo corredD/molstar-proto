@@ -46,3 +46,79 @@ describe('pitch source', () => {
         expect(at(2)).toBeLessThan(at(4)); expect(at(4)).toBeLessThan(at(6));
     });
 });
+
+describe('soft song loudness', () => {
+    const read = (amplitudes: number[], source: 'songLoudness' | 'songLoudnessSoft') => {
+        const router = new AudioRouter();
+        const route = createAudioRoute({ enabled: true, source, mode: 'level', target: 'cameraZoom', gain: 1, floor: 0, releaseMs: 0 });
+        const out: number[] = [];
+        for (const amplitude of amplitudes) { router.update([route], { ...EmptyFrame, amplitude }, stems, 16); out.push(router.drives.cameraZoom); }
+        return out;
+    };
+
+    it('a steady track reads 0.5; a 4x burst reads 0.8 where the old source is pinned at 1', () => {
+        const steady = Array.from({ length: 600 }, () => 0.05);
+        expect(read(steady, 'songLoudnessSoft')[599]).toBeCloseTo(0.5, 3);
+        // 5 s of 0.05, then one frame at 4x: the 8 s average has moved about 0.03 % in the frame
+        const burst = [...Array.from({ length: 300 }, () => 0.05), 0.2];
+        expect(read(burst, 'songLoudnessSoft')[300]).toBeCloseTo(0.8, 2);
+        expect(read(burst, 'songLoudness')[300]).toBe(1);
+        // a 16x burst still has room
+        expect(read([...burst.slice(0, 300), 0.8], 'songLoudnessSoft')[300]).toBeCloseTo(0.94, 2);
+    });
+
+    it('the old source reads exactly as before', () => {
+        const router = new AudioRouter();
+        const route = createAudioRoute({ enabled: true, source: 'songLoudness', mode: 'level', target: 'cameraZoom', gain: 1, floor: 0, releaseMs: 0 });
+        router.update([route], { ...EmptyFrame, amplitude: 0.06 }, stems, 16);
+        expect(router.drives.cameraZoom).toBe(0.5);
+    });
+});
+
+describe('section sources', () => {
+    /** 20 s at `quiet`, then 20 s at `loud`, 16 ms frames: the rise and fall values by frame */
+    function run(quiet: number, loud: number, heardAt?: (i: number) => boolean) {
+        const router = new AudioRouter();
+        const rise = createAudioRoute({ enabled: true, source: 'sectionRise', mode: 'level', target: 'cameraZoom', gain: 1, floor: 0, releaseMs: 0 });
+        const fall = createAudioRoute({ enabled: true, source: 'sectionFall', mode: 'level', target: 'cameraSpin', gain: 1, floor: 0, releaseMs: 0 });
+        const n = Math.round(40000 / 16), half = n / 2;
+        const up: number[] = [], down: number[] = [];
+        for (let i = 0; i < n; i++) {
+            router.update([rise, fall], { ...EmptyFrame, amplitude: i < half ? quiet : loud }, stems, 16, heardAt ? heardAt(i) : true);
+            up.push(router.drives.cameraZoom); down.push(router.drives.cameraSpin);
+        }
+        return { up, down, half };
+    }
+
+    it('quiet then loud: rest, a rise at the drop that falls back to rest, never a fall', () => {
+        const { up, down, half } = run(0.02, 0.2);
+        expect(Math.max(...up.slice(0, half))).toBe(0);
+        // the drop: the short average is up within a second, the long one still low
+        expect(up[half + 60]).toBeGreaterThan(0.9);
+        // twenty seconds on, the long average has caught up halfway or more: the rise is a good way down (a Hit threshold of 0.4 reads 0)
+        expect(up[up.length - 1]).toBeLessThan(0.45);
+        expect(Math.max(...down)).toBe(0);
+    });
+
+    it('loud then quiet: a fall, never a rise', () => {
+        const { up, down, half } = run(0.2, 0.02);
+        expect(down[half + 60]).toBeGreaterThan(0.7);
+        expect(Math.max(...up)).toBe(0);
+    });
+
+    it('a steady track reads 0 on both', () => {
+        const { up, down } = run(0.1, 0.1);
+        expect(Math.max(...up, ...down)).toBe(0);
+    });
+
+    it('a pause does not read as a drop: the averages stand still while nothing is heard', () => {
+        // quiet, 30 s of nothing heard (the amplitude still arrives, loud, as a delay line draining would), then quiet again
+        const router = new AudioRouter();
+        const rise = createAudioRoute({ enabled: true, source: 'sectionRise', mode: 'level', target: 'cameraZoom', gain: 1, floor: 0, releaseMs: 0 });
+        const frame = (a: number) => ({ ...EmptyFrame, amplitude: a });
+        for (let i = 0; i < 1000; i++) router.update([rise], frame(0.02), stems, 16, true);
+        for (let i = 0; i < 2000; i++) router.update([rise], frame(0.2), stems, 16, false);
+        router.update([rise], frame(0.02), stems, 16, true);
+        expect(router.drives.cameraZoom).toBe(0);
+    });
+});

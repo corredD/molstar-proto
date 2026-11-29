@@ -38,6 +38,9 @@ export const AudioRouteSources = [
     ['treble', 'Treble'],
     ['midsTreble', 'Mids/Treble'],
     ['dominantFrequency', 'Pitch (dominant frequency)'],
+    ['songLoudnessSoft', 'Loudness (vs. the song, soft)'],
+    ['sectionRise', 'Section (rise)'],
+    ['sectionFall', 'Section (fall)'],
 ] as const;
 export type AudioRouteSource = typeof AudioRouteSources[number][0];
 
@@ -60,6 +63,7 @@ export const AudioRouteTargets = [
     ['background', 'Background flash'],
     ['cameraStep', 'Camera step (phrases)'],
     ['duck', 'Duck the other routes'],
+    ['cameraStepEach', 'Camera step (every rise)'],
 ] as const;
 export type AudioRouteTarget = typeof AudioRouteTargets[number][0];
 export type AudioRouteDrives = Record<AudioRouteTarget, number>;
@@ -123,7 +127,7 @@ export function createZeroDrives(): AudioRouteDrives {
     return {
         symAxis: 0, instanceRandom: 0, instanceAxis: 0, instanceNormal: 0, instanceWave: 0, wiggle: 0, object: 0,
         illumination: 0, cameraZoom: 0, cameraSpin: 0, cameraRock: 0, colorSpectrum: 0, opacity: 0, clipPosition: 0, clipSize: 0,
-        background: 0, cameraStep: 0, duck: 0,
+        background: 0, cameraStep: 0, duck: 0, cameraStepEach: 0,
     };
 }
 
@@ -179,6 +183,16 @@ const OnsetPeakFloor = 0.02;
 const SongAverageMs = 8000;
 const SongAverageFloor = 0.005;
 /**
+ * 'songLoudnessSoft': the same average, read as r / (1 + r) with r the loudness over it: 0.5 at the average, 0.67 at twice
+ * it, 0.8 at four times, never clamped (songLoudness clamps at twice the average and sits there 10-82 % of the music)
+ *
+ * 'sectionRise', 'sectionFall': the loudness over the last SectionShortMs against the last SectionLongMs, (short / long - 1) / SectionSpan:
+ * 1 when the music is SectionSpan louder than it has been for a while (a drop), the same for a fall (a breakdown), 0 between
+ */
+const SectionShortMs = 1500;
+const SectionLongMs = 12000;
+const SectionSpan = 0.5;
+/**
  * 'dominantFrequency': the loudest FFT bin's frequency on a log scale, PitchMinHz up PitchOctaves octaves (A2 to A7) as 0 to 1.
  * Read linearly it would sit at 0.03-0.07 on a piano line (it is the share of the Nyquist frequency), too little for a hue
  */
@@ -232,10 +246,11 @@ export function getAudioRouteSourceValue(source: AudioRouteSource, frame: AudioR
         case 'treble': return b.treble;
         case 'midsTreble': return Math.min(2, frame.mix * 0.25 + b.mids * 0.45 + b.highMids * 0.35 + b.treble * 0.25);
         case 'dominantFrequency': return frame.dominantFrequency > PitchMinHz ? Math.min(1, Math.log2(frame.dominantFrequency / PitchMinHz) / PitchOctaves) : 0;
+        case 'songLoudnessSoft': case 'sectionRise': case 'sectionFall': return frame.amplitude;
     }
 }
 
-type RouteState = { previous: number, peak: number, songAverage: number, value: number };
+type RouteState = { previous: number, peak: number, songAverage: number, value: number, sectionShort: number, sectionLong: number };
 
 /**
  * Once nothing is heard, a route's value released below this is 0 (Ludo to confirm, TODO 13): a quarter of one 8-bit
@@ -273,15 +288,30 @@ export class AudioRouter {
         const duckSources = new Set<AudioRouteSource>();
         for (const route of routes) {
             let state = this.states.get(route.id);
-            if (!state) this.states.set(route.id, state = { previous: 0, peak: OnsetPeakFloor, songAverage: 0, value: 0 });
+            if (!state) this.states.set(route.id, state = { previous: 0, peak: OnsetPeakFloor, songAverage: 0, value: 0, sectionShort: 0, sectionLong: 0 });
             // a non-finite source reads as 0: one NaN frame must not stay in the route's state for good
             const read = getAudioRouteSourceValue(route.source, frame, stems, events);
             const raw = Number.isFinite(read) ? read : 0;
             let input = raw;
-            if (route.source === 'songLoudness' && route.mode === 'level') {
+            if ((route.source === 'songLoudness' || route.source === 'songLoudnessSoft') && route.mode === 'level') {
                 // the first frame starts the average; after that it follows over SongAverageMs
                 state.songAverage = state.songAverage <= 0 ? raw : state.songAverage + (raw - state.songAverage) * (1 - Math.exp(-dtMs / SongAverageMs));
-                input = Math.min(1, raw / (2 * Math.max(SongAverageFloor, state.songAverage)));
+                if (route.source === 'songLoudness') input = Math.min(1, raw / (2 * Math.max(SongAverageFloor, state.songAverage)));
+                else {
+                    const r = raw / Math.max(SongAverageFloor, state.songAverage);
+                    input = r / (1 + r);
+                }
+            } else if (route.source === 'sectionRise' || route.source === 'sectionFall') {
+                // Level or Hits alike. The averages move only while sound is heard: a pause must not read as a drop on resume
+                if (heard) {
+                    if (state.sectionLong <= 0) state.sectionShort = state.sectionLong = raw;
+                    else {
+                        state.sectionShort += (raw - state.sectionShort) * (1 - Math.exp(-dtMs / SectionShortMs));
+                        state.sectionLong += (raw - state.sectionLong) * (1 - Math.exp(-dtMs / SectionLongMs));
+                    }
+                }
+                const change = Math.max(-1, Math.min(1, (state.sectionShort / Math.max(SongAverageFloor, state.sectionLong) - 1) / SectionSpan));
+                input = Math.max(0, route.source === 'sectionRise' ? change : -change);
             } else if (route.mode === 'onset' && !isStemEventSource(route.source)) {
                 // an event is a hit already: normalizing it by a running peak would erase its strength
                 const rise = Math.max(0, raw - state.previous);
@@ -312,7 +342,7 @@ export class AudioRouter {
             if (!route.enabled) continue;
             const value = this.values.get(route.id) ?? 0;
             // the key itself is never ducked: a kick ducking the rest still hits at full strength
-            const scaled = route.target === 'duck' || route.target === 'cameraStep' || duckSources.has(route.source) ? value : value * duck;
+            const scaled = route.target === 'duck' || route.target === 'cameraStep' || route.target === 'cameraStepEach' || duckSources.has(route.source) ? value : value * duck;
             if (route.affect && route.affect.level !== 'all' && routeHasScope(route.target)) {
                 // a narrowed route never falls into the global drive: with the slots full it adds nothing (D3)
                 if (this.scopes.length < AudioScopeSlotCount) {
