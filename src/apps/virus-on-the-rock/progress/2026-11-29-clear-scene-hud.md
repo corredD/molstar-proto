@@ -66,3 +66,29 @@ Lane: Sonnet. The `heardInMs` manager change (hot path): one Opus subagent. Gate
 ## Checks
 
 How we work's list, plus `node scripts/votr-sync/clicksync.mjs --port 1361` (the status emission touches the frame loop).
+
+## Result (lane, 2026-11-29)
+
+Port: 1361 was held by another lane's meso dev server, so this lane ran on **1362**.
+
+### Built
+- `clear-scene.ts` (`clearScene` over ports, `deleteAllData`) and `VirusOnTheRockApp.clearScene`; Clear scene button in the HUD's top-left pill, disabled while `loadingModel` is set.
+- The HUD is the only layout: `VotrUiMode`, the UI switch, the sidebar branches of `ui/controls.tsx`, `showSidebar` / `showSessionInfo`, the cards Audio, Audio Presets, Representation, Visualizers (each had a HUD control) and the legacy scss are gone. Axis Mode, Entries, Session (with the tempo readout) are folds of the drawer. Where each control went is in `_spec/ui.md` §1-3.
+- `heardInMs` on `AudioReactiveStatus` (core commit, `_spec/core-changes.md`), the HUD's `HeardInBar` (own subscription, `distinctUntilChanged`); `LoadDelayBar` and `startLoadDelay` are gone.
+
+### Decided
+- Ludo (brief): clear keeps audio, routes and preset; Random off; one UI; the bar follows the audio.
+- Opus subagent found the brief's premise short: `primedUntil` was set at play(), before a buffering stream has data. The manager now holds the priming until `readyState >= HAVE_FUTURE_DATA` (`primingHeld`), part of the core commit. Also: a pause suspends the context and freezes the line, so a resume after a pause no longer drains it; the bar shows at boot, after a source change, a seek or a replay (not after a pause). Ludo to confirm.
+- Lane: clear deletes every cell under the root in one commit (Chrome showed `hierarchy.remove` left 107 cellPACK part cells), then syncs and frames. `loadPdb` and `loadStructureFiles` set the busy state (they did not).
+
+### Learned
+- jest here transforms only `.ts`: app.tsx cannot be imported, so the clear logic is a `.ts` over ports, and `deleteAllData` is tested on a real `State`.
+- clicksync's click track has `readyState` 4 at play: it does not exercise the buffering hold (the manager spec's buffering test does).
+
+### Left open (review, low)
+- A stream stuck unpaused with no data shows "Music in 25 s" and no blocked-analysis warning (no cap on the hold).
+- A stall mid-song longer than the delay drains the line and shows no bar (the analysis-blocked warning there is older than the lane).
+- Caches (`configuredStructureVersions`, `spacefillTypeCache`) are not pruned by the clear; the help texts of the removed cards (autoplay and CORS, ring drag) went with them.
+
+### Size
+About 120 production lines added in app and HUD, 560 removed (legacy), 41 in the manager (core), tests 220. Within the brief; the manager took more than the "one number" because of the priming hold.
