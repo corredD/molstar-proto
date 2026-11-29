@@ -111,11 +111,19 @@ mixes band or level routes with event routes can show the former up to a frame b
 what the runs covered (from the first run's `from` after a clear: a model switched with the delay kept has no events
 for the audio still in the line) and, once live, 0.5 s (`EventHoldBackS` + 0.15 s) past its end, so a model that only
 just keeps up does not flip the stand-ins each run; stand-in routes act only while events are not live. The runs' regions are
-intervals, not one span: the worker's window holds W samples (HTDemucs 7.8 s) and a run that took longer than W less the
-hold-back (about 7.4 s) leaves the audio past that without events, so the next run's `from` lies after the last one's `until`.
-That stretch is a hole: not live inside it (the stand-ins carry it; the grace applies only past the last run's end, never
-across a hole), and the worker reports the lost audio (`lostMs` on the `'stems'` message; the status line says "behind: x s lost
-per run"). The stem levels are interpolated across a hole as before (open). The rings keep
+intervals, not one span. **The worker is a stream buffer** (stem-live, 2026-11-28, replacing "the window holds the last W samples"): the
+captured audio waits in a ring bounded by the heard delay (the separator sends D; without it, one window), and the runs take
+it oldest first, back to back while a chunk or more waits. A run's region is `[done, done + min(backlog, W − H))`, its window
+starts `ctx = clamp(W − H − backlog, 0, EventContextS)` before it (full context once caught up, none when far behind), so a run
+advances up to W − H (HTDemucs 7.45 s) and the regions, the levels' frames and the listen chunks tile by absolute sample, their
+times all derived from the sample index. A slow run (the 15 s first one, a busy GPU) eats headroom ("s ahead" drops) and the
+next runs catch up. Audio is dropped only when it could no longer be delivered in time: backlog over D less the last runs'
+compute (averaged) less 1 s (`DeliverySlackS`) less H, oldest first, never under a chunk. That drop is the hole: not live
+inside it (the stand-ins carry it; the grace applies only past the last run's end, never across a hole), reported as `lostMs`
+on the `'stems'` message (the status line says "behind: x s lost per run": now only for audio really dropped). While another run waits
+behind the one started (`hurry`), HTDemucs does not pause for the renderer between its pieces; a worker loads a model with a run on
+silence first (the first WebGPU run compiles the shaders: 15 s against 8 s). Whatever the buffer, a model slower than real time on
+average (compute over W − H) can only postpone the loss by the delay it can still use. The stem levels are interpolated across a hole as before (open). The rings keep
 time order across runs (a run's last event can be dated after the next run's first) and nothing is dropped at a seam.
 The separator bumps an epoch at each clear and sends it with load and reset; the worker echoes the one a run started
 under, and a run posted before the clear (in transit) is dropped. Cost per run, node on the M-series: the detector

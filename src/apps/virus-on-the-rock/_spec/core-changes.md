@@ -156,6 +156,12 @@ manager has no audio and no Who.
   Pause (stem-events round 2): the element's pause event (not the end of the file) suspends the AudioContext and a play
   resumes it (`frozen`: no tail, no priming), so a pause is heard at once; the end of the file keeps its tail.
   A seek flushes the line (the `seeking` event). The stem status gains `lostMs`; `describeStemStatus` moved to `ui/cards/stem-status.ts`.
+- **The worker as a stream buffer** (stem-live, 2026-11-28): `stem-worker-core.ts` keeps a ring of the captured audio bounded
+  by the heard delay (new request `{ type: 'delay', seconds }`, additive, sent by `StemSeparator.setDelay` from the manager at
+  creation and on a delay change before the reset; re-sent after each load) and runs the oldest audio first; times derive from
+  the absolute sample index; `StemRunner.run` gains an optional fifth argument `hurry` (HTDemucs skips its pauses to the renderer
+  while behind); `createWarmStemRunner` (stem-models.ts) runs a model once on silence, used by `stem-worker.ts`. No change to the
+  response messages. Spec `stem-worker-core.spec.ts` ("the stream buffer"), `htdemucs-yield.spec.ts`, `stem-separator.spec.ts`.
 - **Listening to the stems** (stem-listen, 2026-11-28): additive. Protocol `{ type: 'listen', on }` and the `listen`
   field of the `stems` response; `StemRunner.run(…, allStems)` (other and vocals audio too); `audio-stems/stem-player.ts`;
   the manager's mix gain (delay → gain → destination in `ensureAnalyser` and `flushDelayLine`), `state.stemListen` and
