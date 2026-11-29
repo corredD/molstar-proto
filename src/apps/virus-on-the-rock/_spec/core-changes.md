@@ -129,6 +129,7 @@ manager has no audio and no Who.
   both and the sink. `tick`: a private `heardAt(playing, offsetS)`; heard at now (router, ring), analysed at now + lead
   (analyser read, blocked count), stems sampled at t − D + max(0, lead − 30 ms) when heard that far ahead. Lookahead
   off: every trace bit-identical.
+- **Preset scorer (presets, 2026-11-28; test and tooling only)**: `mol-plugin-state/manager/_spec/preset-score.ts`, `preset-score-clips.ts`, `preset-score.spec.ts`: a preset's routes over a clip through the real `tick`, per-target saturated / pinned / dead / hit numbers; the clip table runs only with `PRESET_SCORE=1` and local clips (never committed). Commit of its own, no app hunks.
 - **Measuring stick (measure, 2026-11-27; test and tooling only)**: `mol-plugin-state/manager/_spec/audio-pipeline-helper.ts` and
   `audio-pipeline.spec.ts` (offline pipeline, golden traces, drives the real `tick`), and `scripts/votr-sync/clicksync.mjs`
   (browser sync test with a generated click track, `--port` required). sound-stops (2026-11-27): the fake analyser reads
@@ -197,7 +198,7 @@ past its end once live; an epoch sent with load and reset and echoed on `'stems'
   `mol-plugin-state/helpers/_spec/assembly-symmetry-axis.spec.ts`; commit of its own, no app hunks).
   *needs work*: imports `extensions/assembly-symmetry` from `mol-plugin-state`; header `@author OpenAI`.
 - **`audio-affect.ts`**: Who resolution and packing; mesoscale owners (wip). *votr only*.
-- **`audio-reactive-presets.ts`**: ten presets; `getPresetRoutes` makes no route on a motion the preset turns off, and `MotionFlagOfTarget` names the motion switch a route target needs. *votr only*.
+- **`audio-reactive-presets.ts`**: fifteen presets (lane presets, 2026-11-28: Heartbeat, Club Pump, Phrase Tour, Soft Focus, Spectral Garden added, each with its own routes and a provenance line; the other ten are unchanged, so every golden holds; the mesoscale explorer's and the procedural-animation panel's preset buttons list them too); `getPresetRoutes` makes no route on a motion the preset turns off, and `MotionFlagOfTarget` names the motion switch a route target needs. *votr only*.
 - **`audio-routing-inspired.ts`** (untracked, wip): six built-in route sets. *votr only*.
 - **`mesoscale-part.ts`** (untracked, wip): membrane / surface / interior / other, the `mesoscale-base` tag. Imported by
   `app.tsx`, `audio-affect.ts`, `assembly-symmetry-axis.ts`: **must be committed with them**.

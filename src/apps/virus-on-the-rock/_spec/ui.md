@@ -77,9 +77,10 @@ are no such controls.
 
 **Representation.** Spacefill / Blob Surface (default).
 
-**Audio Presets.** Drums & Bass Burst (default), Subtle Drift, Stem Drift, Bass + Spectrum, Bass Groove Strong, Full
-Spectrum, Ambient Pulse. Replace the routes. **Mismatch**: Stem Drift's description says it is picked when separation
-goes on.
+**Audio Presets.** Drums & Bass Burst (default), Heartbeat, Club Pump, Phrase Tour, Soft Focus, Spectral Garden, Full
+Spectrum. Replace the routes. Each chip's tooltip says what moves on what. Subtle Drift, Stem Drift, Bass + Spectrum,
+Bass Groove Strong and Ambient Pulse left the chips (lane presets, 2026-11-28: scored, they saturate or go dead on some
+clips; they stay in the shared list). **Mismatch**: Stem Drift's description says it is picked when separation goes on.
 
 **Motion Targets.** Atom Wiggle, Instance Beats, Whole Object (+ Uniform / Spectral). Effect Sensitivity:
 - LOD Scale Off / On.
