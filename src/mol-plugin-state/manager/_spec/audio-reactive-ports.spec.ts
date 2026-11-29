@@ -70,11 +70,12 @@ describe('AudioReactiveAnimationManager ports', () => {
             fftSize: 2048, smoothingTimeConstant: 0, get frequencyBinCount() { return 1024; },
             getFloatTimeDomainData() { }, getByteFrequencyData() { },
         });
-        let delays = 0, gains = 0, sink: (Node & { gain: { value: number } }) | undefined;
+        let delays = 0, gains = 0, analysers = 0, sink: (Node & { gain: { value: number } }) | undefined;
         const delayNodes: (Node & { delayTime: { value: number } })[] = [];
         const ctx = {
             sampleRate: 48_000, currentTime: 0, state: 'running', destination: node('destination'),
-            createAnalyser: () => analyser,
+            // the mix's analyser, then the one the stems' gains feed (what is heard, for the bars while the mix is muted)
+            createAnalyser: () => ++analysers === 1 ? analyser : node('heard', { fftSize: 2048, smoothingTimeConstant: 0, get frequencyBinCount() { return 1024; }, getFloatTimeDomainData() { }, getByteFrequencyData() { } }),
             createMediaElementSource: () => node('source'),
             createDelay: () => {
                 const d = node(`delay${++delays}`, { delayTime: { value: 0, setValueAtTime() { } } }) as Node & { delayTime: { value: number } };
@@ -99,8 +100,8 @@ describe('AudioReactiveAnimationManager ports', () => {
         await manager.play();
         // what is heard: source -> delay -> mix gain -> speakers (the stems play beside it, into the speakers too); what is
         // analysed: source -> analysis delay -> analyser -> silent sink
-        expect(log).toEqual(['source->delay1', 'delay1->mix', 'mix->destination', 'stem0->destination', 'stem1->destination', 'stem2->destination', 'stem3->destination',
-            'source->delay2', 'delay2->analyser', 'analyser->sink', 'sink->destination']);
+        expect(log).toEqual(['source->delay1', 'delay1->mix', 'mix->destination', 'stem0->destination', 'stem0->heard', 'stem1->destination', 'stem1->heard', 'stem2->destination', 'stem2->heard', 'stem3->destination', 'stem3->heard',
+            'source->delay2', 'delay2->analyser', 'analyser->sink', 'sink->destination', 'heard->sink']);
         // the analysis branch reaches the speakers only through a silent sink: else it is heard the lead ahead (a pre-echo)
         expect(sink!.gain.value).toBe(0);
         const flushed = (heard: number, analysed: number) => [
