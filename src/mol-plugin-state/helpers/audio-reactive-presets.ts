@@ -536,7 +536,7 @@ export const AudioReactivePresetDefinitions: readonly AudioReactivePresetDefinit
     {
         name: 'heartbeat',
         label: 'Heartbeat',
-        description: 'The all-rounder for any music: the kick and the beat burst the capsid along its symmetry axes; the mids and treble sway the atoms and glow the surface (a Log curve lifts quiet music), and the mids zoom the camera. The other instruments and the voice add to the sway and the glow when Stem Separation is on.',
+        description: 'The all-rounder for any music: the kick and the beat burst the capsid along its symmetry axes; the mids and treble sway the atoms and glow the surface (a Log curve lifts quiet music), and the mids zoom the camera. A sway locked to the tempo keeps time through a quiet passage (and rests where the beat is not steady). The other instruments and the voice add to the sway and the glow when Stem Separation is on.',
         analysis: BurstAnalysis,
         animation: BurstMotion,
         routes: () => [
@@ -547,6 +547,8 @@ export const AudioReactivePresetDefinitions: readonly AudioReactivePresetDefinit
             createAudioRoute({ enabled: true, source: 'midsTreble', mode: 'level', curve: 'log', target: 'illumination', gain: 0.5, floor: 0, releaseMs: 500 }),
             createAudioRoute({ enabled: true, source: 'stemVocals', mode: 'level', target: 'illumination', gain: 0.4, floor: 0, releaseMs: 400 }),
             createAudioRoute({ enabled: true, source: 'mids', mode: 'level', curve: 'log', target: 'cameraZoom', gain: 0.7, floor: 0, releaseMs: 500 }),
+            /** a sway locked to the tempo: it keeps time through a breakdown (the tempo is held when the kick drops out) and reads 0 where no steady beat is found (audio-tempo.ts) */
+            createAudioRoute({ enabled: true, source: 'beatLfo1', mode: 'level', target: 'wiggle', gain: 0.6, floor: 0, releaseMs: 80 }),
         ],
     },
     {
@@ -569,7 +571,7 @@ export const AudioReactivePresetDefinitions: readonly AudioReactivePresetDefinit
     {
         name: 'phrase-tour',
         label: 'Phrase Tour',
-        description: 'The camera leads: it turns with the mids and treble, zooms with the mids, and turns an eighth of a turn on every 16th hit (kick, bass note or beat); the hues turn with the mids and treble; the kick and the beat burst the symmetry axes; the mids and treble shimmer the atoms.',
+        description: 'The camera leads: it turns with the mids and treble, zooms with the mids, and turns an eighth of a turn on the first beat of every fourth bar once a steady tempo is found (before that, on every 16th hit: kick, bass note or beat); the hues turn with the mids and treble; the kick and the beat burst the symmetry axes; the mids and treble shimmer the atoms.',
         analysis: BurstAnalysis,
         animation: BurstMotion,
         routes: () => [
