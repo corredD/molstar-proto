@@ -26,6 +26,10 @@ const CameraRockPeriodSeconds = 4;
  * CameraStepRadians about its up axis, eased over CameraStepSeconds
  */
 const CameraStepEvery = 16;
+/** with a tempo lock the step counts bars instead: a phrase of this many, the turn on the first (a bar of 4 beats: the same 16 beats) */
+const CameraStepBars = 4;
+/** the route counts as on if its drive was over the floor within this long, ms (a switched-off route stops the turns after this long) */
+const CameraStepOnMs = 2500;
 const CameraStepRadians = Math.PI / 4;
 const CameraStepSeconds = 1.6;
 /**
@@ -77,6 +81,8 @@ export interface CpuChannelPorts {
     /** the clock, ms */
     readonly now: () => number,
     readonly target: CpuChannelTarget,
+    /** the bars counted since the tempo lock (a whole number), -1 without a lock; none: the camera step counts rises only */
+    readonly bars?: () => number,
 }
 
 /** the field of view the camera-zoom channel gives at `drive`, from the one it started at */
@@ -161,6 +167,8 @@ export class CpuChannels {
     /** Camera step (every rise): the same turn on every rise of its route, for a route that rises once per section */
     private readonly cameraStepEachRises = new RiseTrigger();
     private cameraStepCount = 0;
+    private cameraStepBar = -1;
+    private cameraStepOnMs = -Infinity;
     /** the turn still to make and how long it has left */
     private cameraStepLeft = 0;
     private cameraStepTimeLeft = 0;
@@ -343,12 +351,25 @@ export class CpuChannels {
         this.ports.target.setCameraPosition(Vec3.add(this.cameraPosition, target, offset));
     }
 
+    /** a new bar under a tempo lock: the turn starts on the first bar of each phrase, when the route is on (its drive over the floor within CameraStepOnMs); no lock forgets the count */
+    private stepOnBar(bars: number, now: number) {
+        if (bars >= 0 && this.cameraStepBar >= 0 && bars !== this.cameraStepBar && now - this.cameraStepOnMs < CameraStepOnMs && bars % CameraStepBars === 0) this.startCameraStep();
+        // the count of rises starts again when the lock is lost (every 16th is then true again)
+        if (bars < 0 && this.cameraStepBar >= 0) this.cameraStepCount = 0;
+        this.cameraStepBar = bars;
+    }
+
     /**
-     * this frame's share of the phrase turn: counts the Camera step route's rises and turns on every CameraStepEvery-th, and
-     * turns on every rise of the Camera step (every rise) route (eased)
+     * this frame's share of the phrase turn: under a tempo lock the Camera step route turns on the first beat of every 4th bar
+     * (stepOnBar); without one it counts the route's rises and turns on every CameraStepEvery-th; the Camera step (every rise)
+     * route turns on each of its rises (eased)
      */
     private updateCameraStep(drive: number, driveEach: number, now: number, dt: number) {
-        if (this.cameraStepRises.rose(drive, now, dt) && ++this.cameraStepCount % CameraStepEvery === 0) this.startCameraStep();
+        const bars = this.ports.bars?.() ?? -1;
+        if (drive > BeatCyclePeakFloor) this.cameraStepOnMs = now;
+        this.stepOnBar(bars, now);
+        // rose() runs every frame (it keeps the route's state); the rises count only without a lock
+        if (this.cameraStepRises.rose(drive, now, dt) && bars < 0 && ++this.cameraStepCount % CameraStepEvery === 0) this.startCameraStep();
         if (this.cameraStepEachRises.rose(driveEach, now, dt)) this.startCameraStep();
         if (this.cameraStepLeft <= 1e-6 || dt <= 0) return 0;
         // ease out: the turn left shrinks as fast as the time left

@@ -142,6 +142,7 @@ manager has no audio and no Who.
   trace adds `analysed` and `stemResets`; existing traces unchanged. `audio-reactive-ports.spec.ts`: the wiring log
   is the new graph (both delay lines flushed). `clicksync.mjs`: `--delay`, `--lookahead [--trim]`, `--stems`, kick
   windows on the heard column, heard = media − D − output lag.
+- **`audio-tempo.ts`** (new, tempo-bar, 2026-11-29; tested: `audio-tempo.spec.ts`, `audio-tempo-pipeline.spec.ts`): the tempo tracker (10 ms bins by the audio clock, autocorrelation over 70–180 BPM, a phase locked loop, a bar count; nothing allocated per frame). `audio-routing.ts`: four sources appended (`beatLfo1`, `beatLfo2`, `beatLfo4`, `barPhase`) read from a `TempoValues` the router takes as a last optional argument (default `NoTempo`: every existing route reads as before). `audio-reactive-animation.ts`: the manager owns a `TempoTracker`, feeds it the raw beat each tick, resets it with the reactor, hands its values to the router, and the status carries them (`tempo`; `tempoValues` getter). `audio-reactive-presets.ts`: Heartbeat gains a `beatLfo1` wiggle route, Phrase Tour's description follows the bar-counted step. Own commits, the app's hunks in others. *votr only*.
 - **`audio-routing.ts`** (tested; curve, duck, `songLoudness`, background, camera step wip). *votr only* as is (its CPU
   targets exist only in the app); the router core is generic. A non-finite source or `dtMs` reads as 0 in
   `AudioRouter.update` (router-nan-guard, 2026-11-26; commit `audio routing: a non-finite source reads as 0…`). A
