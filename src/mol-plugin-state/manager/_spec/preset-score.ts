@@ -272,7 +272,7 @@ export function scoreRoutes(clip: ScoreClip, routes: readonly AudioRoute[], opts
     for (const [target, rs] of byTarget) {
         if (target === 'duck') continue;
         const x = new Float64Array(n);
-        for (let i = 0; i < n; i++) x[i] = trace.drives[target][i + shift] ?? 0;
+        for (let i = 0; i < n; i++) x[i] = (trace.drives[target][i + shift] ?? 0) + (trace.scoped[target][i + shift] ?? 0);
         const floors = rs.reduce((s, r) => s + r.floor, 0);
         // the routes acting: with events live the event routes and the non-stand-ins, else the stand-ins and the non-event routes
         const acting = rs.filter(r => opts.events ? !r.standIn : !isStemEventSource(r.source));
