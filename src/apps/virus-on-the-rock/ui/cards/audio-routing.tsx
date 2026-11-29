@@ -248,7 +248,7 @@ export function AudioRoutingCard({ app }: { app: VirusOnTheRockApp }) {
                         No stems:{' '}
                         <select className='vor-select' value={route.noStemsSource ?? ''} aria-label='Source while no stem model runs' onChange={e => manager.updateRoute(route.id, { noStemsSource: e.target.value === '' ? undefined : e.target.value as AudioRoute['source'] })}>
                             <option value=''>same</option>
-                            {AudioRouteSources.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+                            {AudioRouteSources.filter(([v]) => !isStemEventSource(v)).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
                         </select>
                     </label>
                 </div>

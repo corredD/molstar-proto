@@ -79,3 +79,19 @@ first; one headed check at the end, close Chrome after. Never touch 1338 or `~/m
 About 45 production lines (routing 30, manager 8, UI 9), against ~40.
 
 ## Review
+
+Gate: one lane-reviewer, one lane-skeptic. Must-fix 0.
+
+| # | Finding | Verdict | Outcome |
+|---|---|---|---|
+| 1 | peak / songAverage keep the other source's scale on a source change | confirmed (low: pre-lane carry-over too) | fixed: reset on change, test fails without it |
+| 2 | the transition test passes without the reset | confirmed | fixed: drums 0.1 inputs, mutant fails |
+| 3 | one failed worker run flips the source until the next run | confirmed (medium-low) | fixed: 'error' counts as a model while a timeline still separates |
+| 4 | spec row criterion contradicts its result | confirmed | fixed |
+| 5 | select offers stem-event sources (read 0 with no model) | confirmed | fixed: filtered out |
+| 6 | wording (ui.md, test name) | nit | fixed |
+| N1 | songAverage stale on switching back to a loudness source | plausible (low) | fixed by the reset in 1 |
+
+Open: a test for error-then-running in the manager (3 is checked by reading, not by a test); the Ludo check on 1360 (radio, Separation off).
+Not run: the headed browser check, a second scoring pass after the review fixes (the router change only resets state on a source change).
+
