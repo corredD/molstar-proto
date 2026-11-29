@@ -194,6 +194,8 @@ const SongAverageFloor = 0.005;
 const SectionShortMs = 1500;
 const SectionLongMs = 12000;
 const SectionSpan = 0.5;
+/** the first seconds heard read 0: the long average has no history yet, so the start of the music would read as a drop */
+const SectionWarmupMs = 4000;
 /**
  * 'dominantFrequency': the loudest FFT bin's frequency on a log scale, PitchMinHz up PitchOctaves octaves (A2 to A7) as 0 to 1.
  * Read linearly it would sit at 0.03-0.07 on a piano line (it is the share of the Nyquist frequency), too little for a hue
@@ -252,7 +254,7 @@ export function getAudioRouteSourceValue(source: AudioRouteSource, frame: AudioR
     }
 }
 
-type RouteState = { previous: number, peak: number, songAverage: number, value: number, sectionShort: number, sectionLong: number };
+type RouteState = { previous: number, peak: number, songAverage: number, value: number, sectionShort: number, sectionLong: number, sectionHeardMs: number };
 
 /**
  * Once nothing is heard, a route's value released below this is 0 (Ludo to confirm, TODO 13): a quarter of one 8-bit
@@ -290,7 +292,7 @@ export class AudioRouter {
         const duckSources = new Set<AudioRouteSource>();
         for (const route of routes) {
             let state = this.states.get(route.id);
-            if (!state) this.states.set(route.id, state = { previous: 0, peak: OnsetPeakFloor, songAverage: 0, value: 0, sectionShort: 0, sectionLong: 0 });
+            if (!state) this.states.set(route.id, state = { previous: 0, peak: OnsetPeakFloor, songAverage: 0, value: 0, sectionShort: 0, sectionLong: 0, sectionHeardMs: 0 });
             // a non-finite source reads as 0: one NaN frame must not stay in the route's state for good
             const read = getAudioRouteSourceValue(route.source, frame, stems, events);
             const raw = Number.isFinite(read) ? read : 0;
@@ -306,14 +308,16 @@ export class AudioRouter {
             } else if (route.source === 'sectionRise' || route.source === 'sectionFall') {
                 // Level or Hits alike. The averages move only while sound is heard: a pause must not read as a drop on resume
                 if (heard) {
+                    state.sectionHeardMs += dtMs;
                     if (state.sectionLong <= 0) state.sectionShort = state.sectionLong = raw;
                     else {
-                        state.sectionShort += (raw - state.sectionShort) * (1 - Math.exp(-dtMs / SectionShortMs));
-                        state.sectionLong += (raw - state.sectionLong) * (1 - Math.exp(-dtMs / SectionLongMs));
+                        // until a window has passed, its average is the mean so far: a first quiet frame must not weigh for 12 s
+                        state.sectionShort += (raw - state.sectionShort) * (1 - Math.exp(-dtMs / Math.max(dtMs, Math.min(SectionShortMs, state.sectionHeardMs))));
+                        state.sectionLong += (raw - state.sectionLong) * (1 - Math.exp(-dtMs / Math.max(dtMs, Math.min(SectionLongMs, state.sectionHeardMs))));
                     }
                 }
                 const change = Math.max(-1, Math.min(1, (state.sectionShort / Math.max(SongAverageFloor, state.sectionLong) - 1) / SectionSpan));
-                input = Math.max(0, route.source === 'sectionRise' ? change : -change);
+                input = state.sectionHeardMs < SectionWarmupMs ? 0 : Math.max(0, route.source === 'sectionRise' ? change : -change);
             } else if (route.mode === 'onset' && !isStemEventSource(route.source)) {
                 // an event is a hit already: normalizing it by a running peak would erase its strength
                 const rise = Math.max(0, raw - state.previous);

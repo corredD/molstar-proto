@@ -111,6 +111,19 @@ describe('section sources', () => {
         expect(Math.max(...up, ...down)).toBe(0);
     });
 
+    it('the start of the music is not a drop: 0 for the first 4 s heard, even from a near-silent first frame', () => {
+        const router = new AudioRouter();
+        const rise = createAudioRoute({ enabled: true, source: 'sectionRise', mode: 'level', target: 'cameraZoom', gain: 1, floor: 0, releaseMs: 0 });
+        const seen: number[] = [];
+        for (let i = 0; i < 1000; i++) {
+            router.update([rise], { ...EmptyFrame, amplitude: i === 0 ? 0.0001 : 0.3 }, stems, 16);
+            seen.push(router.drives.cameraZoom);
+        }
+        expect(Math.max(...seen.slice(0, 249))).toBe(0);
+        // once the warm-up is over the long average is the mean so far: no phantom rise after it either
+        expect(Math.max(...seen.slice(250))).toBeLessThan(0.05);
+    });
+
     it('a pause does not read as a drop: the averages stand still while nothing is heard', () => {
         // quiet, 30 s of nothing heard (the amplitude still arrives, loud, as a delay line draining would), then quiet again
         const router = new AudioRouter();
