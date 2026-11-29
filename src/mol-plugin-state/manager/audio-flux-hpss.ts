@@ -9,7 +9,7 @@
  * split (FitzGerald, DAFx 2010), from the reactor's magnitude spectrum, for music with no stems.
  *
  * Both run on a log-spaced filterbank (about 8 bands per octave, a bin each at the bottom), so the filter widths follow
- * the width of a vibrato, which grows with the frequency. Both are causal: the time median looks back `HistoryFrames`.
+ * the width of a vibrato, which grows with the frequency. Both are causal: the time median looks back `HistoryMs`.
  * Every buffer is allocated once, in the constructor: `update` allocates nothing.
  */
 
@@ -62,6 +62,8 @@ export class AudioFluxHpss {
     private historyHead = 0;
     private historyFilled = 0;
     private historySpan = 0;
+    private lag = 2;
+    private spanWanted = 9;
     private readonly band: Float32Array;
     private readonly scratch: Float32Array;
     readonly values: AudioFluxHpssValues = { onsetFlux: 0, percussive: 0, harmonic: 0 };
@@ -98,7 +100,10 @@ export class AudioFluxHpss {
         const newest = this.logHead * bandCount;
         for (let b = 0; b < bandCount; ++b) logRing[newest + b] = Math.log1p(LogGain * band[b]);
         if (this.logFilled < ringSize) this.logFilled++;
-        const lag = Math.max(1, Math.min(MaxFluxLag, Math.round(FluxLagMs / Math.max(dtMs, 1))));
+        // a tick with no time (dt 0, a duplicate) or a bad dt keeps the last lag and span: they follow the frame rate, not one tick
+        const timed = Number.isFinite(dtMs) && dtMs > 0;
+        if (timed) this.lag = Math.max(1, Math.min(MaxFluxLag, Math.round(FluxLagMs / Math.max(dtMs, 1))));
+        const lag = this.lag;
         let flux = 0;
         if (this.logFilled > lag) {
             const old = ((this.logHead - lag + ringSize) % ringSize) * bandCount;
@@ -118,7 +123,8 @@ export class AudioFluxHpss {
         for (let b = 0; b < bandCount; ++b) history[this.historyHead * bandCount + b] = band[b];
         if (this.historyFilled < HistoryFrames) this.historyFilled++;
         // the median spans the same time at any frame rate; only the frames seen so far count
-        this.historySpan = Math.min(this.historyFilled, Math.max(MinHistoryFrames, Math.min(HistoryFrames, Math.round(HistoryMs / Math.max(dtMs, 1)))));
+        if (timed) this.spanWanted = Math.max(MinHistoryFrames, Math.min(HistoryFrames, Math.round(HistoryMs / Math.max(dtMs, 1))));
+        this.historySpan = Math.min(this.historyFilled, this.spanWanted);
         let pSum = 0, hSum = 0;
         for (let b = 0; b < bandCount; ++b) {
             const h = this.timeMedian(b);

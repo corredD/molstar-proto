@@ -138,6 +138,34 @@ describe('flux and percussive / harmonic: start and rate', () => {
     });
 });
 
+describe('flux and percussive / harmonic: frame time', () => {
+    const step = (dtMs: number) => {
+        const fh = new AudioFluxHpss(512), low = new Float32Array(512).fill(0.01), high = new Float32Array(512).fill(0.2);
+        for (let i = 0; i < 40; i++) fh.update(low, dtMs);
+        let frames = 0;
+        for (let i = 0; i < 40; i++) if (fh.update(high, dtMs).onsetFlux > 1e-6) frames++;
+        return frames * dtMs;
+    };
+
+    it('the flux compares with the spectrum ~33 ms back at 30 to 240 fps', () => {
+        for (const dtMs of [1000 / 30, 1000 / 60, 1000 / 120, 1000 / 240]) expect(Math.abs(step(dtMs) - 33)).toBeLessThan(0.6 * dtMs + 8);
+    });
+
+    it('a tick with no time (dt 0, a duplicate spectrum) or a NaN dt does not read a false onset', () => {
+        const sig = new Float32Array(SR * 4);
+        vibrato(sig, 1200, 0.2, 1, 0.3); // a slow glide: no onset
+        const reactor = newReactor(), win = 2048, hop = Math.round(SR / 60), buf = new Float32Array(win);
+        let worst = 0, frame = 0;
+        for (let end = win; end <= sig.length; end += hop, frame++) {
+            for (let i = 0; i < win; i++) buf[i] = sig[end - win + i];
+            const dt = frame % 7 === 3 ? 0 : frame % 11 === 5 ? NaN : 1000 / 60;
+            const f = reactor.analyze(buf, SR, dt);
+            if (end / SR > 1) worst = Math.max(worst, f.raw.onsetFlux);
+        }
+        expect(worst).toBeLessThan(0.05);
+    });
+});
+
 describe('flux and percussive / harmonic: plumbing', () => {
     it('silence reads 0 on all three', () => {
         const sig = new Float32Array(SR * 2);
