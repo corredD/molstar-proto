@@ -8,14 +8,17 @@ does not; the text is to follow the code (decision 14, [architecture.md §7](arc
 
 - The Mol\* viewport fills the page; the Mol\* left panel, sequence, log and remote state are hidden; its viewport
   controls and settings stay (screenshot reachable there).
-- A left sidebar (280–360 px) over it; one column under 980 px. "←" hides it; a title and "→" bring it back.
+- The performance HUD (`ui/perform-hud.tsx`, the glass Alt C screen) over it: the only layout. The legacy sidebar, its UI switch ("Legacy UI / New UI") and the session panel's "✕" / "i" are gone (Ludo, 2026-11-29); sections 2 and 3 below say where each of their controls is now.
 - A full-screen SVG overlay (histogram, wave lines, radial ring); opacity 1 playing, 0.58 loaded, 0.22 otherwise. While any stem speaker is on, the wave lines are only those of the routes of the stems heard (`ui/wave-lines.ts`: drums for stemDrums, stemKick and stemSnare; bass for stemBass and stemBassNote; other; vocals); the mix bands, beat and loudness are hidden, since the mix is muted. All speakers off: every enabled route. The wave lines count the speakers only once the mix is muted (the status's `mixMuted`: from the first stem chunk heard; before it the mix is heard whichever speakers are on, so every route is drawn); the router rests the same routes from then (audio-routing-spec rule 6); the histogram bars and the waveform are read from the stems as heard from then, and the ring's pulse (mix loudness, beat, bass) is not drawn (Ludo, 2026-11-28, heard-sync).
-- The session panel, bottom right; "✕" closes it, "i" brings it back.
-- Two interfaces. The page opens on the performance HUD (`ui/perform-hud.tsx`), the glass Alt C screen. **Legacy UI / New UI** sits in the bottom-right pill, next to Zen. On the sidebar, the same switch sits next to "i" (or above the session panel when that is open), so either screen can reach the other. A reload returns to the new HUD. Zen hides the capsules and leaves Zen and the switch in that corner. Rec is shown and disabled: the WebM is not written yet. The delay bar uses the heard delay at the moment of the load (`getAudioDelaySeconds`), and stays hidden when that delay is 0. Axis Mode, Entries, and Session stay on the sidebar.
+- The HUD. Top left: the loaded virus menu, Blob / Spacefill, Random, **Clear scene**. Top centre: play, the audio source menu, the preset, Rec, Edit Patch. Bottom right: Bars, Waves, Ring, Clip, Zen. Zen hides the capsules and leaves Zen alone in that corner. Rec is shown and disabled: the WebM is not written yet. The drawer (Edit Patch) holds the cards: Virus (load), Routes, Motions, Stems, Clip Reactivity, Prominence, **Axis Mode**, **Entries**, **Session** (the last three folded, moved from the sidebar).
+- **Clear scene** (Ludo, 2026-11-29): removes every structure and the downloads under them, turns Random off, restores the representation mode a mesoscale example switched, frames the camera. The audio, the routes and the preset stay: the song does not stop. Disabled while a model loads. Why: PDB ids added from the loader stack on a grid; many exhaust the GPU's buffers and Chrome logs `GL_INVALID_OPERATION: glDrawElementsInstanced: Insufficient buffer size`.
+- **Heard-in bar** (Ludo, 2026-11-29): "Music in N s", filled by `1 − heardInMs / delay`, at the top of the HUD while the status's `heardInMs > 0`: the manager reports the real moment the delay line starts handing over sound, so the bar shows at boot, after a source change, and after a seek or a replay, and waits for a stream to buffer. It is not a timer of the HUD's buttons. Hidden when the delay is 0. The HUD shows "Heard N s late" beside Stems.
 - Drag and drop anywhere: the first audio file plays, the rest load as structures.
 - Keyboard: Enter in the PDB id and the Audio URL. No shortcuts of its own.
 
-## 2. Sidebar
+## 2. Sidebar cards (now the drawer and the HUD)
+
+The sidebar is gone; its cards live on in the drawer, and what had a HUD control already uses it: Audio (the audio menu and play), Audio Presets (the preset select), Representation (Blob / Spacefill), Visualizers (Bars, Waves, Ring), Load Structure (the virus menu and the drawer's Virus section). The header, the intro text and the tempo readout moved (the tempo to Session). The text below is the cards' record.
 
 **Header.** "Virus on the Rock", "←".
 
@@ -103,7 +106,7 @@ order chips Auto + N-fold (Manual); Cycle Uses (X, Y, Z, folds; default the fold
 
 **Loaded Structures** (collapsed). The tree (wip): eye, label, Who ▸, Remove; mesoscale parts under their example.
 
-## 3. Session panel
+## 3. Session card (the drawer's Session fold)
 
 Structure ("ENTRYID | label"), Audio, Playback (Playing / Stopped), Preset, Axis Mode ("Beat Cycle · X", "Manual ·
 5-fold", "Assembly unavailable", …).
