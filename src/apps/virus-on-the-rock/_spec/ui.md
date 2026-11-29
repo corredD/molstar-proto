@@ -54,7 +54,7 @@ inputs below."
 - Missing: provider (WebGPU / WASM).
 
 **Audio Routing.** One block per route:
-- Enabled, Source, Mode (Level / Hits), ×.
+- Enabled, Source, Mode (Level / Hits), ×. The Source select lists every `AudioRouteSources` label, the last three "Onset (flux)", "Percussive level", "Harmonic level" (no stems needed).
 - → Target, Curve (Linear / Log / Exp).
 - Who: "the whole view" for camera, opacity, clip, background, step, duck; otherwise a level (All, Model, Entity,
   Instance, Chain; + Residue, Atom for wiggle, illumination, spectrum), a choice, and ◎ (from the selection).

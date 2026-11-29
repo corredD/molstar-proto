@@ -25,6 +25,12 @@ audio element ─► analyser (band envelopes, beat) ─► stems ─► router 
   separated drums and bass by the worker, each a value 0–1 (its dBFS within 18 dB under its kind's loud level), read
   on the frame heard nearest to it (t − D, less the presented ring's frame quantization) and 0 on the others. Sources `Kick (stem events)`, `Snare/hats (stem events)`,
   `Bass notes (stem events)`. No model: none, and they read 0 (no band fallback).
+- **Flux and percussive / harmonic sources** (flux-hpss, 2026-11-29). Three more sources from the reactor's spectrum, for music with no stems:
+  `Onset (flux)` (a max-filtered log-spectral flux, SuperFlux: a hit or a note onset, little on vibrato), `Percussive level` and
+  `Harmonic level` (a median across frequency and across time, FitzGerald; the soft mask splits each band, the level is the rms over
+  the bands). They are 0-1, ride the presented frame like the bands (heard-synced), are not stem sources (a stem solo mutes them as it
+  mutes the bands), and read 0 in silence. The time median looks back 9 frames, so the harmonic level lags ~75 ms. Additions: no
+  existing source moves. `audio-flux-hpss.ts`.
 - **Router**, per route:
   1. Raw source value.
   2. Onset mode only: how much it just rose, over that route's own running peak. Not for the event sources: an event
