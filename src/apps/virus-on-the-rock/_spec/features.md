@@ -124,7 +124,7 @@ or text). CPU channels run in the app after each draw, so they exist only in Vot
 | Camera zoom | FOV narrows 8 % per unit, at most 30 % | Built | `cpu-channels.ts › cameraZoomFov`, `CpuChannels.updateCameraZoom` |
 | Camera spin | 0.5 rad/s per unit about the view's up axis | Built | |
 | Camera rock | ±0.25 rad per unit, 4 s period | Built | |
-| Camera step (wip) | π/4 every 16th rise of the route, eased over 1.6 s; with a tempo lock (confidence ≥ 0.3), on the first beat of every 4th bar, while the route is on (its peak over the floor), rises not counted | Built | `cpu-channels.ts › CpuChannels.updateCameraStep` |
+| Camera step (wip) | π/4 every 16th rise of the route, eased over 1.6 s; with a tempo lock (confidence ≥ 0.3 and the pulses on the grid), on the first beat of every 4th bar, while the route is on (its drive over the floor within 2.5 s), rises not counted | Built | `cpu-channels.ts › CpuChannels.updateCameraStep` |
 | Background flash (wip) | Toward `#e8eef4`, at most 60 %, at most one flash per 400 ms (WCAG 2.3.1) | Built | `cpu-channels.ts › backgroundFlashShare`, `CpuChannels.updateBackground` |
 | Clip object: position, size | A plane moves 50 Å per unit along its normal; sphere, cube, cylinder scale 1 + drive, cone 1 + drive/2 | Partial | the card is to add a sphere and a plane clip (D4); today the app gives no way to add a clip object; nothing happens until one exists and Clip Reactivity is On |
 | Duck the other routes (wip) | See §6 | Tested | |

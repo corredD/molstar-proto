@@ -193,6 +193,18 @@ describe('cpu channels', () => {
             expect(target.angle).toBeCloseTo(Math.PI / 4, 5);
         });
 
+        it('with a tempo lock, a route switched off stops the turns (after 2.5 s)', () => {
+            const { target, drives, bars, frames } = setup();
+            drives.cameraStep = 1;
+            bars.value = 0;
+            frames(1);
+            for (let b = 1; b <= 3; b++) { bars.value = b; frames(20); }
+            drives.cameraStep = 0;
+            frames(30);
+            for (let b = 4; b <= 12; b++) { bars.value = b; frames(20); }
+            expect(target.calls).not.toContain('setCameraPosition');
+        });
+
         it('counts rises within 400 ms of the last counted one only once', () => {
             const { target, drives, frames } = setup();
             for (let i = 0; i < 16; i++) {

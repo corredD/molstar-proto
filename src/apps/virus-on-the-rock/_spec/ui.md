@@ -38,7 +38,7 @@ inputs below."
 - Play Current / Pause Current (disabled until loaded).
 - Warning when the analysis reads silence for 2 s while playing (CORS).
 - Help on the stream, the fallback and autoplay.
-- "Tempo: NNN BPM" (a help line, tempo-bar, 2026-11-29) once a steady beat is found (confidence ≥ 0.3); nothing otherwise, so ragtime, rubato and ambient music show none.
+- "Tempo: NNN BPM" (a help line, tempo-bar, 2026-11-29) once a steady beat is locked (confidence ≥ 0.3 and the pulses on the beat grid); nothing otherwise, so ragtime, rubato and ambient music show none.
 
 **Stem Separation.**
 - Chips Off, Spleeter 4-stem, HTDemucs, SCNet.

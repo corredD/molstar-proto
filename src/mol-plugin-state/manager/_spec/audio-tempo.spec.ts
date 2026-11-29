@@ -58,6 +58,20 @@ describe('tempo tracker', () => {
         });
     }
 
+    for (const bpm of [100, 120, 140]) {
+        it(`slow, uneven frames (80 ms, 25 ms off) and kicks 10 ms off: a steady ${bpm} BPM locks within 8 s and stays locked`, () => {
+            const tr = new TempoTracker();
+            const { out } = feed(tr, bpm, 30, { frameMs: 80, jitterMs: 25, kickJitterMs: 10, seed: bpm + 3 });
+            const first = out.find(r => r.conf > 0 && tr.values.locked && r.t > 0);
+            expect(first).toBeDefined();
+            const late = out.filter(r => r.t > 12);
+            let locked = 0;
+            // the tracker's lock at the end, and its bpm throughout
+            for (const r of late) { expect(Math.abs(r.bpm - bpm)).toBeLessThan(bpm * 0.06); if (r.lfo1 > 0 || r.bar > 0) locked++; }
+            expect(locked / late.length).toBeGreaterThan(0.9);
+        });
+    }
+
     it('a 5 s silence in the middle: the tempo is kept, the LFO runs on, and locks back within 2 beats', () => {
         const tr = new TempoTracker();
         const gap: [number, number] = [10, 15];
@@ -128,7 +142,7 @@ describe('tempo tracker', () => {
         expect(wraps).toBeLessThanOrEqual(8);
     });
 
-    it('the update allocates nothing once warm: no object or array is constructed in 3000 frames, the values object stays', () => {
+    it('the update constructs no Map, Set, Array, Object or typed array once warm (3000 frames; literals are not seen by this guard), the values object stays', () => {
         const tr = new TempoTracker();
         feed(tr, 120, 8);
         const values = tr.values;
@@ -147,6 +161,17 @@ describe('tempo tracker', () => {
         }
         expect(constructed).toBe(0);
         expect(tr.values).toBe(values);
+    });
+
+    it('a non-finite or huge clock is ignored (no hang), and a pad with no pulse lets the lock go after 15 s', () => {
+        const tr = new TempoTracker();
+        const { out } = feed(tr, 120, 12);
+        tr.update(0, Infinity); tr.update(0, NaN); tr.update(NaN, 13);
+        expect(tr.values.bpm).toBeGreaterThan(100);
+        let t = out[out.length - 1].t;
+        for (let i = 0; i < 2500; i++) { t += 0.016; tr.update(0.004, t); }
+        expect(tr.values.locked).toBe(false);
+        expect(tr.values.bpm).toBe(0);
     });
 
     it('reset: nothing is held', () => {

@@ -57,7 +57,7 @@ const HarmonicWeight = 0.5;
 /** the shorter period wins when its autocorrelation is this share of the best lag's */
 const HalfLagShare = 0.6;
 
-const MinLag = Math.floor(60 / TempoMaxBpm / BinS) - 1;
+const MinLag = Math.ceil(60 / TempoMaxBpm / BinS);
 const MaxLag = Math.ceil(60 / TempoMinBpm / BinS) + 1;
 
 /** what the tempo gives the router: the sources' values (0 under TempoMinConfidence), and the tempo itself */
@@ -101,7 +101,7 @@ export class TempoTracker {
 
     /** `beat`: the detector's raw intensity this frame (any scale: it is read against its running peak); `t`: the audio clock, s */
     update(beat: number, t: number) {
-        if (!(t >= 0) || !Number.isFinite(beat)) return;
+        if (!Number.isFinite(t) || t < 0 || !Number.isFinite(beat)) return;
         if (this.lastT < 0) {
             this.lastT = t;
             this.headBin = Math.floor(t / BinS);
@@ -184,11 +184,10 @@ export class TempoTracker {
             if (i >= n - RecentBins) recent += x;
             if (up ? x < PulseLow : x >= PulseHigh) { up = !up; if (up) pulses++; }
         }
-        if (recent < MinRecentEnergy) {
-            // a breakdown: the tempo is held, the phase runs free; with no pulse at all for long it is let go
-            if (this.lastPulseT < 0 || t - this.lastPulseT > TempoUnlockS) this.release();
-            return;
-        }
+        // with no pulse for long (silence, or a pad that never pulses) the tempo is let go
+        if (this.bpm > 0 && (this.lastPulseT < 0 || t - this.lastPulseT > TempoUnlockS)) { this.release(); return; }
+        // a breakdown: the tempo is held, the phase runs free
+        if (recent < MinRecentEnergy) return;
         if (pulses < MinPulses) return;
         const mean = sum / n;
         let r0 = 0;
@@ -226,7 +225,7 @@ export class TempoTracker {
         const jumped = had && Math.abs(est - this.bpm) > TempoJumpShare * this.bpm;
         this.bpm = !had || jumped ? est : this.bpm + (est - this.bpm) * TempoFollow;
         // a new tempo: the beat grid is new, the next pulse snaps the phase and the adherence starts again
-        if (jumped) { this.phased = false; this.adherence = AdherenceStart; }
+        if (jumped) { this.phased = false; this.beats = 0; this.adherence = AdherenceStart; }
         if (!had && confidence >= TempoMinConfidence) this.place(t);
     }
 
@@ -248,6 +247,7 @@ export class TempoTracker {
         this.bpm = 0;
         this.confidence = 0;
         this.phased = false;
+        this.beats = 0;
         this.adherence = AdherenceStart;
     }
 

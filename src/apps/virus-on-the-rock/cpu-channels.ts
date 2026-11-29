@@ -28,6 +28,8 @@ const CameraRockPeriodSeconds = 4;
 const CameraStepEvery = 16;
 /** with a tempo lock the step counts bars instead: a phrase of this many, the turn on the first (a bar of 4 beats: the same 16 beats) */
 const CameraStepBars = 4;
+/** the route counts as on if its drive was over the floor within this long, ms (a switched-off route stops the turns at once) */
+const CameraStepOnMs = 2500;
 const CameraStepRadians = Math.PI / 4;
 const CameraStepSeconds = 1.6;
 /**
@@ -142,6 +144,7 @@ export class CpuChannels {
     private cameraStepArmed = true;
     private cameraStepCount = 0;
     private cameraStepBar = -1;
+    private cameraStepOnMs = -Infinity;
     private cameraStepLastMs = 0;
     /** the turn still to make and how long it has left */
     private cameraStepLeft = 0;
@@ -325,12 +328,14 @@ export class CpuChannels {
         this.ports.target.setCameraPosition(Vec3.add(this.cameraPosition, target, offset));
     }
 
-    /** a new bar under a tempo lock: the turn starts on the first bar of each phrase, when the route is on (its peak over the floor); no lock forgets the count */
-    private stepOnBar(bars: number) {
-        if (bars >= 0 && this.cameraStepBar >= 0 && bars !== this.cameraStepBar && this.cameraStepPeak > BeatCyclePeakFloor && bars % CameraStepBars === 0) {
+    /** a new bar under a tempo lock: the turn starts on the first bar of each phrase, when the route is on (its drive over the floor within CameraStepOnMs); no lock forgets the count */
+    private stepOnBar(bars: number, now: number) {
+        if (bars >= 0 && this.cameraStepBar >= 0 && bars !== this.cameraStepBar && now - this.cameraStepOnMs < CameraStepOnMs && bars % CameraStepBars === 0) {
             this.cameraStepLeft += CameraStepRadians;
             this.cameraStepTimeLeft = CameraStepSeconds;
         }
+        // the count of rises starts again when the lock is lost (every 16th is then true again)
+        if (bars < 0 && this.cameraStepBar >= 0) this.cameraStepCount = 0;
         this.cameraStepBar = bars;
     }
 
@@ -339,7 +344,8 @@ export class CpuChannels {
         if (dt > 0) this.cameraStepPeak = Math.max(BeatCyclePeakFloor, drive, this.cameraStepPeak * Math.exp(-dt * 1000 / BeatCyclePeakDecayMs));
         // with a tempo lock the phrase is counted in bars (stepOnBar), not in rises
         const bars = this.ports.bars?.() ?? -1;
-        this.stepOnBar(bars);
+        if (drive > BeatCyclePeakFloor) this.cameraStepOnMs = now;
+        this.stepOnBar(bars, now);
         if (bars < 0 && this.cameraStepArmed && drive > BeatCyclePeakFloor && drive >= this.cameraStepPeak * BeatCycleTriggerLevel && now - this.cameraStepLastMs >= BeatCycleMinIntervalMs) {
             this.cameraStepArmed = false;
             this.cameraStepLastMs = now;

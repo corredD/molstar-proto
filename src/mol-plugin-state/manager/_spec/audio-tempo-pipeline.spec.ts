@@ -37,7 +37,7 @@ const lfoRoutes = () => [
     createAudioRoute({ enabled: true, source: 'barPhase', mode: 'level', target: 'cameraStep', gain: 1, floor: 0, releaseMs: 0 }),
 ];
 
-type Sample = { t: number, bpm: number, conf: number };
+type Sample = { t: number, bpm: number, conf: number, locked: boolean };
 
 function run(signal: AudioSignal, frameMs = 16, lookahead = false) {
     const samples: Sample[] = [];
@@ -46,7 +46,7 @@ function run(signal: AudioSignal, frameMs = 16, lookahead = false) {
         analysis: burst, frameMs, lookahead,
         onFrame: f => {
             const tempo = f.manager.state.status.value.tempo;
-            samples.push({ t: f.timeMs / 1000, bpm: tempo.bpm, conf: tempo.confidence });
+            samples.push({ t: f.timeMs / 1000, bpm: tempo.bpm, conf: tempo.confidence, locked: tempo.locked });
             // the detector's raw beat of this frame (a private field of the manager: the pulses the tracker reads)
             beat[f.index] = (f.manager as unknown as { currentFrame: { raw: { beatIntensity: number } } }).currentFrame.raw.beatIntensity;
         },
@@ -122,8 +122,9 @@ describe('tempo through the manager', () => {
         }
         const { trace, samples, beat } = run(signal);
         for (const s of samples.filter(s => s.t > 13 && s.t < 18)) expect(Math.abs(s.bpm - bpm)).toBeLessThan(2);
-        const locked = samples.filter(s => s.t > 13 && s.t < 18);
-        expect(locked.length).toBeGreaterThan(100);
+        const inGap = samples.filter(s => s.t > 13 && s.t < 18);
+        expect(inGap.length).toBeGreaterThan(100);
+        for (const s of inGap) expect(s.locked).toBe(true);
         const offsets = lfoOffsets(trace, beat, signal.kicksS ?? [], 18);
         expect(offsets.length).toBeGreaterThan(10);
         for (const o of offsets) expect(Math.abs(o)).toBeLessThanOrEqual(1);
