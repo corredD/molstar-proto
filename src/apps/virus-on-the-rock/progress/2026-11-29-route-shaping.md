@@ -88,4 +88,17 @@ Brief ~120 production lines. Production: `audio-routing.ts` +60/-16, `cpu-channe
 
 ## Review
 
-(gate table filled below)
+Score before -> after, median over 11 clips (max in brackets), % of music frames (`PRESET_SCORE=1`; rho is the correlation with the loudness, so it falls by construction on pitch, section and attack routes):
+
+| preset | target | dead | sat | pin | rho |
+|---|---|---|---|---|---|
+| phrase-tour | cameraStep -> cameraStepEach | 33 (99) -> 98 (100) | 1 (2) -> 0 | 0 -> 0 | 0.47 -> 0.17 |
+| phrase-tour | colorSpectrum | 0 (1) -> 0 (4) | 0 -> 0 | 0 -> 0 | 0.69 -> 0.41 |
+| soft-focus | wiggle / illumination / object / cameraRock / instanceWave | 0 (<=9) -> 0 (<=14) | 0 -> 0 | 0 -> 0 | 0.58-0.69 -> 0.55-0.67 (instanceWave 0.67 -> 0.58) |
+| spectral-garden | colorSpectrum | 0 (0) -> 0 (57, angine: bass under A2) | 0 (0) -> 0 (25, speech) | 0 (0) -> 0 (25) | 0.67 -> 0.01 |
+
+Phrase Tour camera turns per minute (replay through CpuChannels), every-16th-hit step -> section step: angine 5 -> 0, vitalic 5 -> 0, maple-leaf 4 -> 1, fip 2 -> 1, plusfm 4 -> 2, momA 2.7 -> 1.3, momB 2.9 -> 2.9, momC 0 -> 0, momD 0 -> 3, ambient pad 0 -> 4; none in the first 4 s. Synthetic quiet-loud-quiet-loud tone: +3 dB fires 1 of 2 drops, +6 dB and +10 dB fire both. Revert: re-add `...hitRoutes('cameraStep', 1, 120)` to Phrase Tour.
+Scorer fix on real data: Hollow Descent's narrowed wiggle and instanceNormal read 100 % dead before, 0 % after (angine, maple-leaf); Datamatics' narrowed instanceRandom 100 % -> 70 % dead on angine.
+Headed pass (1357, Maple Leaf Rag, Spectral Garden): hue drive p10-p90 1.08-1.46, 54 distinct values over 16 s; Soft Focus has 5 routes with attack; route editor shows Attack rows; no page errors. clicksync: drums-only rest/peak 0.28 max 0.32, peak 6.50, gain x2 ratio 2.01, identical to heard-frame's numbers (attack 0 is the old path).
+
+Gate: reviewer 2 must-fix (NaN in the section averages on dt 0; silence counted toward the warm-up), 3 should-fix, 4 nits. Fixed by commit with failing tests first: both must-fix, the Spectral Garden comment, the Phrase Tour description, the dangling comment. Left open: source switch keeps section state (nit 7), scorer sums two narrowed routes on one target (nit 9), restartSections on stop/loadSource untested. Skeptic: see the PR.
