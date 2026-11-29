@@ -10,22 +10,24 @@ import { createAudioRoute } from '../audio-routing';
 /** the manager hands the router the stems heard on their own only while the stem player has muted the mix */
 describe('AudioReactiveAnimationManager: routes react to what is heard', () => {
     it('a mix route rests once the mix is muted by a stem on, not at the click; a stem off again brings it back', async () => {
-        const analyser = {
+        // the mix's analyser reads 0.3, the stems' (heard) analyser 0.9
+        const makeAnalyser = (level: number, spectrum: number) => ({
             fftSize: 2048, smoothingTimeConstant: 0,
             get frequencyBinCount() { return this.fftSize / 2; },
             connect() { }, disconnect() { },
-            getFloatTimeDomainData(out: Float32Array) { for (let i = 0; i < out.length; i++) out[i] = i % 2 ? 0.3 : -0.3; },
-            getByteFrequencyData(out: Uint8Array) { out.fill(0); },
-        };
+            getFloatTimeDomainData(out: Float32Array) { for (let i = 0; i < out.length; i++) out[i] = i % 2 ? level : -level; },
+            getByteFrequencyData(out: Uint8Array) { out.fill(spectrum); },
+        });
+        const analysers = [makeAnalyser(0.3, 40), makeAnalyser(0.9, 200)];
         const ctx = {
             sampleRate: 48_000, currentTime: 0, state: 'running', destination: {},
-            createAnalyser: () => analyser,
+            createAnalyser: () => analysers[made++],
             createMediaElementSource: () => ({ connect() { }, disconnect() { } }),
             createDelay: () => ({ delayTime: { value: 0, setValueAtTime() { } }, connect() { }, disconnect() { } }),
             createGain: () => ({ gain: { value: 1 }, connect() { }, disconnect() { } }),
             resume: async () => { }, close: async () => { },
         };
-        let now = 0;
+        let now = 0, made = 0;
         const ports: AudioReactivePorts = { createContext: () => ctx as unknown as AudioContext, outputClock: () => ({ now: () => now, latency: () => 0 }) };
         const audio = {
             src: 'fake://song', paused: true, ended: false, currentTime: 0,
@@ -42,20 +44,29 @@ describe('AudioReactiveAnimationManager: routes react to what is heard', () => {
         player.mutesMixAt = t => listening && t >= 5;
         const step = (to: number) => { while (now < to) { now += 0.016; manager.tick(now * 1000); } };
 
+        const peak = () => Math.max(...manager.state.status.value.visualization.waveform.map(Math.abs));
+        const bars = () => Math.max(...manager.state.status.value.visualization.spectrum);
         step(1);
         expect(manager.drives.symAxis).toBeGreaterThan(0);
+        expect(peak()).toBeCloseTo(0.3);
         // the speaker is on, the first chunk not yet heard: the mix is heard, the route lives
         listening = true;
         manager.state.stemListen.next({ drums: true, bass: false, other: false, vocals: false });
         step(4);
         expect(manager.drives.symAxis).toBeGreaterThan(0);
+        expect(peak()).toBeCloseTo(0.3);
+        const mixBars = bars();
         step(5.5);
         expect(manager.drives.symAxis).toBe(0);
+        // the bars and the waveform read the stems as heard, not the mix
+        expect(peak()).toBeCloseTo(0.9);
+        expect(bars()).toBeGreaterThan(mixBars);
         // all off: the mix is back, the route too
         listening = false;
         manager.state.stemListen.next({ drums: false, bass: false, other: false, vocals: false });
         step(6);
         expect(manager.drives.symAxis).toBeGreaterThan(0);
+        expect(peak()).toBeCloseTo(0.3);
         manager.dispose();
     });
 });

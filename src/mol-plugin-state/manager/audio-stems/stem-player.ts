@@ -30,14 +30,15 @@ export class StemPlayer {
 
     /**
      * `mix`: the param of the gain the mix is heard through; `delaySeconds`: the heard delay now (a change resets the
-     * separator, which resets this)
+     * separator, which resets this); `tap`: where each stem's gain also goes, for a reader of what is heard
      */
-    constructor(private context: AudioContext, destination: AudioNode, private mix: AudioParam, private delaySeconds: () => number) {
+    constructor(private context: AudioContext, destination: AudioNode, private mix: AudioParam, private delaySeconds: () => number, tap?: AudioNode) {
         this.gains = {} as Record<StemName, GainNode>;
         for (const s of StemNames) {
             const g = this.gains[s] = context.createGain();
             g.gain.value = 0;
             g.connect(destination);
+            if (tap) g.connect(tap);
         }
     }
 
