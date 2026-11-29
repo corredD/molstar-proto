@@ -229,6 +229,12 @@ export function AudioRoutingCard({ app }: { app: VirusOnTheRockApp }) {
                     <div className='vor-route-meter' title='What this route sends now'><i style={{ width: `${Math.min(100, value * 12.5)}%` }} /></div>
                 </div>
                 <div className='vor-route-row'>
+                    <label className='vor-route-gain' title='Attack: how long the rise takes (63 % of the way in this long); 0 is immediate, which a hit wants, and a held note swells in over 300-800 ms'>
+                        Attack {route.attackMs.toFixed(0)} ms
+                        <input type='range' min='0' max='2000' step='10' value={Math.min(2000, route.attackMs)} onChange={e => manager.updateRoute(route.id, { attackMs: parseFloat(e.target.value) })} />
+                    </label>
+                </div>
+                <div className='vor-route-row'>
                     <label className='vor-route-gain' title='Hit threshold: the source at or under it sends nothing; above it, the rest is spread over the full range'>
                         Hit threshold {route.threshold.toFixed(2)}
                         <input type='range' min='0' max='0.95' step='0.05' value={route.threshold} onChange={e => manager.updateRoute(route.id, { threshold: parseFloat(e.target.value) })} />
