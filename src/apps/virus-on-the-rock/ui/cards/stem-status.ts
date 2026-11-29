@@ -16,7 +16,7 @@ export function describeStemStatus(s: StemSeparatorStatus, separated: boolean) {
             const load = s.loadFactor !== undefined ? `, ${(s.loadFactor * 100).toFixed(0)}% of real time` : '';
             const ahead = s.headroom !== undefined ? `, ${s.headroom.toFixed(1)} s ahead` : '';
             const lost = s.lostMs && s.lostMs >= 50 ? ` (behind: ${(s.lostMs / 1000).toFixed(1)} s lost per run)`
-                : s.lateMs && s.lateMs >= 50 ? ` (behind: the last run came ${(s.lateMs / 1000).toFixed(1)} s after it was heard)` : '';
+                : s.lateMs && s.lateMs >= 50 ? ` (the last run came ${(s.lateMs / 1000).toFixed(1)} s after its audio was heard)` : '';
             return `${separated ? 'Separating' : 'Behind (bands meanwhile)'} on ${s.executionProvider ?? '?'}${load}${ahead}${lost}.`;
         }
     }

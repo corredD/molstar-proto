@@ -645,8 +645,9 @@ describe('stem worker core: the stream buffer', () => {
         await s.finish();
         const m = s.stems()[0];
         expect(m.lostMs ?? 0).toBe(0);
-        expect(m.lateMs).toBeGreaterThan(10);
-        expect(m.lateMs).toBeLessThan(12.5 * 1000);
+        // (5.1 s + 20 s of audio arrived) less the delay, 14 s, less the hold-back's share: about 11.5 s
+        expect(m.lateMs).toBeGreaterThan(11 * 1000);
+        expect(m.lateMs).toBeLessThan(12 * 1000);
         // a run on time says nothing
         await s.feed(0.2);
         await s.finish();

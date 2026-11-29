@@ -57,7 +57,7 @@ export class StemWorkerCore {
     private done = 0;
     /** the audio delay the listener hears, seconds (0: not told): the backlog a run can still deliver in time is bounded by it */
     private delayS = 0;
-    /** the compute time of the last runs, seconds (ComputeRuns of them): the part of the delay a run in flight takes is their median */
+    /** the compute time of the last runs, seconds (ComputeRuns of them): the part of the delay a run in flight takes is their (upper) median */
     private readonly computes: number[] = [];
     private computeS = 0;
     /** audio-context time just after the window's last sample */

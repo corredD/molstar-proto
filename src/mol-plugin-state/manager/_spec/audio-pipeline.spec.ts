@@ -617,7 +617,8 @@ describe('audio pipeline (offline, 16 ms frames at 48 kHz)', () => {
                     state.push(contextState); heard.push(manager.state.status.value.heardPlaying);
                     // the animation loop's tick runs before the element's queued pause event (the browser's order; headed and headless)
                     if (index === frameAt(8)) { manager.pause(); manager.tick(timeMs + 1); }
-                    // a play after it resumes the context (the element's play event)
+                    // the element's play event resumes the context (the helper keeps the element paused after a manager pause, so only the resume
+                    // is checked here, not that the line is heard again)
                     if (index === frameAt(13)) fire('play');
                 },
             });
