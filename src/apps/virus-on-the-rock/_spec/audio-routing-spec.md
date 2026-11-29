@@ -34,6 +34,12 @@ audio element ─► analyser (band envelopes, beat) ─► stems ─► router 
   breakdown); the first pulse after a gap snaps the phase; 15 s with no pulse lets the tempo go. They are mix sources: not
   heard while a stem speaker is on (rule 6). The camera step counts bars (a turn on the first beat of every 4th, read from the live tracker: the output latency early) while a tempo
   is locked, rises (every 16th) otherwise.
+- **Flux and percussive / harmonic sources** (flux-hpss, 2026-11-29). Three more sources from the reactor's spectrum, for music with no stems:
+  `Onset (flux)` (a max-filtered log-spectral flux, SuperFlux: a hit or a note onset, little on vibrato), `Percussive level` and
+  `Harmonic level` (a median across frequency and across time, FitzGerald; the soft mask splits each band, the level is the rms over
+  the bands). They are 0-1, ride the presented frame like the bands (heard-synced), are not stem sources (a stem solo mutes them as it
+  mutes the bands), and read 0 in silence. The time median looks back 150 ms (a frame count that follows the frame time, 9 frames at 60 fps), so the harmonic level lags ~75 ms. Additions: no
+  existing source moves. `audio-flux-hpss.ts`.
 - **Router**, per route:
   1. Raw source value.
   1b. Sources added by route-shaping (2026-11-29), all additions: `Pitch (dominant frequency)`: the loudest FFT bin's

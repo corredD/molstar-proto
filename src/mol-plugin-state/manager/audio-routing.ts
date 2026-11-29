@@ -46,6 +46,9 @@ export const AudioRouteSources = [
     ['songLoudnessSoft', 'Loudness (vs. the song, soft)'],
     ['sectionRise', 'Section (rise)'],
     ['sectionFall', 'Section (fall)'],
+    ['onsetFlux', 'Onset (flux)'],
+    ['percussive', 'Percussive level'],
+    ['harmonic', 'Harmonic level'],
 ] as const;
 export type AudioRouteSource = typeof AudioRouteSources[number][0];
 
@@ -261,6 +264,9 @@ export function getAudioRouteSourceValue(source: AudioRouteSource, frame: AudioR
         case 'barPhase': return tempo.bar;
         case 'dominantFrequency': return frame.dominantFrequency > PitchMinHz ? Math.min(1, Math.log2(frame.dominantFrequency / PitchMinHz) / PitchOctaves) : 0;
         case 'songLoudnessSoft': case 'sectionRise': case 'sectionFall': return frame.amplitude;
+        case 'onsetFlux': return frame.onsetFlux;
+        case 'percussive': return frame.percussive;
+        case 'harmonic': return frame.harmonic;
     }
 }
 

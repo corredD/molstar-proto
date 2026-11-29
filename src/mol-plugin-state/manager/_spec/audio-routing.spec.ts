@@ -381,7 +381,7 @@ describe('audio routing: react only to what you hear', () => {
     const routes = () => AudioRouteSources.map(([source], i) => createAudioRoute({
         enabled: true, source, mode: 'level', target: (['symAxis', 'wiggle', 'illumination', 'object', 'cameraZoom', 'cameraSpin'] as const)[i % 6], gain: 1, floor: 0, releaseMs: 0,
     }));
-    const frame = { ...EmptyFrame, amplitude: 0.5, dominantFrequency: 440, beatIntensity: 0.5, frequencyBands: { subBass: 0.5, bass: 0.5, lowMids: 0.5, mids: 0.5, highMids: 0.5, treble: 0.5 } };
+    const frame = { ...EmptyFrame, amplitude: 0.5, dominantFrequency: 440, beatIntensity: 0.5, onsetFlux: 0.5, percussive: 0.5, harmonic: 0.5, frequencyBands: { subBass: 0.5, bass: 0.5, lowMids: 0.5, mids: 0.5, highMids: 0.5, treble: 0.5 } };
     const tempo = { bpm: 120, confidence: 0.8, locked: true, lfo1: 0.5, lfo2: 0.5, lfo4: 0.5, bar: 0.5, bars: 0 };
     const valuesOf = (listen?: typeof none) => {
         const router = new AudioRouter();
@@ -398,7 +398,7 @@ describe('audio routing: react only to what you hear', () => {
         expect(routeSourceStem('stemBassNote')).toBe('bass');
         expect(routeSourceStem('stemOther')).toBe('other');
         expect(routeSourceStem('stemVocals')).toBe('vocals');
-        for (const s of ['beat', 'amplitude', 'songLoudness', 'subBass', 'bass', 'lowMids', 'mids', 'highMids', 'treble', 'midsTreble'] as const) expect(routeSourceStem(s)).toBeUndefined();
+        for (const s of ['beat', 'amplitude', 'songLoudness', 'subBass', 'bass', 'lowMids', 'mids', 'highMids', 'treble', 'midsTreble', 'onsetFlux', 'percussive', 'harmonic'] as const) expect(routeSourceStem(s)).toBeUndefined();
     });
 
     it('every stem source of the router is classed: a new stem source is not forgotten', () => {
