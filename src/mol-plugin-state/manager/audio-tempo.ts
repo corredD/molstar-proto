@@ -23,6 +23,12 @@ const AnalysisEveryS = 0.25;
 /** the least filled window the autocorrelation reads, and the least pulses in it for the tempo to move */
 const MinFilledBins = 300;
 const MinPulses = 6;
+/**
+ * the raw beat series is a thresholded flux of no fixed scale (a loud kick reads 0.03, music 0.1 at most): it is read
+ * against its own running peak, which falls back over this long, and at least PeakFloor
+ */
+const PeakDecayS = 3;
+const PeakFloor = 0.005;
 /** a pulse: the beat series rises over the high mark, and re-arms under the low one; none closer than the refractory */
 const PulseHigh = 0.5;
 const PulseLow = 0.25;
@@ -36,6 +42,15 @@ const PllGain = 0.3;
 /** the tempo follows a new estimate by this share, 1 when more than TempoJumpShare away */
 const TempoFollow = 0.3;
 const TempoJumpShare = 0.06;
+/**
+ * a lock needs the pulses to sit on the beat grid: AdherenceMin of the last ~10 pulses within OnGridWindow of a beat. The
+ * autocorrelation alone locks onto ragtime at 77, 116 and 156 BPM in turn (confidence 0.4-0.5 on each); on it the pulses
+ * sit on the grid 24-51 % of the time against 70-96 % on a steady kick (measured on the scorer's clips)
+ */
+const OnGridWindow = 0.15;
+const AdherenceFollow = 0.1;
+const AdherenceStart = 0.5;
+const AdherenceMin = 0.55;
 /** the harmonic at twice the lag counts this much in a lag's score (an octave down is not preferred to the beat) */
 const HarmonicWeight = 0.5;
 /** the shorter period wins when its autocorrelation is this share of the best lag's */
@@ -48,8 +63,10 @@ const MaxLag = Math.ceil(60 / TempoMinBpm / BinS) + 1;
 export type TempoValues = {
     /** 0 when no tempo is held */
     bpm: number,
-    /** 0-1 */
+    /** 0-1: how much of the beat series repeats at the tempo's period */
     confidence: number,
+    /** a steady tempo: confidence over TempoMinConfidence and the pulses on its grid; the sources read 0 and the status line hides the tempo otherwise */
+    locked: boolean,
     /** cosine of the phase, 1 on a beat: once, every 2 and every 4 beats */
     lfo1: number, lfo2: number, lfo4: number,
     /** sawtooth 0-1 over the 4 beats of a counted bar */
@@ -57,7 +74,7 @@ export type TempoValues = {
     /** the bars counted since the lock (a whole number), -1 without a lock */
     bars: number,
 };
-export const NoTempo: Readonly<TempoValues> = { bpm: 0, confidence: 0, lfo1: 0, lfo2: 0, lfo4: 0, bar: 0, bars: -1 };
+export const NoTempo: Readonly<TempoValues> = { bpm: 0, confidence: 0, locked: false, lfo1: 0, lfo2: 0, lfo4: 0, bar: 0, bars: -1 };
 
 export class TempoTracker {
     /** read after `update`; the same object always */
@@ -77,8 +94,11 @@ export class TempoTracker {
     private phased = false;
     private above = false;
     private lastPulseT = -1;
+    private peak = PeakFloor;
+    /** the share of recent pulses that fell on the beat grid (a running mean over ~10 pulses): a steady tempo with off-beat hits scores low */
+    private adherence = AdherenceStart;
 
-    /** `beat`: the detector's raw intensity this frame; `t`: the audio clock, s */
+    /** `beat`: the detector's raw intensity this frame (any scale: it is read against its running peak); `t`: the audio clock, s */
     update(beat: number, t: number) {
         if (!(t >= 0) || !Number.isFinite(beat)) return;
         if (this.lastT < 0) {
@@ -94,6 +114,8 @@ export class TempoTracker {
             return;
         }
         this.lastT = t;
+        this.peak = Math.max(beat, PeakFloor, this.peak * Math.exp(-dt / PeakDecayS));
+        beat = Math.min(1, Math.max(0, beat) / this.peak);
         // bins: the beat holds over the frame's span (a frame after a stall is not held across it)
         const bin = Math.floor(t / BinS);
         const v = dt > 0.25 ? 0 : beat;
@@ -122,6 +144,8 @@ export class TempoTracker {
         this.phased = false;
         this.above = false;
         this.lastPulseT = -1;
+        this.peak = PeakFloor;
+        this.adherence = AdherenceStart;
         this.write();
     }
 
@@ -141,6 +165,7 @@ export class TempoTracker {
             this.phased = true;
         } else {
             const err = this.beats - Math.round(this.beats);
+            this.adherence += ((Math.abs(err) < OnGridWindow ? 1 : 0) - this.adherence) * AdherenceFollow;
             if (Math.abs(err) < PllWindow) this.beats -= PllGain * err;
         }
     }
@@ -197,7 +222,10 @@ export class TempoTracker {
         const est = 60 / (lag * BinS);
         const had = this.bpm > 0;
         this.confidence = confidence;
-        this.bpm = !had || Math.abs(est - this.bpm) > TempoJumpShare * this.bpm ? est : this.bpm + (est - this.bpm) * TempoFollow;
+        const jumped = had && Math.abs(est - this.bpm) > TempoJumpShare * this.bpm;
+        this.bpm = !had || jumped ? est : this.bpm + (est - this.bpm) * TempoFollow;
+        // a new tempo: the beat grid is new, the next pulse snaps the phase and the adherence starts again
+        if (jumped) { this.phased = false; this.adherence = AdherenceStart; }
         if (!had && confidence >= TempoMinConfidence) this.place(t);
     }
 
@@ -205,6 +233,7 @@ export class TempoTracker {
     private place(t: number) {
         this.beats = 0;
         this.phased = false;
+        this.adherence = AdherenceStart;
         if (this.lastPulseT >= 0) {
             const elapsed = (t - this.lastPulseT) * this.bpm / 60;
             if (elapsed <= 2) {
@@ -218,13 +247,15 @@ export class TempoTracker {
         this.bpm = 0;
         this.confidence = 0;
         this.phased = false;
+        this.adherence = AdherenceStart;
     }
 
     private write() {
         const v = this.values;
         v.bpm = this.bpm;
         v.confidence = this.confidence;
-        if (this.bpm <= 0 || !this.phased || this.confidence < TempoMinConfidence) {
+        v.locked = this.bpm > 0 && this.phased && this.confidence >= TempoMinConfidence && this.adherence >= AdherenceMin;
+        if (!v.locked) {
             v.lfo1 = v.lfo2 = v.lfo4 = v.bar = 0;
             v.bars = -1;
             return;

@@ -88,7 +88,7 @@ describe('tempo tracker', () => {
             // each beat 0.5 s off by up to 30 %, at random: no tempo at all
             if (kick <= t) { beat = 1; period = 0.5 * (1 + 0.6 * (rand() - 0.5)); kick += period; }
             tr.update(beat, t);
-            if (t > 10) { n++; if (tr.values.lfo1 > 0 || tr.values.bar > 0) locked++; }
+            if (t > 10) { n++; if (tr.values.locked) locked++; }
         }
         expect(locked / n).toBeLessThan(0.2);
     });
