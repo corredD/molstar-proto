@@ -104,6 +104,11 @@ export type AudioReactiveStatus = {
      */
     heardPlaying: boolean,
     analysisBlocked: boolean,
+    /**
+     * whether the stem player has muted the mix as of what is heard now (output latency late, as `frame`): a stem is listened to and
+     * its first chunk is heard. Until then the mix is what is heard, whichever speakers are on: for what draws what is heard
+     */
+    mixMuted: boolean,
     sampleRate?: number,
     /** the audio analysis as heard now; the same object every emission (see above) */
     frame: Readonly<AudioReactiveFrame<DefaultAudioBandKey>>,
@@ -184,6 +189,7 @@ const InitialAudioReactiveStatus: AudioReactiveStatus = {
     playing: false,
     heardPlaying: false,
     analysisBlocked: false,
+    mixMuted: false,
     frame: EmptyAudioReactiveFrame,
     visualization: EmptyAudioReactiveVisualization,
     stems: ZeroStems,
@@ -323,6 +329,10 @@ export class AudioReactiveAnimationManager {
     private timeDomainData?: Float32Array<ArrayBuffer>;
     private frequencyDomainData?: Uint8Array<ArrayBuffer>;
     private silenceData?: Float32Array<ArrayBuffer>;
+    /** reads the stems as heard (the stem player's gains), for the bars and the waveform while the mix is muted */
+    private heardAnalyser?: AnalyserNode;
+    private heardTimeDomainData?: Float32Array<ArrayBuffer>;
+    private heardFrequencyDomainData?: Uint8Array<ArrayBuffer>;
     private readonly visualization = createAudioReactiveVisualizationFrame();
     private currentFrame = EmptyAudioReactiveFrame;
     private lastUiUpdateMs = 0;
@@ -594,6 +604,12 @@ export class AudioReactiveAnimationManager {
         this.timeDomainData = new Float32Array(this.analyser.fftSize);
         this.frequencyDomainData = new Uint8Array(this.analyser.frequencyBinCount);
         this.silenceData = new Float32Array(this.analyser.fftSize);
+        if (this.heardAnalyser) {
+            this.heardAnalyser.fftSize = this.analyser.fftSize;
+            this.heardAnalyser.smoothingTimeConstant = 0;
+            this.heardTimeDomainData = new Float32Array(this.heardAnalyser.fftSize);
+            this.heardFrequencyDomainData = new Uint8Array(this.heardAnalyser.frequencyBinCount);
+        }
     }
 
     setParams(values: Partial<AudioReactiveAnimationManagerValues>) {
@@ -617,6 +633,7 @@ export class AudioReactiveAnimationManager {
             playing: !!audio && !audio.paused && !audio.ended,
             heardPlaying: this.presented.playing,
             analysisBlocked: this.silenceWhilePlayingMs > 2000,
+            mixMuted: this.stemPlayer?.mutesMixAt(this.clockNow - this.clockLatency) === true,
             sampleRate: this.audioContext?.sampleRate,
             // what is heard now: the presented objects, the same every emission
             frame: this.presented.frame,
@@ -729,7 +746,9 @@ export class AudioReactiveAnimationManager {
             this.mixGain = ctx.createGain();
             this.delayNode.connect(this.mixGain);
             this.mixGain.connect(ctx.destination);
-            this.stemPlayer = new StemPlayer(ctx, ctx.destination, this.mixGain.gain, () => getAudioDelaySeconds(this.state.params.value));
+            // the stems also go to an analyser (silent: its sink): while the mix is muted the bars and the waveform read what is heard
+            const heardAnalyser = this.heardAnalyser = ctx.createAnalyser();
+            this.stemPlayer = new StemPlayer(ctx, ctx.destination, this.mixGain.gain, () => getAudioDelaySeconds(this.state.params.value), heardAnalyser);
             for (const s of StemNames) this.stemPlayer.setStem(s, this.state.stemListen.value[s]);
             this.analysisDelayNode = ctx.createDelay(30);
             this.analysisDelayNode.delayTime.value = this.getAnalysisDelaySeconds(ctx);
@@ -739,6 +758,7 @@ export class AudioReactiveAnimationManager {
             this.analysisDelayNode.connect(this.analyser);
             this.analyser.connect(this.analysisSink);
             this.analysisSink.connect(ctx.destination);
+            heardAnalyser.connect(this.analysisSink);
         }
         this.syncAnalyserConfig();
         this.syncStems();
@@ -1041,7 +1061,18 @@ export class AudioReactiveAnimationManager {
                 this.currentFrame = this.reactor.analyze(this.timeDomainData, sampleRate, dtMs);
             }
             this.updateStems(dtMs, !(stemLeadS > 0 ? this.heardAt(playing, stemLeadS) : heard), delayS, stemLeadS, heard);
-            this.router.update(this.state.routes.value, this.currentFrame, this.currentStems, dtMs, heard, this.stemEvents);
+            // while the stem player has muted the mix, the routes follow the stems heard (the others rest) and the bars and the waveform
+            // are read from them; at the click, until the first chunk, the mix is heard
+            const mixMuted = this.stemPlayer?.mutesMixAt(this.clockNow) === true;
+            const listen = mixMuted ? this.state.stemListen.value : undefined;
+            if (mixMuted && analysed && this.heardAnalyser && this.heardTimeDomainData && this.heardFrequencyDomainData) {
+                this.heardAnalyser.getFloatTimeDomainData(this.heardTimeDomainData);
+                this.heardAnalyser.getByteFrequencyData(this.heardFrequencyDomainData);
+                writeWaveformSamples(this.heardTimeDomainData, this.visualization.waveform);
+                writeSpectrumSamples(this.heardFrequencyDomainData, this.visualization.spectrum);
+            }
+            // the stems not separated for what is heard (the model behind, a hole) are the muted mix's band stand-ins: silence is heard, so they read 0
+            this.router.update(this.state.routes.value, this.currentFrame, listen && !this.stemsSeparated ? ZeroStems : this.currentStems, dtMs, heard, this.stemEvents, listen);
         } catch (e) {
             error = `${e}`;
         }
@@ -1059,6 +1090,7 @@ export class AudioReactiveAnimationManager {
         this.delayNode?.disconnect();
         this.analysisDelayNode?.disconnect();
         this.analyser?.disconnect();
+        this.heardAnalyser?.disconnect();
         this.analysisSink?.disconnect();
         this.audioContext?.close();
         this.state.audioPlayer.complete();
