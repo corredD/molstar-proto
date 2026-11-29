@@ -34,6 +34,7 @@ import { areAnimationPropsEqual, type AnimationProps, type ObjectTransformModeNa
 import { RandomStructurePdbIds } from './random-structures';
 import { feedSongDetector, IcyTitleReader, SongChangeDetector, type SongChangeReason } from './song-change';
 import { BeatCycle } from './beat-cycle';
+import { clearScene } from './clear-scene';
 import { BackgroundBaseColor, CpuChannels, type CpuChannelTarget } from './cpu-channels';
 import { createCanvas3DChannelTarget } from './canvas3d-channel-target';
 import { patchIfChanged } from './state-patch';
@@ -1128,6 +1129,22 @@ export class VirusOnTheRockApp {
         await this.pruneDataWithoutStructures();
         await this.syncSelectedStructure();
         await this.resetCamera();
+    }
+
+    /**
+     * Every structure gone, and the downloads under them: the audio, the routes and the preset stay, so the song goes
+     * on. Why: each PDB id from the loader stacks on the grid, and many of them exhaust the GPU's buffers.
+     */
+    clearScene() {
+        return clearScene({
+            stopRandomPerSong: () => this.setRandomPerSong(false),
+            cancelSync: () => { this.syncToken += 1; },
+            // every structure of the hierarchy, the cellPACK assemblies the parts are cut from too
+            structureRefs: () => this.viewer.plugin.managers.structure.hierarchy.current.structures.map(structure => structure.cell.transform.ref),
+            removeStructures: refs => this.removeStructures(refs),
+            pruneData: () => this.pruneDataWithoutStructures(),
+            restoreMode: () => this.restoreModeAfterMesoscale(),
+        });
     }
 
     /** the downloads left with no structure under them: their parsed file is the bulk of a mesoscale example */
