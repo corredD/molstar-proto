@@ -11,7 +11,7 @@ import { useBehavior } from '../../../mol-plugin-ui/hooks/use-behavior';
 import { getAudioRouteSourceLabel, getAudioRouteTargetLabel, type AudioRoute } from '../../../mol-plugin-state/manager/audio-routing';
 import { type AudioReactiveStatus } from '../../../mol-plugin-state/manager/audio-reactive-animation';
 import type { VirusOnTheRockApp } from '../app';
-import { isRouteHeard } from './wave-lines';
+import { heardRoutes } from './wave-lines';
 
 function clamp(value: number, min: number, max: number) {
     return Math.min(max, Math.max(min, value));
@@ -146,7 +146,7 @@ export function AudioVisualizerOverlay(props: {
     }
     const routeLines: { id: number, path: string, color: string, label: string, labelX: number, labelY: number }[] = [];
     if (props.showWaveformLine) {
-        const enabled = (routes ?? []).filter(r => r.enabled && isRouteHeard(r.source, listen));
+        const enabled = heardRoutes(routes, listen);
         const x0 = width * 0.08, x1 = width * 0.9;
         enabled.forEach((route, k) => {
             const h = historyRef.current.values.get(route.id);

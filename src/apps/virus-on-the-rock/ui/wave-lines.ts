@@ -30,3 +30,8 @@ export function isRouteHeard(source: AudioRoute['source'], listen: Readonly<Reco
     const stem = routeSourceStem(source);
     return stem !== undefined && listen[stem];
 }
+
+/** the routes whose wave is drawn: the enabled ones, and while a stem is listened to only those of the stems on */
+export function heardRoutes<R extends Pick<AudioRoute, 'enabled' | 'source'>>(routes: readonly R[] | undefined, listen: Readonly<Record<StemName, boolean>>): R[] {
+    return (routes ?? []).filter(r => r.enabled && isRouteHeard(r.source, listen));
+}
