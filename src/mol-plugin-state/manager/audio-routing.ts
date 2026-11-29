@@ -166,7 +166,7 @@ export function createAudioRoute(route: Omit<AudioRoute, 'id' | 'affect' | 'curv
  * The starting routes: drums and bass explode the capsid along its symmetry axes, the rest of the band wiggles the
  * atoms, the voice lights it. With stem events (a model that keeps up) the kicks and bass notes hit the axes and the
  * drums and bass levels stand in only without them (lane stem-events: on angine.mp3 the axes rest between kicks, 0.25 of
- * the peak against 0.73)
+ * the peak against 0.73). With no stem model the drums route reads the flux onset (noStemsSource)
  */
 export function getDefaultAudioRoutes(): AudioRoute[] {
     return [

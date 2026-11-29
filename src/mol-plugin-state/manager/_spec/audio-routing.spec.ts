@@ -6,6 +6,7 @@
 
 import { SortedArray } from '../../../mol-data/int';
 import { groupSpanInElements } from '../../helpers/audio-affect';
+import { AudioReactiveAnimationManager } from '../audio-reactive-animation';
 import { createEmptyAudioReactiveFrame, DefaultAudioBandDefinitions } from '../audio-reactor';
 import { applyAudioRouteCurve, AudioRouteSources, isRouteHeard, routeSourceStem, AudioRestCutoff, clampAudioRouteThreshold, AudioRouter, AudioScopeKinds, createAudioRoute, draftsFromRoutes, isStemEventSource, maxScopeLevel, NoStemEvents, parseAudioRouting, routesFromDrafts, sameAudioAffect, serializeAudioRouting, StemEventValues } from '../audio-routing';
 
@@ -515,6 +516,17 @@ describe('audio routing: a route\'s source when no stem model runs', () => {
         const old = parseAudioRouting(JSON.stringify({ routes: [{ source: 'stemBass', mode: 'level', target: 'symAxis' }, { source: 'stemBass', mode: 'level', target: 'symAxis', noStemsSource: 'nope' }] }));
         expect(old![0].routes[0].noStemsSource).toBeUndefined();
         expect(old![0].routes[1].noStemsSource).toBeUndefined();
+    });
+
+    it('the manager\'s updateRoute sets and clears it, and the router gets it', () => {
+        const manager = new AudioReactiveAnimationManager({} as ConstructorParameters<typeof AudioReactiveAnimationManager>[0]);
+        const r = mk();
+        manager.setRoutes([r]);
+        manager.updateRoute(r.id, { noStemsSource: 'beat' });
+        expect(manager.state.routes.value[0].noStemsSource).toBe('beat');
+        manager.updateRoute(r.id, { noStemsSource: undefined });
+        expect(manager.state.routes.value[0].noStemsSource).toBeUndefined();
+        expect(draftsFromRoutes(manager.state.routes.value)[0]).not.toHaveProperty('noStemsSource');
     });
 
     it('a route that listens to stems (the mix muted) keeps its own source', () => {

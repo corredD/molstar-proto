@@ -1349,6 +1349,10 @@ describe('audio pipeline (offline, 16 ms frames at 48 kHz)', () => {
             const without = runAudioPipeline(kick, plain, model);
             expect(Array.from(withField.drives.symAxis)).toEqual(Array.from(without.drives.symAxis));
             expect(Math.max(...withField.drives.symAxis)).toBeGreaterThan(1);
+            // a model not ready (loading, warming up, failed) is no model: the route reads the flux; running, its own source
+            const state = (stemState: 'loading' | 'warming' | 'running' | 'error') => runAudioPipeline(kick, getDefaultAudioRoutes(), { ...model, stemState }).drives.symAxis;
+            for (const s of ['loading', 'warming', 'error'] as const) expect(Array.from(state(s))).not.toEqual(Array.from(without.drives.symAxis));
+            expect(Array.from(state('running'))).toEqual(Array.from(without.drives.symAxis));
             // no model: the field acts (the trace differs from the route reading its own source)
             const off = runAudioPipeline(kick, getDefaultAudioRoutes(), { analysis: burst, durationS: 6 });
             const offPlain = runAudioPipeline(kick, plain, { analysis: burst, durationS: 6 });

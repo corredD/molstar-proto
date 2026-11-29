@@ -51,6 +51,8 @@ export type AudioPipelineOptions = {
     lookaheadTrimMs?: number,
     /** with stemDelayS: the stem model the params name (default: the first, spleeter); its timeline lead applies */
     stemModel?: StemModelId,
+    /** with stemDelayS: the separator's reported state (default: off, as before its first report) */
+    stemState?: 'off' | 'loading' | 'warming' | 'running' | 'error',
     /** with stemDelayS: what the stub separator's sample returns (undefined, the default: it separates nothing) */
     stemSample?: (time: number, dtMs: number, attackMs: number, releaseMs: number) => StemLevels | undefined,
     /**
@@ -213,6 +215,7 @@ export function runAudioPipeline(signal: AudioSignal, routes: readonly AudioRout
             sampleEvents: events.sampleEvents.bind(events),
             skipEvents: events.skipEvents.bind(events),
         };
+        if (opts.stemState) (manager as unknown as { stemStatus: unknown }).stemStatus = { state: opts.stemState };
         stemParams = { ...stemParams, stemModel: opts.stemModel ?? Object.keys(StemModels)[0] as StemModelId, stemDelaySeconds: opts.stemDelayS };
     }
     // setParams sizes the analyser (fftSize) and the manager's buffers from the reactor's parameters (and sets the delay)

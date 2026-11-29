@@ -916,7 +916,7 @@ export class AudioReactiveAnimationManager {
         this.updateStatus(void 0, true);
     }
 
-    /** a stem model runs: not off, and not still loading, warming up or failed (a fake or a first status counts as running) */
+    /** a stem model runs: one is chosen and the separator is not loading, warming up or failed (a status still off is the moment before the separator reports: the model counts) */
     private hasStemModel() {
         if (this.state.params.value.stemModel === 'off') return false;
         const st = this.stemStatus.state;
