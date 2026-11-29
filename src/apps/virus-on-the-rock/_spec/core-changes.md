@@ -213,6 +213,8 @@ past its end once live; an epoch sent with load and reset and echoed on `'stems'
 - **`mesoscale-part.ts`** (untracked, wip): membrane / surface / interior / other, the `mesoscale-base` tag. Imported by
   `app.tsx`, `audio-affect.ts`, `assembly-symmetry-axis.ts`: **must be committed with them**.
 
+- **A route's source with no stem model** (no-stems-source, 2026-11-29; commits of their own, no app hunks): `audio-routing.ts`: `AudioRoute.noStemsSource` (optional, saved and loaded, left out when unset), `AudioRouter.update`'s last argument `stemModel` (default true: every existing caller reads as before), `RouteState.source`; Burst's drums route gets `noStemsSource: 'onsetFlux'`. `audio-reactive-animation.ts`: `hasStemModel()` (not off, not loading, warming or failed) passed to the router. `_spec/audio-pipeline.spec.ts`: four goldens re-recorded (burst kick, bass, song, drums-only kick: no model). *votr only*.
+
 ## repr
 
 - **`audio-affect-binding.ts`**, `units-visual.ts:60`, `complex-visual.ts:58`: each visual's structure and group for

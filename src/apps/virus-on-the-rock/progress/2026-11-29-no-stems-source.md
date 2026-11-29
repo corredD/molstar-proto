@@ -44,10 +44,31 @@ first; one headed check at the end, close Chrome after. Never touch 1338 or `~/m
 
 ## Built
 
+- `AudioRoute.noStemsSource` (optional): the router reads it in place of the route's source while its `stemModel` argument
+  (last, default true) is false and no stem is listened to; saved and loaded, left out when unset, an unknown source dropped.
+- The manager passes `hasStemModel()` (model not off, not loading / warming / failed) once per tick.
+- Burst's drums route: `noStemsSource: 'onsetFlux'`. Four goldens re-recorded.
+- The route editor's "No stems:" select (same / every source), in its own row.
+- Specs: audio-routing-spec, features, ui, core-changes.
+
 ## Decided
+
+- **Model signal** (advisor): `stemModel !== 'off'` and status not loading / warming / error, not the per-frame
+  `stemsSeparated`: a model behind keeps its own source (else the source would flip frame to frame with holes).
+- **Mode stays Hits** (coordinator's brief, scorer): the flux variants in `/tmp/votr-presets-clips/flux-variants.txt`:
+  Onset(flux) in Hits 67/26 on angine, Level 58/8 and lower on four of five clips.
+- Listening to stems (mix muted) keeps the own source: a stem player means a model runs.
+- A reset of the route's previous value when the read source changes: no spurious hit when the model comes or goes.
 
 ## Learned
 
+- Only 4 goldens move, not the 12 the flux-hpss lane counted: those counted the Level swap of the source for every run.
+- Burst's route set is `getDefaultAudioRoutes` (audio-routing.ts), not the presets file; the Defaults button and
+  `drumsOnly()` get the field too.
+- The scorer needed no change: its no-stems runs go through the manager with the model off.
+
 ## Size
+
+About 45 production lines (routing 30, manager 8, UI 9), against ~40.
 
 ## Review

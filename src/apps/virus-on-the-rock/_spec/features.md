@@ -95,6 +95,7 @@ References are `file › symbol`, the file relative to `src/apps/virus-on-the-ro
 | --- | --- | --- | --- |
 | A route | enabled, source, mode (Level / Hits), curve (Linear / Log / Exp, wip), target, gain, floor, attack, release, Hit threshold, Stand-in, Who | Tested | audio-routing.ts › AudioRoute |
 | Hit threshold | the source at or under it reads 0, above it (x − t) / (1 − t); 0 by default | Tested | audio-routing.spec.ts › stem events |
+| No stems source | a route reads another source while no stem model runs (separation off, or the model not ready); a model running keeps its own; Burst's drums route reads Onset (flux) | Tested | audio-routing.spec.ts, audio-pipeline.spec.ts › Burst |
 | Stand-in | the route rests while stem events arrive, acts again when they stop; Drums & Bass Burst's drums and bass routes | Tested | audio-routing.spec.ts, audio-pipeline.spec.ts › stem events |
 | Route math | floor + gain × curve(input); rise at once, fall over release; duck; sum per channel, cap 40 | Tested (curve, duck, slots, cap on parse), Measured (gain, sync); release not tested | audio-routing.ts:180-243 |
 | Hits mode | the rise over its own 3 s running peak; on an event source (stem events) the event's strength, as Level | Built (bands), Tested (events) | bands: no test; events: audio-routing.spec.ts › stem events |
