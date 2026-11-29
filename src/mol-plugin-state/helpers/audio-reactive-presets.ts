@@ -569,7 +569,7 @@ export const AudioReactivePresetDefinitions: readonly AudioReactivePresetDefinit
     {
         name: 'phrase-tour',
         label: 'Phrase Tour',
-        description: 'The camera leads: it turns with the mids and treble, zooms with the mids, and turns an eighth of a turn at each section (the music getting louder than it has been for a few seconds: a build or a drop) and rests between; the hues turn with the mids and treble, and once more through each section; the kick and the beat burst the symmetry axes; the mids and treble shimmer the atoms.',
+        description: 'The camera leads: it turns with the mids and treble, zooms with the mids, and turns an eighth of a turn at each section (the last 1.5 s louder than the last 12 s: a build or a drop) and rests between; the hues turn with the mids and treble, and once more through each section; the kick and the beat burst the symmetry axes; the mids and treble shimmer the atoms.',
         analysis: BurstAnalysis,
         animation: BurstMotion,
         routes: () => [
@@ -609,7 +609,7 @@ export const AudioReactivePresetDefinitions: readonly AudioReactivePresetDefinit
         routes: () => [
             /** Synesthesia: level for the sustained, hits for the accent, a clock that runs faster when loud (https://app.synesthesia.live/docs/ssf/audio_uniforms.html, seen 2026-11-28); the camera spin is that clock */
             createAudioRoute({ enabled: true, source: 'midsTreble', mode: 'level', curve: 'log', target: 'instanceWave', gain: 4, floor: 0, releaseMs: 600 }),
-            /** the hue follows the melody: the pitch reads 0.2 an octave, so a gain of 2.5 turns the hue half a turn an octave; it glides up over 250 ms and down over 800 */
+            /** the hue follows the melody: the pitch reads 0.2 an octave, so a gain of 2.5 is 0.5 drive an octave, an eighth of a turn (the hue is a quarter turn per unit of drive, less per 20 Å cell); it glides up over 250 ms and down over 800 */
             createAudioRoute({ enabled: true, source: 'dominantFrequency', mode: 'level', target: 'colorSpectrum', gain: 2.5, floor: 0, releaseMs: 800, attackMs: 250 }),
             ...hitRoutes('instanceNormal', 2, 250),
             createAudioRoute({ enabled: true, source: 'stemVocals', mode: 'level', target: 'illumination', gain: 0.6, floor: 0, releaseMs: 400 }),

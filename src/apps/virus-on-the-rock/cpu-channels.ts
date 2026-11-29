@@ -28,7 +28,6 @@ const CameraRockPeriodSeconds = 4;
 const CameraStepEvery = 16;
 const CameraStepRadians = Math.PI / 4;
 const CameraStepSeconds = 1.6;
-/** Camera step (every rise): the same turn on every rise of its route, for a route that rises once per section */
 /**
  * The background flash: the share of the way to BackgroundFlashColor per unit of drive, at most BackgroundFlashMax.
  * Photosensitivity: no more than three flashes a second (WCAG 2.3.1, "Three Flashes or Below Threshold"), so a new
@@ -159,6 +158,7 @@ export class CpuChannels {
     private readonly cameraPosition = Vec3();
 
     private readonly cameraStepRises = new RiseTrigger();
+    /** Camera step (every rise): the same turn on every rise of its route, for a route that rises once per section */
     private readonly cameraStepEachRises = new RiseTrigger();
     private cameraStepCount = 0;
     /** the turn still to make and how long it has left */
