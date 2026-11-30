@@ -12,6 +12,7 @@ export default defineConfig([{
         "lib/*",
         "eslint.config.mjs",
         "build.mjs",
+        ".storybook/**",
     ]
 },{
     languageOptions: {
@@ -107,5 +108,10 @@ export default defineConfig([{
         }],
         "@typescript-eslint/prefer-namespace-keyword": "warn",
         "@typescript-eslint/semi": ["off", null],
+    },
+}, {
+    files: ["**/*.stories.tsx"],
+    rules: {
+        "no-restricted-syntax": "off",
     },
 }]);

@@ -26,7 +26,7 @@
         "types": ["webxr", "node"]
     },
     "include": [ "src/**/*" ],
-    "exclude": [ "src/**/_spec/*" ],
+    "exclude": [ "src/**/_spec/*", "src/**/*.stories.tsx", "src/**/storybook/**/*" ],
     "tsc-alias": {
         "resolveFullPaths": true,
         "verbose": true
