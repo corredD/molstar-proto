@@ -128,11 +128,13 @@ export function createResources(gl: GLRenderingContext, state: WebGLState, stats
             return hashFnv32a(array).toString();
         },
         (props: ProgramProps) => {
-            const program = createProgram(gl, state, extensions, parameters, getShader, props);
+            // the wrapped program is the one the cache hands to the delete callback below: keep that one pending, or a
+            // program destroyed before it finished compiling stays pending and draws wait on it forever
+            const program = wrap('program', createProgram(gl, state, extensions, parameters, getShader, props));
             if (program.variant !== 'compute') {
                 pendingPrograms.add(program);
             }
-            return wrap('program', program);
+            return program;
         },
         (program: Program) => {
             pendingPrograms.delete(program);

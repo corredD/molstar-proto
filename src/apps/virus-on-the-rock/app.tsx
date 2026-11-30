@@ -9,6 +9,8 @@ import { createRoot, Root } from 'react-dom/client';
 import { BehaviorSubject, Subscription } from 'rxjs';
 import { AssemblySymmetryData, AssemblySymmetryDataProvider, AssemblySymmetryProvider } from '../../extensions/assembly-symmetry/prop';
 import { getAssemblySymmetryConfig, tryCreateAssemblySymmetry } from '../../extensions/assembly-symmetry/behavior';
+import { Sphere3D } from '../../mol-math/geometry/primitives/sphere3d';
+import { now } from '../../mol-util/now';
 import { Vec3 } from '../../mol-math/linear-algebra/3d/vec3';
 import { setSubtreeVisibility } from '../../mol-plugin/behavior/static/state';
 import { Task } from '../../mol-task';
@@ -39,6 +41,7 @@ import { BackgroundBaseColor, CpuChannels, type CpuChannelTarget } from './cpu-c
 import { createCanvas3DChannelTarget } from './canvas3d-channel-target';
 import { patchIfChanged } from './state-patch';
 import { AudioUrlPresets, DefaultAudioFallbackLabel, DefaultAudioFallbackUrl, DefaultAudioLabel, DefaultAudioSync, DefaultAudioUrl, DefaultEffectKnobs, DefaultPdbId, DefaultPresetName, DefaultRoutingDrafts, DefaultRoutingName, FrameRadiusPadding, LargeStructureElementThreshold, LargeStructureLodLevels, MesoscaleExample, MesoscaleExamples, NearClipAfterCameraReset, RepresentationMode, getBlobSurfaceTypeParams, getDefaultMultiScaleOcclusionProps, getPetworldGroups, getSpacefillTypeParams } from './catalog';
+import { getClipPlaneProps, sameClip, type ClipPlane } from './clip-plane';
 import { AxisCycleTarget, LoadedEntry, VirusOnTheRockState, createInitialState, getAssemblyOrderFromCycleTarget, getAxisAnimationPatch, getAxisOptions, getDefaultCycleTargets, getEnabledCycleOptions, getLocalAxisFromCycleTarget, getMotionTargetState, getPresetAnimationPatch, isLocalCycleTarget, sanitizeCycleTargets } from './state';
 import { createRouteMotionsFollower } from './route-motions';
 import { VirusOnTheRockControls } from './ui/controls';
@@ -1075,6 +1078,13 @@ export class VirusOnTheRockApp {
         const cells = plugin.state.data.selectQ(q => q.ofType(PluginStateObject.Molecule.Structure.Representation3D));
         if (cells.length === 0) return;
 
+        const clip = getClipPlaneProps(this.state.value.clipPlane, this.getSceneSphere());
+        // the component manager writes its own clip on every representation it updates (updateReprParams): give it the
+        // plane, or its next update puts the old one back; the loop below covers representations it does not manage
+        const components = plugin.managers.structure.component;
+        if (!sameClip(components.state.options.clipObjects, clip)) {
+            await components.setOptions({ ...components.state.options, clipObjects: clip });
+        }
         const update = plugin.state.data.build();
         for (const cell of cells) {
             const ref = cell.transform.ref;
@@ -1085,17 +1095,63 @@ export class VirusOnTheRockApp {
                 if (!old?.type) return;
                 // idempotent: re-applying the current mode must not rebuild the geometry
                 if (mode === 'blob-surface') {
-                    if (old.type.name === 'blob-surface') return;
-                    if (committedType?.name !== 'blob-surface') this.spacefillTypeCache.set(ref, committedType);
-                    old.type = getBlobSurfaceTypeParams();
-                } else {
-                    if (old.type.name !== 'blob-surface') return;
+                    if (old.type.name !== 'blob-surface') {
+                        if (committedType?.name !== 'blob-surface') this.spacefillTypeCache.set(ref, committedType);
+                        old.type = getBlobSurfaceTypeParams();
+                    }
+                } else if (old.type.name === 'blob-surface') {
                     old.type = this.spacefillTypeCache.get(ref) ?? getSpacefillTypeParams();
                 }
+                // the Clipping card's plane, after the swap (the cached spacefill params carry the clip of their time);
+                // written only when it differs, as a commit here re-enters the structure sync
+                if (old.type.params && !sameClip(old.type.params.clip, clip)) old.type.params.clip = clip;
             });
         }
         await update.commit();
     }
+
+    /** the scene's bounding sphere from the structures themselves (the canvas's can lag a load by a frame) */
+    private getSceneSphere(): Sphere3D {
+        const plugin = this.viewer.plugin;
+        const out = Sphere3D();
+        let first = true;
+        for (const s of plugin.managers.structure.hierarchy.current.structures) {
+            const sphere = s.cell.obj?.data.boundary.sphere;
+            if (!sphere) continue;
+            if (first) Sphere3D.copy(out, sphere);
+            else Sphere3D.expandBySphere(out, out, sphere);
+            first = false;
+        }
+        return first && plugin.canvas3d ? Sphere3D.clone(plugin.canvas3d.boundingSphere) : out;
+    }
+
+    /** the Clipping card's plane: every representation gets it (and every one loaded later, through the structure sync) */
+    async setClipPlane(patch: Partial<ClipPlane>) {
+        this.patchState({ clipPlane: { ...this.state.value.clipPlane, ...patch } });
+        // a slider drag sends many: one commit at a time, the last one reads the latest plane
+        if (this.clipPlaneApplying) {
+            this.clipPlaneAgain = true;
+            return this.clipPlaneApplying;
+        }
+        const run = async () => {
+            try {
+                do {
+                    this.clipPlaneAgain = false;
+                    await this.setRepresentationMode(this.state.value.representationMode);
+                    // turning the plane on or off changes the shaders: the canvas then waits for the new programs, and the
+                    // background compile was seen never to report done (headless Chromium, Metal), so no frame came again;
+                    // one synchronous frame finalizes them (a few hundred ms the first time, cached after)
+                    this.viewer.plugin.canvas3d?.tick(now(), { isSynchronous: true });
+                } while (this.clipPlaneAgain);
+            } finally {
+                this.clipPlaneApplying = void 0;
+            }
+        };
+        this.clipPlaneApplying = run();
+        return this.clipPlaneApplying;
+    }
+    private clipPlaneApplying?: Promise<void>;
+    private clipPlaneAgain = false;
 
     private spacefillTypeCache = new Map<string, any>();
 

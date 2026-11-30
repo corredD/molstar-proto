@@ -449,7 +449,7 @@ export function PerformHud({ app }: { app: VirusOnTheRockApp }) {
                 >
                     <StemSeparationCard app={app} />
                 </Fold>
-                <Fold title='Clip Reactivity' open={fold.clip} onToggle={() => setFold(current => ({ ...current, clip: !current.clip }))}>
+                <Fold title='Clipping' open={fold.clip} onToggle={() => setFold(current => ({ ...current, clip: !current.clip }))}>
                     <ClipReactivityCard app={app} />
                 </Fold>
                 <Fold title='Prominence' open={fold.prominence} onToggle={() => setFold(current => ({ ...current, prominence: !current.prominence }))}>

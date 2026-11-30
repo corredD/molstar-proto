@@ -386,6 +386,36 @@ describe('cpu channels', () => {
             expect(Array.from(ro.values.uClipObjectPosition.ref.value)).toEqual([1, 2, 3, 0, 0, 0]);
         });
 
+        it('takes a clip object the app changed while it runs as the new base (the clip plane card moved the plane)', () => {
+            const { target, drives, clip, frames } = setup();
+            const ro = clipObject();
+            target.objects = [ro];
+            clip.enabled = true;
+            drives.clipPosition = 1;
+            frames(1);
+            // a representation update writes fresh arrays (geometry/base.ts updateValues)
+            ValueCell.update(ro.values.uClipObjectPosition, new Float32Array([5, 6, 7, 0, 0, 0]));
+            ValueCell.update(ro.values.uClipObjectScale, new Float32Array([1, 1, 1, 2, 2, 2]));
+            frames(1);
+            expect(Array.from(ro.values.uClipObjectPosition.ref.value)).toEqual([5, 56, 7, 0, 0, 0]);
+            drives.clipPosition = 0;
+            frames(1);
+            expect(Array.from(ro.values.uClipObjectPosition.ref.value)).toEqual([5, 6, 7, 0, 0, 0]);
+        });
+
+        it('keeps a clip object the app changed when turned off, rather than putting back the old one', () => {
+            const { target, drives, clip, channels, frames } = setup();
+            const ro = clipObject();
+            target.objects = [ro];
+            clip.enabled = true;
+            drives.clipPosition = 1;
+            frames(1);
+            ValueCell.update(ro.values.uClipObjectPosition, new Float32Array([5, 6, 7, 0, 0, 0]));
+            clip.enabled = false;
+            channels.setClipEnabled(false);
+            expect(Array.from(ro.values.uClipObjectPosition.ref.value)).toEqual([5, 6, 7, 0, 0, 0]);
+        });
+
         it('after a frame that threw while writing back, writes the base values back on the next one', () => {
             const { target, drives, clip, channels, frames } = setup();
             const ro = clipObject();

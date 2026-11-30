@@ -11,6 +11,7 @@ import { AudioReactiveAnimationManagerValues } from '../../mol-plugin-state/mana
 import { AudioReactiveAssemblyAxisOrder } from '../../mol-plugin-state/helpers/assembly-symmetry-axis';
 import { type AnimationProps, type ObjectTransformModeName, type TumbleAxisName, type TumbleAxisSourceName } from '../../mol-geo/geometry/animation';
 import { DefaultPresetName, DefaultRepresentationMode, RepresentationMode } from './catalog';
+import { DefaultClipPlane, type ClipPlane } from './clip-plane';
 
 export type AxisOption = {
     value: AudioReactiveAssemblyAxisOrder,
@@ -53,6 +54,8 @@ export type VirusOnTheRockState = {
     objectTransformMode: ObjectTransformModeName,
     lodScaleEnabled: boolean,
     representationMode: RepresentationMode,
+    /** the clip plane of the Clipping card, at the instance level */
+    clipPlane: ClipPlane,
     audioClipEnabled: boolean,
     audioClipScale: number,
     showHistogramBars: boolean,
@@ -228,6 +231,7 @@ export function createInitialState(params: AudioReactiveAnimationManagerValues, 
         ...getMotionTargetState(animation),
         lodScaleEnabled: params.lodScaleEnabled,
         representationMode: DefaultRepresentationMode,
+        clipPlane: DefaultClipPlane,
         audioClipEnabled: false,
         audioClipScale: 1,
         showHistogramBars: true,
