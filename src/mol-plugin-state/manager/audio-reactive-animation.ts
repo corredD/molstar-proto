@@ -633,14 +633,16 @@ export class AudioReactiveAnimationManager {
             this.analyser.fftSize = analyserFftSize;
         }
         this.analyser.smoothingTimeConstant = 0;
-        this.timeDomainData = new Float32Array(this.analyser.fftSize);
-        this.frequencyDomainData = new Uint8Array(this.analyser.frequencyBinCount);
-        this.silenceData = new Float32Array(this.analyser.fftSize);
+        // re-sent on every axis-cycle step and slider move: keep the buffers when the size holds
+        const n = this.analyser.fftSize, bins = this.analyser.frequencyBinCount;
+        if (this.timeDomainData?.length !== n) this.timeDomainData = new Float32Array(n);
+        if (this.frequencyDomainData?.length !== bins) this.frequencyDomainData = new Uint8Array(bins);
+        if (this.silenceData?.length !== n) this.silenceData = new Float32Array(n);
         if (this.heardAnalyser) {
-            this.heardAnalyser.fftSize = this.analyser.fftSize;
+            if (this.heardAnalyser.fftSize !== n) this.heardAnalyser.fftSize = n;
             this.heardAnalyser.smoothingTimeConstant = 0;
-            this.heardTimeDomainData = new Float32Array(this.heardAnalyser.fftSize);
-            this.heardFrequencyDomainData = new Uint8Array(this.heardAnalyser.frequencyBinCount);
+            if (this.heardTimeDomainData?.length !== n) this.heardTimeDomainData = new Float32Array(n);
+            if (this.heardFrequencyDomainData?.length !== bins) this.heardFrequencyDomainData = new Uint8Array(bins);
         }
     }
 

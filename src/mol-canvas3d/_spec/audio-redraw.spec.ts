@@ -66,4 +66,18 @@ describe('AudioRedrawTracker', () => {
         const t = new AudioRedrawTracker();
         expect(run(t, [0.5, 0.5, 0.5, 0, 0].map(wave => frame({ wave })))).toEqual([true, true, true, true, false]);
     });
+
+    it('a global motion drive renders every frame while above 0, then once on the drop', () => {
+        for (const key of ['driveSymAxis', 'driveInstanceRandom', 'driveInstanceAxis', 'driveInstanceNormal', 'driveWiggle', 'driveObject'] as const) {
+            const t = new AudioRedrawTracker();
+            expect(run(t, [0.5, 0.5, 0, 0].map(d => ({ ...frame(), [key]: d })))).toEqual([true, true, true, false]);
+        }
+    });
+
+    it('a drive decaying below 1e-6 (a denormal tail) counts as rest', () => {
+        const t = new AudioRedrawTracker();
+        expect(run(t, [0.5, 1e-7, 4e-323, 1e-9].map(d => ({ ...frame(), driveWiggle: d })))).toEqual([true, true, false, false]);
+        const w = new AudioRedrawTracker();
+        expect(run(w, [0.5, 1e-7, 1e-9].map(wave => frame({ wave })))).toEqual([true, true, false]);
+    });
 });

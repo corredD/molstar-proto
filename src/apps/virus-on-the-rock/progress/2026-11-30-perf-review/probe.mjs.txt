@@ -1,0 +1,48 @@
+// usage: node probe.mjs <port> <label>
+// Loads VotR (default scene: Machinery of Life), then measures draws/s and frame intervals paused and playing.
+import { createRequire } from 'module';
+const require = createRequire('/Users/ludovicautin/meso-dev-lanes/planar-lens/node_modules/.pnpm/playwright@1.63.0/node_modules/playwright/index.js');
+const { chromium } = require('/Users/ludovicautin/meso-dev-lanes/planar-lens/node_modules/.pnpm/playwright@1.63.0/node_modules/playwright/index.js');
+
+const port = process.argv[2], label = process.argv[3] ?? port;
+const browser = await chromium.launch({ headless: true, args: ['--use-angle=metal', '--autoplay-policy=no-user-gesture-required', '--disable-renderer-backgrounding', '--disable-background-timer-throttling'] });
+const page = await browser.newPage({ viewport: { width: 1600, height: 1000 } });
+await page.goto(`http://localhost:${port}/build/virus-on-the-rock/`);
+await page.waitForFunction(() => !!window.__vorProbe, null, { timeout: 90000 });
+await page.waitForFunction(() => (window.__vorProbe.viewer.plugin.canvas3d?.getRenderObjects().length ?? 0) > 10, null, { timeout: 180000 });
+await page.waitForTimeout(15000);
+
+const measure = (phase) => page.evaluate(async (phase) => {
+    const c = window.__vorProbe.viewer.plugin.canvas3d;
+    let draws = 0;
+    const sub = c.didDraw.subscribe(() => draws++);
+    const intervals = [];
+    let last = performance.now(), run = true;
+    const raf = () => { const t = performance.now(); intervals.push(t - last); last = t; if (run) requestAnimationFrame(raf); };
+    requestAnimationFrame(raf);
+    let longTasks = 0, longMs = 0;
+    const obs = new PerformanceObserver(list => { for (const e of list.getEntries()) { longTasks++; longMs += e.duration; } });
+    try { obs.observe({ type: 'longtask', buffered: false }); } catch { }
+    await new Promise(r => setTimeout(r, 8000));
+    run = false; sub.unsubscribe(); obs.disconnect();
+    intervals.sort((a, b) => a - b);
+    const q = p => intervals[Math.min(intervals.length - 1, Math.floor(p * intervals.length))];
+    const mean = intervals.reduce((a, b) => a + b, 0) / intervals.length;
+    return `${phase}: draws/s ${(draws / 8).toFixed(1)}, frame mean ${mean.toFixed(1)} ms, p50 ${q(0.5).toFixed(1)}, p95 ${q(0.95).toFixed(1)}, max ${q(1).toFixed(1)}, frames>25ms ${intervals.filter(x => x > 25).length}/${intervals.length}, long tasks ${longTasks} (${longMs.toFixed(0)} ms); render objects ${c.getRenderObjects().length}; drives sym ${window.__vorProbe.viewer.plugin.managers.audioReactive.drives.symAxis.toFixed(2)} wig ${window.__vorProbe.viewer.plugin.managers.audioReactive.drives.wiggle.toFixed(2)}`;
+}, phase);
+
+const out = [];
+await page.evaluate(() => window.__vorProbe.viewer.plugin.managers.audioReactive.pause());
+await page.waitForTimeout(4000);
+out.push(await measure('paused'));
+await page.evaluate(async () => {
+    await window.__vorProbe.loadAudioUrl('examples/angine.mp3', 'angine');
+    await window.__vorProbe.viewer.plugin.managers.audioReactive.play();
+});
+await page.waitForTimeout(32000);
+out.push(await measure('playing'));
+await page.screenshot({ path: `shot-${label}.png` });
+const playing = await page.evaluate(() => { const a = window.__vorProbe.viewer.plugin.managers.audioReactive.state.audioPlayer.value; return a ? `t=${a.currentTime.toFixed(1)} paused=${a.paused}` : 'no audio'; });
+console.log(`[${label}] audio ${playing}`);
+for (const l of out) console.log(`[${label}] ${l}`);
+await browser.close();

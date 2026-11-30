@@ -103,7 +103,7 @@ export function getStructureAssemblyAxes(structure: Structure, order: AudioReact
     return writeAssemblyAxes(axes, outAxes, outCenter);
 }
 
-type StructureAxes = { key: string, count: number, axes: number[], center: Vec3 };
+type StructureAxes = { symmetryId: number, order: AudioReactiveAssemblyAxisOrder, key: string, count: number, axes: number[], center: Vec3 };
 
 const symmetryIds = new WeakMap<object, number>();
 let nextSymmetryId = 1;
@@ -111,7 +111,7 @@ const structureAxes = new WeakMap<Structure, StructureAxes>();
 /** which axes each object's values hold (keyed by its axes cell, new when the object is rebuilt) */
 const appliedAxes = new WeakMap<object, string>();
 
-/** the axes of `structure` for `order`, cached until its symmetry or the order changes */
+/** the axes of `structure` for `order`, cached until its symmetry or the order changes; no allocation on a hit */
 function getCachedStructureAxes(structure: Structure, order: AudioReactiveAssemblyAxisOrder): StructureAxes {
     const symmetry = getAssemblySymmetry(structure);
     let symmetryId = 0;
@@ -119,33 +119,53 @@ function getCachedStructureAxes(structure: Structure, order: AudioReactiveAssemb
         symmetryId = symmetryIds.get(symmetry) ?? 0;
         if (!symmetryId) symmetryIds.set(symmetry, symmetryId = nextSymmetryId++);
     }
-    const key = `${symmetryId}:${order}`;
     const cached = structureAxes.get(structure);
-    if (cached?.key === key) return cached;
+    if (cached && cached.symmetryId === symmetryId && cached.order === order) return cached;
     const axes = new Array<number>(AudioReactiveAssemblyAxisMaxCount * 3).fill(0);
     const center = Vec3();
     const count = getStructureAssemblyAxes(structure, order, axes, center);
-    const entry = { key, count, axes, center };
+    const entry = { symmetryId, order, key: `${symmetryId}:${order}`, count, axes, center };
     structureAxes.set(structure, entry);
     return entry;
 }
 
+/** what one structure's objects get: its axes, or for a structure without any, its group's middle */
+type AppliedAxes = { base: StructureAxes, key: string, count: number, axes: number[], center: Vec3, waveRadial: number };
+
 /**
- * Gives every loaded structure's render objects its own symmetry axes and centre (model space; the shader moves them by
- * each instance's transform), so a second virus explodes along its axes, not the first one's. Cheap when nothing
- * changed: one cache lookup per structure and one per object.
+ * The group middles (structures from one trajectory or mesoscale example) and each structure's applied axes, rebuilt
+ * when the hierarchy, the state tree or a structure's data changes; the animation loop calls the sync every frame and
+ * the scene rarely changes, so the steady frame allocates nothing (it made a Map, two Vec3s and three strings per
+ * structure before).
  */
-export function syncStructureAssemblyAxes(plugin: PluginContext, order: AudioReactiveAssemblyAxisOrder) {
-    const structures = plugin.managers.structure.hierarchy.current.structures;
+type GroupMiddles = { current: unknown, tree: unknown, data: (Structure | undefined)[], middles: (Vec3 | undefined)[] };
+/** per plugin: one page can hold several, each ticking its own loop */
+const groupsFor = new WeakMap<PluginContext, GroupMiddles>();
+const appliedFor = new WeakMap<Structure, AppliedAxes>();
+
+function groupMiddles(plugin: PluginContext) {
+    const current = plugin.managers.structure.hierarchy.current;
+    const structures = current.structures;
+    const tree = plugin.state.data.tree;
+    const memo = groupsFor.get(plugin);
+    let valid = !!memo && memo.current === current && memo.tree === tree && memo.data.length === structures.length;
+    if (valid) {
+        for (let i = 0, il = structures.length; i < il; i++) {
+            if (memo!.data[i] !== structures[i].cell.obj?.data) { valid = false; break; }
+        }
+    }
+    if (valid) return memo!.middles;
     // without symmetry axes (a mesoscale model, a file not from the PDB), the centre is world space: the middle of every
     // structure from the same trajectory, so the parts of one virion (one model each) burst out from its middle
     // a mesoscale part has no model cell: its key is its example (the Petworld trajectory, the cellPACK assembly)
     const groupKey = (s: typeof structures[number]): unknown => s.model ? (s.model.trajectory ?? s) : getMesoscaleGroup(plugin.state.data, s.cell).ref;
     const boxes = new Map<unknown, { min: Vec3, max: Vec3 }>();
+    const keys: unknown[] = [];
     for (const s of structures) {
         const structure = s.cell.obj?.data;
-        if (!structure) continue;
+        if (!structure) { keys.push(undefined); continue; }
         const key = groupKey(s);
+        keys.push(key);
         const box = structure.boundary.box;
         const acc = boxes.get(key);
         if (!acc) boxes.set(key, { min: Vec3.clone(box.min), max: Vec3.clone(box.max) });
@@ -154,19 +174,39 @@ export function syncStructureAssemblyAxes(plugin: PluginContext, order: AudioRea
             Vec3.max(acc.max, acc.max, box.max);
         }
     }
-    for (const s of structures) {
+    const middles = keys.map(key => {
+        const box = key === undefined ? undefined : boxes.get(key);
+        return box ? Vec3.scale(Vec3(), Vec3.add(Vec3(), box.min, box.max), 0.5) : undefined;
+    });
+    groupsFor.set(plugin, { current, tree, data: structures.map(s => s.cell.obj?.data), middles });
+    return middles;
+}
+
+function getAppliedAxes(structure: Structure, base: StructureAxes, middle: Vec3 | undefined): AppliedAxes {
+    const waveRadial = isMesoscaleSurfacePart(getMesoscalePart(structure)) ? 1 : 0;
+    const center = base.count === 0 && middle ? middle : base.center;
+    const cached = appliedFor.get(structure);
+    if (cached && cached.base === base && cached.center === center && cached.waveRadial === waveRadial) return cached;
+    const centerKey = center === base.center ? '' : `:${center.map(v => v.toFixed(1)).join(',')}`;
+    const applied = { base, key: `${base.key}${centerKey}:${base.count}:${waveRadial}`, count: base.count, axes: base.axes, center, waveRadial };
+    appliedFor.set(structure, applied);
+    return applied;
+}
+
+/**
+ * Gives every loaded structure's render objects its own symmetry axes and centre (model space; the shader moves them by
+ * each instance's transform), so a second virus explodes along its axes, not the first one's. Cheap when nothing
+ * changed: one symmetry read and two cache lookups per structure, one per object, no allocation.
+ */
+export function syncStructureAssemblyAxes(plugin: PluginContext, order: AudioReactiveAssemblyAxisOrder) {
+    const structures = plugin.managers.structure.hierarchy.current.structures;
+    const middles = groupMiddles(plugin);
+    for (let i = 0, il = structures.length; i < il; i++) {
+        const s = structures[i];
         const structure = s.cell.obj?.data;
         if (!structure) continue;
-        let entry = getCachedStructureAxes(structure, order);
-        if (entry.count === 0) {
-            const box = boxes.get(groupKey(s));
-            if (box) {
-                const center = Vec3.scale(Vec3(), Vec3.add(Vec3(), box.min, box.max), 0.5);
-                entry = { ...entry, key: `${entry.key}:${center.map(v => v.toFixed(1)).join(',')}`, center };
-            }
-        }
-        const waveRadial = isMesoscaleSurfacePart(getMesoscalePart(structure)) ? 1 : 0;
-        const key = `${entry.key}:${entry.count}:${waveRadial}`;
+        const entry = getAppliedAxes(structure, getCachedStructureAxes(structure, order), middles[i]);
+        const key = entry.key;
         for (const component of s.components) {
             for (const r of component.representations) {
                 const repr = r.cell.obj?.data.repr;
@@ -175,7 +215,7 @@ export function syncStructureAssemblyAxes(plugin: PluginContext, order: AudioRea
                     const values = ro.values as Partial<AnimationData>;
                     if (!values.uAudioAssemblyAxes || !values.uAudioAssemblyAxisCount || !values.uAudioAssemblyAxisCenter) continue;
                     if (appliedAxes.get(values.uAudioAssemblyAxes) === key) continue;
-                    if (values.uAudioWaveRadial) ValueCell.updateIfChanged(values.uAudioWaveRadial, waveRadial);
+                    if (values.uAudioWaveRadial) ValueCell.updateIfChanged(values.uAudioWaveRadial, entry.waveRadial);
                     ValueCell.update(values.uAudioAssemblyAxisCount, entry.count);
                     ValueCell.update(values.uAudioAssemblyAxisCenter, Vec3.clone(entry.center));
                     ValueCell.update(values.uAudioAssemblyAxes, entry.axes.slice());

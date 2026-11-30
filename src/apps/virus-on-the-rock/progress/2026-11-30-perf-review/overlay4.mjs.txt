@@ -1,0 +1,38 @@
+import { createRequire } from 'module';
+const { chromium } = createRequire(import.meta.url)('/Users/ludovicautin/meso-dev-lanes/planar-lens/node_modules/.pnpm/playwright@1.63.0/node_modules/playwright/index.js');
+const browser = await chromium.launch({ headless: true, args: ['--use-angle=metal', '--autoplay-policy=no-user-gesture-required', '--disable-renderer-backgrounding', '--disable-background-timer-throttling'] });
+const page = await browser.newPage({ viewport: { width: 1600, height: 1000 } });
+await page.goto(`http://localhost:${process.argv[2]}/build/virus-on-the-rock/`);
+await page.waitForFunction(() => !!window.__vorProbe, null, { timeout: 90000 });
+await page.waitForFunction(() => (window.__vorProbe.viewer.plugin.canvas3d?.getRenderObjects().length ?? 0) > 10, null, { timeout: 180000 });
+await page.waitForTimeout(10000);
+await page.evaluate(async () => { await window.__vorProbe.loadAudioUrl('examples/angine.mp3', 'angine'); await window.__vorProbe.viewer.plugin.managers.audioReactive.play(); });
+await page.waitForTimeout(30000);
+const frames = (label) => page.evaluate(async (label) => {
+  const c = window.__vorProbe.viewer.plugin.canvas3d; let draws = 0; const sub = c.didDraw.subscribe(() => draws++);
+  const iv = []; let last = performance.now(), run = true;
+  const raf = () => { const t = performance.now(); iv.push(t - last); last = t; if (run) requestAnimationFrame(raf); }; requestAnimationFrame(raf);
+  await new Promise(r => setTimeout(r, 5000)); run = false; sub.unsubscribe();
+  iv.sort((a, b) => a - b); const mean = iv.reduce((a, b) => a + b, 0) / iv.length;
+  return `${label}: rAF mean ${mean.toFixed(1)} ms p50 ${iv[iv.length >> 1].toFixed(1)} p95 ${iv[Math.floor(iv.length * .95)].toFixed(1)}, draws/s ${(draws / 5).toFixed(1)}`;
+}, label);
+await page.waitForTimeout(3000);
+console.log(await frames('playing, UI as is'));
+const tries = [
+  ['as is (again)', ''],
+  ['only no mix-blend-mode', '.vor-visualizers { mix-blend-mode: normal !important; }'],
+  ['only no wave filters', '.vor-wave-shadow, .vor-wave-line { filter: none !important; }'],
+  ['only no bar-group drop-shadows', '.vor-bar-group { filter: none !important; }'],
+  ['only no bar reflection blur', '.vor-bar-reflection { filter: none !important; }'],
+  ['only no radial filters', '.vor-radial-ring-shadow, .vor-radial-segment-glow { filter: none !important; }'],
+  ['only no inline filters', '.vor-visualizer-svg [style*=filter] { filter: none !important; }'],
+  ['as is (end)', ''],
+];
+for (const [label, css] of tries) {
+  const h = css ? await page.addStyleTag({ content: css }) : null;
+  await page.waitForTimeout(800); console.log(await frames('playing, ' + label));
+  if (h) await h.evaluate(e => e.remove());
+}
+const counts = await page.evaluate(() => { const svg = document.querySelector('.vor-visualizer-svg'); return svg ? `svg nodes ${svg.querySelectorAll('*').length}` : 'no svg'; });
+console.log(counts);
+await browser.close();

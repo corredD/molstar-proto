@@ -21,8 +21,8 @@ These change plain Mol\* with no audio loaded and block any upstream move. Read 
 1. **Wiggle no longer animates from its param.** `applyWiggle` sets the amplitude to 0 unless
    `uAudioDriveWiggle + scopedDrive > 0` (glsl:183-186); only the wiggle-texture theme still moves.
 2. **Tumble no longer animates from its param.** `hasNoise` needs a drive sum above 0 (glsl:228).
-3. **Redraw with nothing moving.** `scene.hasAnimation` still returns true for an amplitude > 0, so the canvas redraws
-   every frame.
+3. ~~**Redraw with nothing moving.**~~ Fixed in perf-overnight (2026-11-30): `scene.hasAnimation` counts only the
+   wiggle texture, and the audio redraw tracker draws while a motion drive is up.
 4. **Every plugin pays.** `context.ts` builds `AudioReactiveAnimationManager` for every plugin; the loop runs
    `syncStructureAssemblyAxes`, `syncAudioAffect` and `setAudioFrame` each tick, audio or not.
 5. **Larger programs.** Every mesh, spheres, cylinders, lines and points program, in every variant, carries the audio
@@ -238,6 +238,19 @@ past its end once live; an epoch sent with load and reset and echoed on `'stems'
   serving the repo root (`no-store`, `/` rewritten to the app, no Range); the live-reload token. *votr only*; kept as is (decision 8).
   `examples/angine.mp3` (4.9 MB) copied to the app's `examples/` (the startup fallback, D9; lookahead-sync, 2026-11-27).
 - **`package.json`**: `onnxruntime-web` 1.31.1. **`.gitignore`**: `models/`.
+
+## perf-overnight (2026-11-30)
+
+Each its own commit, no app hunks; measurements in [progress/2026-11-30-perf-review.md](../progress/2026-11-30-perf-review.md).
+
+- **`mol-plugin-state/manager/audio-reactor.ts`**: `setParams` keeps the running analysis unless fft size, analysis
+  rate or bands change. **`audio-reactive-animation.ts`**: `syncAnalyserConfig` keeps its buffers when the size holds.
+  *votr only*.
+- **`mol-canvas3d/audio-redraw.ts`**: the tracker draws while any global motion drive is above 1e-6 (and once on the
+  drop); a drive under 1e-6 counts as rest. **`mol-gl/scene.ts`**: `calculateHasAnimation` keeps only the wiggle
+  texture. *needs work* (fixes regression 3 above).
+- **`mol-plugin-state/helpers/assembly-symmetry-axis.ts`**, **`audio-affect.ts`**: the per-frame syncs cache group
+  middles, applied keys and resolved slots; no allocation in a steady frame. *votr only*.
 
 ## Open
 
