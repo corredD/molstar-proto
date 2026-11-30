@@ -9,4 +9,10 @@ queue ([TODO.md](../TODO.md)).
 
 ## Waiting on Ludo
 
-- **perf-overnight** ([PR #87](https://github.com/corredD/molstar-proto/pull/87), [progress](2026-11-30-perf-review.md)): playback 40 → 60 fps on Machinery of Life, no redraw when paused, the beat detector no longer resets every cycle step; check the overlay look live. P1 (`approximate` spheres, HIV 53 → 19 ms) is a look call.
+- **P1, approximate spheres** ([perf review](2026-11-30-perf-review.md)): HIV 53 → 19 ms with ring artifacts; a look call. Screenshots in `~/molstar-votr-lanes/_notes/perf-overnight-2026-11-30/scratch/hiv-*.png`.
+
+## Merged 2026-11-30
+
+- perf-overnight ([PR #87](https://github.com/corredD/molstar-proto/pull/87)): 40 → 60 fps playing, no redraw when paused, no beat-detector resets.
+- user-presets ([PR #88](https://github.com/corredD/molstar-proto/pull/88)): Lpump and Viruspump chips.
+- clip-plane ([PR #89](https://github.com/corredD/molstar-proto/pull/89)): clip plane in the Clipping card; mol-gl draw-stall fix.
