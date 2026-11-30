@@ -1,0 +1,36 @@
+// GPU settings A/B at a retina-like size, playing past the stem delay. usage: node gpu.mjs <port>
+import { createRequire } from 'module';
+const { chromium } = createRequire(import.meta.url)('/Users/ludovicautin/meso-dev-lanes/planar-lens/node_modules/.pnpm/playwright@1.63.0/node_modules/playwright/index.js');
+const browser = await chromium.launch({ headless: true, args: ['--use-angle=metal', '--autoplay-policy=no-user-gesture-required', '--disable-renderer-backgrounding', '--disable-background-timer-throttling'] });
+const page = await browser.newPage({ viewport: { width: 1600, height: 1000 }, deviceScaleFactor: 2 });
+await page.goto(`http://localhost:${process.argv[2]}/build/virus-on-the-rock/`);
+await page.waitForFunction(() => !!window.__vorProbe, null, { timeout: 90000 });
+await page.waitForFunction(() => (window.__vorProbe.viewer.plugin.canvas3d?.getRenderObjects().length ?? 0) > 10, null, { timeout: 180000 });
+await page.waitForTimeout(8000);
+await page.evaluate(async () => { await window.__vorProbe.loadAudioUrl('examples/angine.mp3', 'angine'); await window.__vorProbe.viewer.plugin.managers.audioReactive.play(); });
+await page.waitForTimeout(30000);
+const frames = (label) => page.evaluate(async (label) => {
+  const c = window.__vorProbe.viewer.plugin.canvas3d; let draws = 0; const sub = c.didDraw.subscribe(() => draws++);
+  const iv = []; let last = performance.now(), run = true;
+  const raf = () => { const t = performance.now(); iv.push(t - last); last = t; if (run) requestAnimationFrame(raf); }; requestAnimationFrame(raf);
+  await new Promise(r => setTimeout(r, 5000)); run = false; sub.unsubscribe();
+  iv.sort((a, b) => a - b); const mean = iv.reduce((a, b) => a + b, 0) / iv.length;
+  return `${label}: frame mean ${mean.toFixed(1)} ms p50 ${iv[iv.length >> 1].toFixed(1)} p95 ${iv[Math.floor(iv.length * .95)].toFixed(1)}, draws/s ${(draws / 5).toFixed(1)}`;
+}, label);
+const set = (props) => page.evaluate((props) => window.__vorProbe.viewer.plugin.canvas3d.setProps(props), props);
+const info = await page.evaluate(() => { const c = window.__vorProbe.viewer.plugin.canvas3d; const p = c.props; return `pixelScale ${p.pixelScale ?? '?'} multiSample ${JSON.stringify(p.multiSample)} bloom ${p.postprocessing.bloom?.name} aa ${p.postprocessing.antialiasing?.name} ssao res ${p.postprocessing.occlusion.params?.resolutionScale} samples ${p.postprocessing.occlusion.params?.samples} blur ${p.postprocessing.occlusion.params?.blurKernelSize}`; });
+console.log('defaults: ' + info);
+console.log(await frames('as is'));
+const occ = await page.evaluate(() => window.__vorProbe.viewer.plugin.canvas3d.props.postprocessing.occlusion);
+await set({ postprocessing: { occlusion: { name: 'on', params: { ...occ.params, resolutionScale: 0.5 } } } });
+console.log(await frames('ssao resolutionScale 0.5'));
+await set({ postprocessing: { occlusion: { name: 'on', params: { ...occ.params, resolutionScale: 0.5, samples: 16, blurKernelSize: 9 } } } });
+console.log(await frames('ssao res 0.5, 16 samples, blur 9'));
+await set({ postprocessing: { occlusion: occ } });
+await set({ multiSample: { mode: 'off' } });
+console.log(await frames('ssao as is, multiSample off'));
+await set({ postprocessing: { bloom: { name: 'off', params: {} } } });
+console.log(await frames('+ bloom off'));
+await set({ postprocessing: { occlusion: { name: 'off', params: {} } } });
+console.log(await frames('ssao off (reference only)'));
+await browser.close();
