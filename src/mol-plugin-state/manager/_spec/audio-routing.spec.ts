@@ -6,6 +6,7 @@
 
 import { SortedArray } from '../../../mol-data/int';
 import { groupSpanInElements } from '../../helpers/audio-affect';
+import { AudioReactiveAnimationManager } from '../audio-reactive-animation';
 import { createEmptyAudioReactiveFrame, DefaultAudioBandDefinitions } from '../audio-reactor';
 import { applyAudioRouteCurve, AudioRouteSources, isRouteHeard, routeSourceStem, AudioRestCutoff, clampAudioRouteThreshold, AudioRouter, AudioScopeKinds, createAudioRoute, draftsFromRoutes, isStemEventSource, maxScopeLevel, NoStemEvents, parseAudioRouting, routesFromDrafts, sameAudioAffect, serializeAudioRouting, StemEventValues } from '../audio-routing';
 
@@ -465,5 +466,87 @@ describe('audio routing: tempo sources (tempo-bar)', () => {
     it('are mix sources: not heard while a stem speaker is on', () => {
         const listen = { drums: true, bass: false, other: false, vocals: false };
         for (const s of sources) expect(isRouteHeard(s, listen)).toBe(false);
+    });
+});
+
+describe('audio routing: a route\'s source when no stem model runs', () => {
+    const stems = { drums: 0.2, bass: 0, other: 0, vocals: 0 };
+    const frame = { ...EmptyFrame, amplitude: 0.9 };
+    const mk = (noStemsSource?: 'amplitude') => createAudioRoute({ enabled: true, source: 'stemDrums', mode: 'level', target: 'symAxis', gain: 1, floor: 0, releaseMs: 0, noStemsSource });
+
+    it('with no model the route reads noStemsSource; with a model (events live or not) its own source, exactly', () => {
+        const r = mk('amplitude');
+        const run = (modelRunning: boolean, events?: StemEventValues) => {
+            const router = new AudioRouter();
+            router.update([r], frame, stems, 16, true, events, undefined, undefined, modelRunning);
+            return router.drives.symAxis;
+        };
+        expect(run(false)).toBeCloseTo(0.9);
+        expect(run(true)).toBe(0.2);
+        expect(run(true, { kick: 0, snare: 0, bassNote: 0, live: true })).toBe(0.2);
+        // a route without the field, and a call without the argument: today
+        const plain = new AudioRouter();
+        plain.update([mk()], frame, stems, 16, true, undefined, undefined, undefined, false);
+        expect(plain.drives.symAxis).toBe(0.2);
+        const dflt = new AudioRouter();
+        dflt.update([r], frame, stems, 16);
+        expect(dflt.drives.symAxis).toBe(0.2);
+    });
+
+    it('an onset route reads the other source\'s onsets, and is silent (not a hit) on the frame the source changes', () => {
+        const r = createAudioRoute({ enabled: true, source: 'stemDrums', mode: 'onset', target: 'symAxis', gain: 1, floor: 0, releaseMs: 0, noStemsSource: 'amplitude' });
+        const router = new AudioRouter();
+        // a model running with the drums stem high, then no model with a loud mix: no hit from the jump
+        router.update([r], EmptyFrame, { ...stems, drums: 0.1 }, 16, true, undefined, undefined, undefined, true);
+        router.update([r], { ...EmptyFrame, amplitude: 0.9 }, stems, 16, true, undefined, undefined, undefined, false);
+        expect(router.drives.symAxis).toBe(0);
+        // then a real rise of the mix is a hit
+        router.update([r], { ...EmptyFrame, amplitude: 0.1 }, stems, 16, true, undefined, undefined, undefined, false);
+        router.update([r], { ...EmptyFrame, amplitude: 0.9 }, stems, 16, true, undefined, undefined, undefined, false);
+        expect(router.drives.symAxis).toBeGreaterThan(0.5);
+    });
+
+    it('is saved and loaded; a saved set without it, or with an unknown source, loads as before', () => {
+        const route = mk('amplitude');
+        const parsed = parseAudioRouting(serializeAudioRouting([{ version: 1, name: 'x', routes: draftsFromRoutes([route]) }]));
+        expect(parsed![0].routes[0].noStemsSource).toBe('amplitude');
+        expect(routesFromDrafts(parsed![0].routes)[0].noStemsSource).toBe('amplitude');
+        const none = draftsFromRoutes([mk()])[0];
+        expect('noStemsSource' in none).toBe(false);
+        const old = parseAudioRouting(JSON.stringify({ routes: [{ source: 'stemBass', mode: 'level', target: 'symAxis' }, { source: 'stemBass', mode: 'level', target: 'symAxis', noStemsSource: 'nope' }] }));
+        expect(old![0].routes[0].noStemsSource).toBeUndefined();
+        expect(old![0].routes[1].noStemsSource).toBeUndefined();
+    });
+
+    it('a source change starts its running peak again: the model coming after a loud flux reads against its own peak', () => {
+        const mkOnset = (n?: 'amplitude') => createAudioRoute({ enabled: true, source: 'stemDrums', mode: 'onset', target: 'symAxis', gain: 1, floor: 0, releaseMs: 0, noStemsSource: n });
+        const withField = new AudioRouter(), plain = new AudioRouter();
+        const a = mkOnset('amplitude'), b = mkOnset();
+        for (let i = 0; i < 10; i++) withField.update([a], { ...EmptyFrame, amplitude: i % 2 ? 0 : 0.9 }, stems, 16, true, undefined, undefined, undefined, false);
+        for (let i = 0; i < 4; i++) {
+            const s = { ...stems, drums: i % 2 ? 0.05 : 0.25 };
+            withField.update([a], EmptyFrame, s, 16, true, undefined, undefined, undefined, true);
+            plain.update([b], EmptyFrame, s, 16);
+            // the first rise after the switch reads full (its peak is its own), not 0.3 of the flux's peak
+            if (i === 2) expect(withField.drives.symAxis).toBeGreaterThan(0.9);
+        }
+    });
+
+    it('the manager\'s updateRoute sets and clears it', () => {
+        const manager = new AudioReactiveAnimationManager({} as ConstructorParameters<typeof AudioReactiveAnimationManager>[0]);
+        const r = mk();
+        manager.setRoutes([r]);
+        manager.updateRoute(r.id, { noStemsSource: 'beat' });
+        expect(manager.state.routes.value[0].noStemsSource).toBe('beat');
+        manager.updateRoute(r.id, { noStemsSource: undefined });
+        expect(manager.state.routes.value[0].noStemsSource).toBeUndefined();
+        expect(draftsFromRoutes(manager.state.routes.value)[0]).not.toHaveProperty('noStemsSource');
+    });
+
+    it('a route that listens to stems (the mix muted) keeps its own source', () => {
+        const r = mk('amplitude');
+        const router = new AudioRouter();
+        router.update([r], frame, stems, 16, true, undefined, { drums: true, bass: false, other: false, vocals: false }, undefined, false);
+        expect(router.drives.symAxis).toBe(0.2);
     });
 });
