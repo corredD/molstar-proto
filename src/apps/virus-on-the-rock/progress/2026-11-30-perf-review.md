@@ -61,26 +61,53 @@ balanced-approx,performance-approx,quality}.png`, and the overlay before/after `
    default), effect-scale or beat-threshold slider move and preset re-sent the params; the reactor rebuilt its tables and
    reset, zeroing every band envelope (a dip every cycle step) and the beat baseline. Now: same params, nothing; scalar
    params, applied in place; fft size / rate / bands, rebuild and reset as before. The manager keeps its analyser
-   buffers when the size holds. Test: `audio-reactor-params.spec.ts` (3, failing first: bass 0.40 after a no-op
-   `setParams` against 0.72 before it).
+   buffers when the size holds. Test: `audio-reactor-params.spec.ts` (3; the first two fail on the base reactor: bass
+   0.40 after a no-op `setParams` against 0.72 before it; a lowered gain shows in the output against a control).
 2. **Draw only while an audio motion drive is up** (A1/C1, core; fixes core-changes regression 3). `scene.hasAnimation`
    counted the wiggle, tumble and object amplitudes, so the presets made the canvas draw every frame at rest and paused,
    though every fork motion is gated by its drive in the shader (`common-animation.glsl.ts` 183, 228, 329). The
    `AudioRedrawTracker` now draws while any global motion drive is above 1e-6 and once on the drop (also the A10
    denormal tail); `hasAnimation` keeps only the time-driven wiggle texture. Tests: 2 new in `audio-redraw.spec.ts`.
-   Probe: paused 45 → 0.1 draws/s; playing still 60 draws/s.
+   The predicate is `movesWithTime` (scene.ts), tested in `mol-gl/_spec/scene-has-animation.spec.ts` (the old predicate
+   returns true on all three drive-gated cases). Probe: paused 45 → 0.1 draws/s; playing still 60 draws/s. New, small:
+   a drive above 0 now draws even when its motion is switched off (a symmetry-axis route with Instance Beats off).
 3. **The per-frame hierarchy syncs allocate nothing in a steady frame** (A3/B5/B6, core). Bench
    `hierarchy-sync-cost.bench.ts` (60 structures × 3 objects): 33.0 → 7.0 µs a frame, garbage 7.7 → 2.9 KB a frame
    (the rest is the symmetry provider's `get`). `syncAudioAffect` resolves and stringifies the narrowed slots only when
-   their affects, the hierarchy or the tree change.
+   their affects, the hierarchy or the tree change. Both memos are keyed by plugin (a `WeakMap`), so two plugins on a
+   page do not evict each other and a disposed plugin's scene is not held.
 4. **Overlay glows and reflections share one blur per group** (D1, app). The 56 + 56 per-element blurs, re-rasterised
-   every status tick, were the largest cost in the app. One blur on a group of glows looks the same (same blur over
-   their union); the draw order changes only where nothing overlaps. Probe: the table above.
+   every status tick, were the largest cost in the app. One blur over a group is close to, not identical with, one blur
+   per element: where neighbouring glows overlap near the ring the blur is of their union, every segment now sits above
+   every glow (before, glow i+1 covered segment i), and every bar above every reflection (before, a reflection's blur
+   covered its own bar's base). The screenshots are from different moments: Ludo to compare live. Probe: the table above.
 
 Checks (2026-11-30): `npm run lint` clean on the lane's files (2 warnings in `app.tsx` 550/556, as on the base);
 `npx tsc --noEmit` clean; jest `src/apps/virus-on-the-rock src/mol-plugin-state src/mol-repr/structure src/mol-canvas3d
-src/mol-gl`: 41 suites, 487 passed (the 9 GL suites skip: no `gl` package installed); before: 38 suites, 478 passed;
+src/mol-gl`: 42 suites, 489 passed (the 9 GL suites skip: no `gl` package installed); before: 38 suites, 478 passed;
 `node ./scripts/build.mjs -a virus-on-the-rock --prd` done.
+
+## Sync (How we work: the routing contract)
+
+`node scripts/votr-sync/clicksync.mjs --port <port>`, click track 120 BPM, stems off, lookahead off, kick → peak
+HEARD median (min, max):
+
+| Build | Full preset | Drums only | Bass only | Full ×2 | Gain ×2 ratio |
+| --- | --- | --- | --- | --- | --- |
+| base (1352) | 73 ms (33, 117) | 74 (50, 97) | 82 (72, 89) | 100 (57, 123) | 1.89 |
+| lane (1350) | 54 ms (38, 58) | 23 (20, 26) | 61 (59, 62) | 47 (46, 49) | 2.03 |
+
+No regression; the spread is much tighter (steadier frames). Both runs on the same machine, one after the other, with
+other sessions' tests running; the absolute values differ from the 51 / 32 / 39 ms of 2026-11-27.
+
+## Gate (2026-11-30)
+
+Reviewer (Opus, `lane-reviewer`): no wrong behaviour; must-fix 1 (clicksync not run: run, table above), should-fix 3
+(module-level memo caches: keyed by plugin; the `scene.ts` change untested: predicate extracted and tested; the scalar
+test did not prove the change applies: control reactor added), nits 5 (the beat assertion passed on base: header
+fixed; the overlay draw-order claim: softened above; the new over-draw: noted above; `RestDrive` on the raw drive:
+< 1e-3 Å, kept; dead `getSoftAudioDrive` / `getAssemblyAxisDrive` in the shader: not this lane's). Skeptic pass not
+run: every finding was taken as is and fixed.
 
 ## Proposals, ranked (not built: each changes the look, needs a browser, or is a design change)
 
