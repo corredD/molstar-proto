@@ -330,19 +330,14 @@ namespace Scene {
                 const p = primitives[i];
                 if (!p.state.visible) continue;
 
+                // only the wiggle texture moves with time alone: every other motion (wiggle amplitude, tumble, object
+                // transform, symmetry axes) is gated by its audio drive in the vertex shader, and the audio redraw
+                // tracker (canvas3d setAudioFrame) draws while a drive is up. Counting their amplitudes here drew every
+                // frame at rest and when paused.
                 if (p.values.uAtomWiggleEnabled?.ref.value !== false &&
-                    (p.values.uWiggleAmplitude?.ref.value > 0 || p.values.wiggleAverage.ref.value > 0) &&
+                    p.values.wiggleAverage.ref.value > 0 &&
                     p.values.uWiggleSpeed?.ref.value > 0 &&
                     p.values.uWiggleFrequency?.ref.value > 0) return true;
-
-                if (p.values.uInstanceTumbleEnabled?.ref.value !== false &&
-                    p.values.uTumbleAmplitude?.ref.value > 0 &&
-                    p.values.uTumbleSpeed?.ref.value > 0 &&
-                    p.values.uTumbleFrequency?.ref.value > 0) return true;
-
-                if (p.values.uObjectTransformEnabled?.ref.value === true &&
-                    p.values.uObjectTransformAmplitude?.ref.value > 0 &&
-                    p.values.uObjectTransformSpeed?.ref.value > 0) return true;
             }
             return false;
         }
