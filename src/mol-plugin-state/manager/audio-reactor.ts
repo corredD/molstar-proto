@@ -258,6 +258,15 @@ function fftInPlace(real: Float32Array, imag: Float32Array) {
     }
 }
 
+function sameBands(a: readonly AudioBandDefinition<string>[], b: readonly AudioBandDefinition<string>[]) {
+    if (a === b) return true;
+    if (a.length !== b.length) return false;
+    for (let i = 0; i < a.length; i++) {
+        if (a[i].key !== b[i].key || a[i].minHz !== b[i].minHz || a[i].maxHz !== b[i].maxHz) return false;
+    }
+    return true;
+}
+
 export class AudioReactor<K extends string = DefaultAudioBandKey> {
     private params: AudioReactorParams<K>;
     private window: Float32Array;
@@ -304,10 +313,26 @@ export class AudioReactor<K extends string = DefaultAudioBandKey> {
         return this.params;
     }
 
+    /**
+     * Only a change of the FFT layout (size, analysis rate, bands) rebuilds the buffers and resets the analysis; the
+     * other params (thresholds, attack/release, prominence) apply to the running state. The manager re-sends the params
+     * on every axis-cycle step, slider move and preset, and a reset there zeroed every band envelope (a visible dip).
+     */
     setParams(params: Partial<AudioReactorParams<K>>) {
-        this.params = { ...this.params, ...params };
-        this.bandKeys = this.params.bands.map(b => b.key);
-        this.prominence = new AudioProminenceTracker(this.bandKeys, this.params);
+        const prev = this.params;
+        const next = { ...prev, ...params };
+        let changed = false;
+        for (const key in next) {
+            if ((next as any)[key] !== (prev as any)[key]) { changed = true; break; }
+        }
+        if (!changed) return;
+        this.params = next;
+        if (next.fftSize === prev.fftSize && next.analysisSampleRate === prev.analysisSampleRate && sameBands(next.bands, prev.bands)) {
+            this.prominence.setParams(next);
+            return;
+        }
+        this.bandKeys = next.bands.map(b => b.key);
+        this.prominence = new AudioProminenceTracker(this.bandKeys, next);
         this.rebuildCaches();
         this.reset();
     }
