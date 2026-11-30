@@ -11,7 +11,7 @@ import { ParamDefinition as PD } from '../../mol-util/param-definition';
 import { Task } from '../../mol-task';
 import { BlobSurfaceRepresentationProvider } from '../../mol-repr/structure/representation/blob-surface';
 import { SpacefillRepresentationProvider } from '../../mol-repr/structure/representation/spacefill';
-import { AudioReactivePresetName } from '../../mol-plugin-state/helpers/audio-reactive-presets';
+import { AudioReactivePresetName, LpumpRouteDrafts } from '../../mol-plugin-state/helpers/audio-reactive-presets';
 import { AudioReactiveAnimationManagerValues } from '../../mol-plugin-state/manager/audio-reactive-animation';
 import { type AudioRouteDraft } from '../../mol-plugin-state/manager/audio-routing';
 import { MmcifFormat } from '../../mol-model-formats/structure/mmcif';
@@ -110,19 +110,17 @@ export const DefaultAudioSync: Partial<AudioReactiveAnimationManagerValues> = {
  * still replaces these routes.
  */
 export const DefaultRoutingName = 'pump2';
-export const DefaultRoutingDrafts: AudioRouteDraft[] = [
-    { enabled: true, source: 'stemKick', mode: 'level', curve: 'linear', target: 'symAxis', gain: 7.1, floor: 0, releaseMs: 220, attackMs: 0, threshold: 0, standIn: false, affect: { level: 'all' } },
-    { enabled: true, source: 'stemBass', mode: 'onset', curve: 'linear', target: 'illumination', gain: 2.8, floor: 0, releaseMs: 250, attackMs: 0, threshold: 0, standIn: false, affect: { level: 'all' } },
-    { enabled: true, source: 'stemOther', mode: 'onset', curve: 'linear', target: 'instanceWave', gain: 6.8, floor: 0, releaseMs: 250, attackMs: 0, threshold: 0, standIn: false, affect: { level: 'all' } },
-    { enabled: true, source: 'stemVocals', mode: 'onset', curve: 'linear', target: 'colorSpectrum', gain: 8, floor: 0, releaseMs: 250, attackMs: 0, threshold: 0, standIn: false, affect: { level: 'all' } },
-];
+/** the same routes as the Lpump preset chip */
+export const DefaultRoutingDrafts: AudioRouteDraft[] = LpumpRouteDrafts.map(route => ({ ...route, affect: { ...route.affect } }));
 /**
  * The preset chips (lane presets, 2026-11-28): Drums & Bass Burst, the reference, then five that were scored on nine
  * clips and two synthetic stretches (progress/2026-11-28-presets.md), then Full Spectrum, the one older preset that
- * passed. The other presets stay in the shared list (the mesoscale explorer shows them) but not here
+ * passed. Lpump and Viruspump (Ludo's saved pump2 and MyRouting, 2026-11-30) come right after the reference. The other presets stay in the shared list (the mesoscale explorer shows them) but not here
  */
 export const FeaturedPresetNames: readonly AudioReactivePresetName[] = [
     'drums-bass-burst',
+    'lpump',
+    'viruspump',
     'heartbeat',
     'club-pump',
     'phrase-tour',

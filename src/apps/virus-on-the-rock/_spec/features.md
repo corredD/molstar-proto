@@ -106,6 +106,7 @@ References are `file › symbol`, the file relative to `src/apps/virus-on-the-ro
 | Edit floor and release | in the route row (D5) | **Expected** | presets and files only |
 | Gain above 20 | the slider goes to 40 (D5) | Partial | slider 0–20, files clamp at 40: a gain of 30 shows pinned |
 | Save, load, delete, export, import | browser storage (`vor.audioRouting.v1`, 50 sets), `.json` files; import merges by name; loading reattaches each Who to the models loaded | Tested (parser) / Built (UI) | audio-routing.ts:329-464, `ui/cards/audio-routing.tsx › AudioRoutingLibrary` |
+| Ludo's preset chips | Lpump (pump2, the boot routes) and Viruspump (MyRouting), right after Drums & Bass Burst in the preset chips; Burst analysis and motions with Ludo's routes; need Stem Separation | Built | `audio-reactive-presets.ts › LpumpRouteDrafts`, `ViruspumpRouteDrafts`, `catalog.ts › FeaturedPresetNames`, `_spec/ludo-presets.spec.ts` |
 | Built-in route sets (wip) | Datamatics, MilkDrop Breath, Emergence, Hollow Descent, Sidechain Pump, Watercolour; routes only; load turns on the motion they need (as any added, enabled or retargeted route does); not deletable | Partial | audio-routing-inspired.ts. Weak with separation off (routing spec: needs tuning, route by route) |
 
 ## 7. Visual channels (route targets)
