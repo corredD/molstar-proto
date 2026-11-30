@@ -7,7 +7,7 @@
 
 import { AnimationProps, AudioReactiveSourceName } from '../../mol-geo/geometry/animation';
 import { AudioReactiveAnimationManagerValues } from '../manager/audio-reactive-animation';
-import { AudioRoute, AudioRouteSource, AudioRouteTarget, createAudioRoute, getDefaultAudioRoutes } from '../manager/audio-routing';
+import { AudioRoute, AudioRouteDraft, AudioRouteSource, AudioRouteTarget, createAudioRoute, getDefaultAudioRoutes, routesFromDrafts } from '../manager/audio-routing';
 
 export type AudioReactivePresetName =
     | 'drums-bass-burst'
@@ -24,7 +24,9 @@ export type AudioReactivePresetName =
     | 'club-pump'
     | 'phrase-tour'
     | 'soft-focus'
-    | 'spectral-garden';
+    | 'spectral-garden'
+    | 'lpump'
+    | 'viruspump';
 
 export type AudioReactivePresetDefinition = {
     name: AudioReactivePresetName,
@@ -86,6 +88,23 @@ const BurstMotion: Partial<AnimationProps> = {
     objectTransformSpeed: 0.55,
     objectTransformAmplitude: 0.8,
 };
+
+/** Ludo's saved routing pump2 (2026-11-29), the routes the page opens on (votr catalog DefaultRoutingDrafts) */
+export const LpumpRouteDrafts: readonly AudioRouteDraft[] = [
+    { enabled: true, source: 'stemKick', mode: 'level', curve: 'linear', target: 'symAxis', gain: 7.1, floor: 0, releaseMs: 220, attackMs: 0, threshold: 0, standIn: false, affect: { level: 'all' } },
+    { enabled: true, source: 'stemBass', mode: 'onset', curve: 'linear', target: 'illumination', gain: 2.8, floor: 0, releaseMs: 250, attackMs: 0, threshold: 0, standIn: false, affect: { level: 'all' } },
+    { enabled: true, source: 'stemOther', mode: 'onset', curve: 'linear', target: 'instanceWave', gain: 6.8, floor: 0, releaseMs: 250, attackMs: 0, threshold: 0, standIn: false, affect: { level: 'all' } },
+    { enabled: true, source: 'stemVocals', mode: 'onset', curve: 'linear', target: 'colorSpectrum', gain: 8, floor: 0, releaseMs: 250, attackMs: 0, threshold: 0, standIn: false, affect: { level: 'all' } },
+];
+/** Ludo's saved routing MyRouting (2026-11-30) */
+export const ViruspumpRouteDrafts: readonly AudioRouteDraft[] = [
+    { enabled: true, source: 'stemDrums', mode: 'onset', curve: 'linear', target: 'symAxis', gain: 14.2, floor: 0, releaseMs: 260, attackMs: 0, threshold: 0, standIn: false, affect: { level: 'all' } },
+    { enabled: true, source: 'stemBass', mode: 'onset', curve: 'linear', target: 'symAxis', gain: 9.6, floor: 0, releaseMs: 220, attackMs: 0, threshold: 0, standIn: false, affect: { level: 'all' } },
+    { enabled: true, source: 'stemOther', mode: 'level', curve: 'linear', target: 'wiggle', gain: 2, floor: 0.2, releaseMs: 350, attackMs: 0, threshold: 0, standIn: false, affect: { level: 'all' } },
+    { enabled: true, source: 'stemVocals', mode: 'level', curve: 'linear', target: 'illumination', gain: 0.9, floor: 0, releaseMs: 400, attackMs: 0, threshold: 0, standIn: false, affect: { level: 'all' } },
+    { enabled: true, source: 'stemOther', mode: 'onset', curve: 'linear', target: 'colorSpectrum', gain: 1, floor: 0, releaseMs: 250, attackMs: 0, threshold: 0, standIn: false, affect: { level: 'all' } },
+    { enabled: true, source: 'stemVocals', mode: 'level', curve: 'exp', target: 'cameraSpin', gain: 3.4, floor: 0, releaseMs: 250, attackMs: 0, threshold: 0, standIn: false, affect: { level: 'all' } },
+];
 
 export const AudioReactivePresetDefinitions: readonly AudioReactivePresetDefinition[] = [
     {
@@ -621,6 +640,22 @@ export const AudioReactivePresetDefinitions: readonly AudioReactivePresetDefinit
             createAudioRoute({ enabled: true, source: 'midsTreble', mode: 'level', curve: 'log', target: 'wiggle', gain: 1, floor: 0.1, releaseMs: 500 }),
             createAudioRoute({ enabled: true, source: 'midsTreble', mode: 'level', curve: 'log', target: 'cameraSpin', gain: 0.3, floor: 0.05, releaseMs: 500 }),
         ],
+    },
+    {
+        name: 'lpump',
+        label: 'Lpump',
+        description: 'Ludo\'s pump2, the routing the page opens on: the kick bursts the capsid along its symmetry axes, bass hits light it, hits of the other instruments run a wave over the copies, the voice hits turn the hues. Needs Stem Separation on.',
+        analysis: BurstAnalysis,
+        animation: BurstMotion,
+        routes: () => routesFromDrafts(LpumpRouteDrafts),
+    },
+    {
+        name: 'viruspump',
+        label: 'Viruspump',
+        description: 'Ludo\'s MyRouting: drum and bass hits burst the capsid hard along its symmetry axes, the other instruments wiggle the atoms and their hits turn the hues, the voice lights the surface and spins the camera. Needs Stem Separation on.',
+        analysis: BurstAnalysis,
+        animation: BurstMotion,
+        routes: () => routesFromDrafts(ViruspumpRouteDrafts),
     },
 ] as const;
 
