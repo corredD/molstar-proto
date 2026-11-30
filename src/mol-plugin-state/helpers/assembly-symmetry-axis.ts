@@ -138,20 +138,23 @@ type AppliedAxes = { base: StructureAxes, key: string, count: number, axes: numb
  * the scene rarely changes, so the steady frame allocates nothing (it made a Map, two Vec3s and three strings per
  * structure before).
  */
-let groupsFor: { current: unknown, tree: unknown, data: (Structure | undefined)[], middles: (Vec3 | undefined)[] } | undefined;
+type GroupMiddles = { current: unknown, tree: unknown, data: (Structure | undefined)[], middles: (Vec3 | undefined)[] };
+/** per plugin: one page can hold several, each ticking its own loop */
+const groupsFor = new WeakMap<PluginContext, GroupMiddles>();
 const appliedFor = new WeakMap<Structure, AppliedAxes>();
 
 function groupMiddles(plugin: PluginContext) {
     const current = plugin.managers.structure.hierarchy.current;
     const structures = current.structures;
     const tree = plugin.state.data.tree;
-    let valid = !!groupsFor && groupsFor.current === current && groupsFor.tree === tree && groupsFor.data.length === structures.length;
+    const memo = groupsFor.get(plugin);
+    let valid = !!memo && memo.current === current && memo.tree === tree && memo.data.length === structures.length;
     if (valid) {
         for (let i = 0, il = structures.length; i < il; i++) {
-            if (groupsFor!.data[i] !== structures[i].cell.obj?.data) { valid = false; break; }
+            if (memo!.data[i] !== structures[i].cell.obj?.data) { valid = false; break; }
         }
     }
-    if (valid) return groupsFor!.middles;
+    if (valid) return memo!.middles;
     // without symmetry axes (a mesoscale model, a file not from the PDB), the centre is world space: the middle of every
     // structure from the same trajectory, so the parts of one virion (one model each) burst out from its middle
     // a mesoscale part has no model cell: its key is its example (the Petworld trajectory, the cellPACK assembly)
@@ -175,7 +178,7 @@ function groupMiddles(plugin: PluginContext) {
         const box = key === undefined ? undefined : boxes.get(key);
         return box ? Vec3.scale(Vec3(), Vec3.add(Vec3(), box.min, box.max), 0.5) : undefined;
     });
-    groupsFor = { current, tree, data: structures.map(s => s.cell.obj?.data), middles };
+    groupsFor.set(plugin, { current, tree, data: structures.map(s => s.cell.obj?.data), middles });
     return middles;
 }
 

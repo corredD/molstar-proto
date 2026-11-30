@@ -427,17 +427,19 @@ function packSlot(plugin: PluginContext, binding: ReturnType<typeof getAudioAffe
  * affect object) and the hierarchy and state tree hold: the animation loop asks every frame, and resolving and
  * stringifying every slot each frame allocated for nothing.
  */
-const resolvedScopes = {
-    affects: new Array<AudioAffect | undefined>(AudioScopeSlotCount).fill(undefined),
-    count: -1, current: undefined as unknown, tree: undefined as unknown,
-    resolved: [] as AudioAffect[], scopesKey: '',
-};
+type ResolvedScopes = { affects: (AudioAffect | undefined)[], count: number, current: unknown, tree: unknown, resolved: AudioAffect[], scopesKey: string };
+/** per plugin: one page can hold several, each ticking its own loop */
+const resolvedScopes = new WeakMap<PluginContext, ResolvedScopes>();
 
 function resolveScopes(plugin: PluginContext) {
     const scopes = plugin.managers.audioReactive.scopes;
     const current = plugin.managers.structure.hierarchy.current;
     const tree = plugin.state.data.tree;
-    const memo = resolvedScopes;
+    let memo = resolvedScopes.get(plugin);
+    if (!memo) {
+        memo = { affects: new Array<AudioAffect | undefined>(AudioScopeSlotCount).fill(undefined), count: -1, current: undefined, tree: undefined, resolved: [], scopesKey: '' };
+        resolvedScopes.set(plugin, memo);
+    }
     let valid = memo.count === scopes.length && memo.current === current && memo.tree === tree;
     for (let i = 0; valid && i < scopes.length; i++) {
         if (memo.affects[i] !== scopes[i].affect) valid = false;

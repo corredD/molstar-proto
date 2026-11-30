@@ -2,8 +2,8 @@
  * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * `AudioReactor.setParams` keeps the running analysis unless the FFT layout changes: an axis-cycle step, a slider move
- * or a preset re-sends the params every few beats, and a reset there zeroes every band envelope (a visible dip) and the
- * beat baseline (a false beat on the next frame).
+ * or a preset re-sends the params every few beats, and a reset there zeroed every band envelope (a visible dip) and the
+ * beat baseline.
  *
  * @author Ludovic Autin <autin@scripps.edu>
  */
@@ -29,7 +29,7 @@ function warm(reactor: AudioReactor) {
 }
 
 describe('AudioReactor.setParams', () => {
-    it('the same params keep the band envelopes and the beat baseline', () => {
+    it('the same params keep the band envelopes', () => {
         const reactor = new AudioReactor({ fftSize: 1024, analysisSampleRate: 24000 });
         const buf = warm(reactor);
         const before = reactor.analyze(buf, sr, 1000 / 60).frequencyBands.bass;
@@ -40,13 +40,24 @@ describe('AudioReactor.setParams', () => {
         expect(after.beatIntensity).toBeLessThan(0.05);
     });
 
-    it('a scalar change (beat threshold) applies without a reset', () => {
+    it('a scalar change applies in place, without a reset', () => {
         const reactor = new AudioReactor({ fftSize: 1024, analysisSampleRate: 24000 });
+        const control = new AudioReactor({ fftSize: 1024, analysisSampleRate: 24000 });
         const buf = warm(reactor);
+        warm(control);
         const before = reactor.analyze(buf, sr, 1000 / 60).frequencyBands.bass;
-        reactor.setParams({ beatThreshold: 2 });
-        expect(reactor.getParams().beatThreshold).toBe(2);
-        expect(reactor.analyze(buf, sr, 1000 / 60).frequencyBands.bass).toBeGreaterThan(before * 0.9);
+        control.analyze(buf, sr, 1000 / 60);
+        reactor.setParams({ bandNormalizationGain: reactor.getParams().bandNormalizationGain * 0.25 });
+        // no reset: the first frame after still starts from the running envelope, not from 0
+        const first = reactor.analyze(buf, sr, 1000 / 60).frequencyBands.bass;
+        expect(first).toBeGreaterThan(before * 0.6);
+        // the new gain is read: the envelope settles lower than the control's
+        let level = first, reference = 0;
+        for (let i = 0; i < 60; i++) {
+            level = reactor.analyze(buf, sr, 1000 / 60).frequencyBands.bass;
+            reference = control.analyze(buf, sr, 1000 / 60).frequencyBands.bass;
+        }
+        expect(level).toBeLessThan(reference * 0.8);
     });
 
     it('an FFT size change rebuilds and resets', () => {

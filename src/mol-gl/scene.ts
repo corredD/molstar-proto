@@ -65,6 +65,19 @@ function renderableSort(a: GraphicsRenderable, b: GraphicsRenderable) {
     }
 }
 
+/**
+ * Whether a renderable moves with time alone, so the canvas must draw every frame. Only the wiggle texture does: every
+ * other motion (wiggle amplitude, tumble, object transform, symmetry axes) is gated by its audio drive in the vertex
+ * shader, and the audio redraw tracker (canvas3d setAudioFrame) draws while a drive is up. Counting their amplitudes
+ * drew every frame at rest and when paused.
+ */
+export function movesWithTime(values: { [k: string]: { ref: { value: any } } | undefined }) {
+    return values.uAtomWiggleEnabled?.ref.value !== false
+        && values.wiggleAverage?.ref.value > 0
+        && values.uWiggleSpeed?.ref.value > 0
+        && values.uWiggleFrequency?.ref.value > 0;
+}
+
 interface Scene extends Object3D {
     readonly count: number
     readonly renderables: ReadonlyArray<GraphicsRenderable>
@@ -330,14 +343,7 @@ namespace Scene {
                 const p = primitives[i];
                 if (!p.state.visible) continue;
 
-                // only the wiggle texture moves with time alone: every other motion (wiggle amplitude, tumble, object
-                // transform, symmetry axes) is gated by its audio drive in the vertex shader, and the audio redraw
-                // tracker (canvas3d setAudioFrame) draws while a drive is up. Counting their amplitudes here drew every
-                // frame at rest and when paused.
-                if (p.values.uAtomWiggleEnabled?.ref.value !== false &&
-                    p.values.wiggleAverage.ref.value > 0 &&
-                    p.values.uWiggleSpeed?.ref.value > 0 &&
-                    p.values.uWiggleFrequency?.ref.value > 0) return true;
+                if (movesWithTime(p.values)) return true;
             }
             return false;
         }
