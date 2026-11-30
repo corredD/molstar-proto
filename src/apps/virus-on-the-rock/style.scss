@@ -111,7 +111,7 @@ html, body, #app {
     fill: url(#vor-bar-gradient);
 }
 
-.vor-bar-reflection {
+.vor-bar-reflections {
     filter: blur(8px);
 }
 
@@ -127,7 +127,7 @@ html, body, #app {
     stroke-dasharray: 4 10;
 }
 
-.vor-radial-segment-glow {
+.vor-radial-glow-group {
     filter: blur(10px);
 }
 

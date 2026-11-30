@@ -329,28 +329,32 @@ export function AudioVisualizerOverlay(props: {
                     r={11}
                     onPointerDown={event => beginRadialInteraction(event, 'scale')}
                 />
+                {/* the glows in one group with one blur (style.scss), not a blur per line: up to 56 filtered lines
+                    re-rasterised every status tick cost ~10 ms a frame (progress/2026-11-30-perf-review.md) */}
+                <g className='vor-radial-group vor-radial-glow-group'>
+                    {radialSegments.map((segment, index) => <line
+                        key={index}
+                        className='vor-radial-segment-glow'
+                        x1={segment.x1}
+                        y1={segment.y1}
+                        x2={segment.x2}
+                        y2={segment.y2}
+                        stroke={segment.color}
+                        strokeWidth={segment.glowWidth}
+                        style={{ opacity: segment.glowOpacity }}
+                    />)}
+                </g>
                 <g className='vor-radial-group'>
-                    {radialSegments.map((segment, index) => <React.Fragment key={index}>
-                        <line
-                            className='vor-radial-segment-glow'
-                            x1={segment.x1}
-                            y1={segment.y1}
-                            x2={segment.x2}
-                            y2={segment.y2}
-                            stroke={segment.color}
-                            strokeWidth={segment.glowWidth}
-                            style={{ opacity: segment.glowOpacity }}
-                        />
-                        <line
-                            className='vor-radial-segment'
-                            x1={segment.x1}
-                            y1={segment.y1}
-                            x2={segment.x2}
-                            y2={segment.y2}
-                            stroke={segment.color}
-                            strokeWidth={segment.strokeWidth}
-                        />
-                    </React.Fragment>)}
+                    {radialSegments.map((segment, index) => <line
+                        key={index}
+                        className='vor-radial-segment'
+                        x1={segment.x1}
+                        y1={segment.y1}
+                        x2={segment.x2}
+                        y2={segment.y2}
+                        stroke={segment.color}
+                        strokeWidth={segment.strokeWidth}
+                    />)}
                 </g>
             </>}
 
@@ -361,18 +365,10 @@ export function AudioVisualizerOverlay(props: {
             </React.Fragment>)}
 
             {props.showHistogramBars && <g className='vor-bar-group'>
-                {barRects.map((bar, index) => <React.Fragment key={index}>
-                    <rect
-                        className='vor-bar'
-                        x={bar.x}
-                        y={bar.y}
-                        width={barWidth}
-                        height={bar.height}
-                        rx={barWidth * 0.5}
-                        ry={barWidth * 0.5}
-                        style={{ opacity: bar.opacity }}
-                    />
-                    <rect
+                {/* the reflections in one group with one blur, as the radial glows */}
+                <g className='vor-bar-reflections'>
+                    {barRects.map((bar, index) => <rect
+                        key={index}
                         className='vor-bar-reflection'
                         x={bar.x}
                         y={bar.reflectionY}
@@ -381,8 +377,19 @@ export function AudioVisualizerOverlay(props: {
                         rx={barWidth * 0.5}
                         ry={barWidth * 0.5}
                         style={{ opacity: bar.opacity * 0.34 }}
-                    />
-                </React.Fragment>)}
+                    />)}
+                </g>
+                {barRects.map((bar, index) => <rect
+                    key={index}
+                    className='vor-bar'
+                    x={bar.x}
+                    y={bar.y}
+                    width={barWidth}
+                    height={bar.height}
+                    rx={barWidth * 0.5}
+                    ry={barWidth * 0.5}
+                    style={{ opacity: bar.opacity }}
+                />)}
             </g>}
         </svg>
     </div>;
