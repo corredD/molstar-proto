@@ -49,32 +49,7 @@ html, body, #app {
     inset: 0;
     padding: 18px;
     display: grid;
-    grid-template-columns: minmax(280px, 360px) 1fr;
-    gap: 18px;
     pointer-events: none;
-}
-
-.vor-controls,
-.vor-status {
-    pointer-events: auto;
-    position: relative;
-    z-index: 2;
-}
-
-.vor-controls {
-    align-self: start;
-    display: flex;
-    flex-direction: column;
-    gap: 14px;
-    max-height: calc(100vh - 36px);
-    overflow: auto;
-    padding-right: 4px;
-}
-
-.vor-status {
-    align-self: end;
-    justify-self: end;
-    width: min(420px, calc(100vw - 420px));
 }
 
 .vor-hud {
@@ -190,19 +165,6 @@ html, body, #app {
     padding: 16px;
 }
 
-.vor-title {
-    display: flex;
-    flex-direction: column;
-    gap: 6px;
-}
-
-.vor-title h1 {
-    margin: 0;
-    font-size: 1.5rem;
-    letter-spacing: -0.03em;
-}
-
-.vor-title p,
 .vor-help,
 .vor-muted,
 .vor-status-text {
@@ -464,72 +426,15 @@ html, body, #app {
 }
 
 @media (max-width: 980px) {
-    .vor-overlay {
-        grid-template-columns: 1fr;
-    }
-
     .vor-hud {
         left: 18px;
         right: 18px;
         justify-content: flex-start;
     }
-
-    .vor-status {
-        width: auto;
-        justify-self: stretch;
-    }
-}
-/* Top-left sidebar toggle */
-.vor-sidebar-toggle {
-    position: absolute;
-    top: 18px;
-    left: 18px;
-    z-index: 10;
-    min-width: 36px;
-    height: 36px;
-    padding: 0;
-    font-size: 1.1rem;
-    border-radius: 50%;
 }
 
-/* Small session close button */
-.vor-session-toggle {
-    min-width: 28px;
-    height: 28px;
-    padding: 0;
-    font-size: 1rem;
-    line-height: 1;
-    border-radius: 50%;
-}
-
-/* Make sure the status panel has relative positioning */
-.vor-status {
-    position: absolute !important;
-    bottom: 18px !important;
-    right: 18px !important;
-    left: auto !important;
-    top: auto !important;
-    width: min(420px, calc(100vw - 440px)) !important;
-    z-index: 35;
-    margin: 0 !important;
-}
-
-.vor-controls > div:first-child {
-    margin-bottom: 16px;
-}
-
-/* Make sure the floating session button doesn't overlap anything */
 .vor-overlay {
     z-index: 2;
-}
-
-.vor-toggle-small {
-    transition: all 0.2s ease;
-    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
-}
-
-.vor-toggle-small:hover {
-    transform: scale(1.08);
 }
 
 .vor-chip-row + .vor-disclosure {

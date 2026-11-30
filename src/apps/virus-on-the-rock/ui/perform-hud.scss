@@ -1,4 +1,4 @@
-/* Performance HUD (glass Alt C). Scoped so the legacy sidebar keeps style.scss. */
+/* Performance HUD (glass Alt C), the only layout. */
 
 .vor-overlay.vor-overlay-perform {
     display: block;
@@ -18,35 +18,8 @@
 .vor-perform .votr-c-top-center,
 .vor-perform .votr-c-bottom-left,
 .vor-perform .votr-c-bottom-right,
-.vor-perform .votr-c-drawer,
-.vor-legacy-corner,
-.vor-status-mode {
+.vor-perform .votr-c-drawer {
     pointer-events: auto;
-}
-
-.vor-legacy-corner {
-    position: absolute;
-    right: 18px;
-    bottom: 18px;
-    z-index: 12;
-    display: flex;
-    align-items: center;
-    gap: 8px;
-}
-
-.vor-status-mode {
-    display: flex;
-    justify-content: flex-end;
-    margin-bottom: 8px;
-}
-
-.vor-ui-switch {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    margin-left: 2px;
-    padding-left: 8px;
-    border-left: 1px solid rgba(255, 255, 255, 0.14);
 }
 
 .votr-alt-pill {

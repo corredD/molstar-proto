@@ -5,6 +5,7 @@
  * @author Ludovic Autin <autin@scripps.edu>
  */
 
+import { useBehavior } from '../../../../mol-plugin-ui/hooks/use-behavior';
 import type { VirusOnTheRockApp } from '../../app';
 import { VirusOnTheRockState, formatPresetLabel, getAxisStatusLabel } from '../../state';
 import { ControlCard } from '../control-card';
@@ -28,25 +29,7 @@ export const selectSession = (s: VirusOnTheRockState) => ({
 
 export function SessionCard({ app }: { app: VirusOnTheRockApp }) {
     const state = useStateSlice(app, selectSession);
-    return <ControlCard title='Session' style={{ position: 'relative' }}>
-        {/* Close button inside the widget */}
-        <button
-            className="vor-chip vor-toggle-small"
-            onClick={() => app.setSessionInfoVisible(false)}
-            title="Hide Session Info"
-            style={{
-                position: 'absolute',
-                top: '14px',
-                right: '14px',
-                minWidth: '28px',
-                height: '28px',
-                padding: 0,
-                fontSize: '1.1rem'
-            }}
-        >
-            ✕
-        </button>
-
+    return <ControlCard title='Session'>
         <p className='vor-status-text'>{state.currentStructureLabel ?? 'No structure loaded yet.'}</p>
         <dl className='vor-status-grid'>
             <div><dt>Audio</dt><dd>{state.currentAudioLabel ?? 'No track loaded'}</dd></div>
@@ -54,5 +37,13 @@ export function SessionCard({ app }: { app: VirusOnTheRockApp }) {
             <div><dt>Preset</dt><dd>{formatPresetLabel(state.activePreset)}</dd></div>
             <div><dt>Axis Mode</dt><dd>{getAxisStatusLabel(state)}</dd></div>
         </dl>
+        <TempoReadout app={app} />
     </ControlCard>;
+}
+
+function TempoReadout({ app }: { app: VirusOnTheRockApp }) {
+    const status = useBehavior(app.viewer.plugin.managers.audioReactive.state.status);
+    const tempo = status?.tempo;
+    if (!tempo?.locked) return null;
+    return <p className='vor-help' title='The tempo of the beat, found over the last 6 s; the Beat LFO and Bar phase sources follow it.'>Tempo: {Math.round(tempo.bpm)} BPM</p>;
 }

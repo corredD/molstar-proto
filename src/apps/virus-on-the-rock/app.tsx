@@ -34,6 +34,7 @@ import { areAnimationPropsEqual, type AnimationProps, type ObjectTransformModeNa
 import { RandomStructurePdbIds } from './random-structures';
 import { feedSongDetector, IcyTitleReader, SongChangeDetector, type SongChangeReason } from './song-change';
 import { BeatCycle } from './beat-cycle';
+import { clearScene, deleteAllData } from './clear-scene';
 import { BackgroundBaseColor, CpuChannels, type CpuChannelTarget } from './cpu-channels';
 import { createCanvas3DChannelTarget } from './canvas3d-channel-target';
 import { patchIfChanged } from './state-patch';
@@ -475,16 +476,8 @@ export class VirusOnTheRockApp {
         this.patchState({ showRadialVisualizer: visible });
     }
 
-    setSidebarVisible(visible: boolean) {
-        this.patchState({ showSidebar: visible });
-    }
-
     setHistogramBarsVisible(visible: boolean) {
         this.patchState({ showHistogramBars: visible });
-    }
-
-    setSessionInfoVisible(visible: boolean) {
-        this.patchState({ showSessionInfo: visible });
     }
 
     private async updateAxisCycle(status: ReturnType<typeof this.viewer.plugin.managers.audioReactive.state.status.getValue>) {
@@ -907,6 +900,8 @@ export class VirusOnTheRockApp {
             return;
         }
         await this.startTitleReader();
+        // a Clear scene (or Random off) during the stream's header fetch must not get a model after it
+        if (!this.state.value.randomPerSong) return;
         await this.loadRandomModel();
     }
 
@@ -937,9 +932,24 @@ export class VirusOnTheRockApp {
         }
     }
 
+    /** the busy state of a load that does not set it itself: Clear scene and the load controls read it. Nested, the outer load owns it */
+    private async whileLoading(label: string, load: () => Promise<void>) {
+        if (this.state.value.loadingModel) return load();
+        this.patchState({ loadingModel: label });
+        try {
+            await load();
+        } finally {
+            this.patchState({ loadingModel: void 0 });
+        }
+    }
+
     async loadPdb(id: string, replaceCurrent = false) {
         const pdbId = id.trim();
         if (!pdbId) return;
+        await this.whileLoading(pdbId.toUpperCase(), () => this.loadPdbNow(pdbId, replaceCurrent));
+    }
+
+    private async loadPdbNow(pdbId: string, replaceCurrent: boolean) {
         this.restoreModeAfterMesoscale();
         const previousRefs = new Set(this.getAllStructures().map(structure => structure.cell.transform.ref));
         await this.viewer.loadPdb(pdbId);
@@ -956,6 +966,10 @@ export class VirusOnTheRockApp {
 
     async loadStructureFiles(files: File[]) {
         if (files.length === 0) return;
+        await this.whileLoading(files.length === 1 ? files[0].name : `${files.length} files`, () => this.loadStructureFilesNow(files));
+    }
+
+    private async loadStructureFilesNow(files: File[]) {
         this.restoreModeAfterMesoscale();
         const previousRefs = new Set(this.getAllStructures().map(structure => structure.cell.transform.ref));
         await this.viewer.loadFiles(files);
@@ -1128,6 +1142,22 @@ export class VirusOnTheRockApp {
         await this.pruneDataWithoutStructures();
         await this.syncSelectedStructure();
         await this.resetCamera();
+    }
+
+    /**
+     * Every structure gone, and the downloads under them: the audio, the routes and the preset stay, so the song goes
+     * on. Why: each PDB id from the loader stacks on the grid, and many of them exhaust the GPU's buffers.
+     */
+    clearScene() {
+        // busy: the load controls are disabled meanwhile
+        return this.whileLoading('Clearing', () => clearScene({
+            stopRandomPerSong: () => this.setRandomPerSong(false),
+            cancelSync: () => { this.syncToken += 1; },
+            deleteAllData: () => deleteAllData(this.viewer.plugin.state.data),
+            restoreMode: () => this.restoreModeAfterMesoscale(),
+            sync: () => this.syncSelectedStructure(),
+            resetCamera: () => this.resetCamera(),
+        }));
     }
 
     /** the downloads left with no structure under them: their parsed file is the bulk of a mesoscale example */

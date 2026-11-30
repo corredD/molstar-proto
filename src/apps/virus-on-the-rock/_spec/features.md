@@ -38,7 +38,7 @@ References are `file › symbol`, the file relative to `src/apps/virus-on-the-ro
 | Catalog for Random | 13 icosahedral capsids (`random-structures.ts`) + SARS-CoV-2 and HIV (Petworld) | Built | `app.tsx › pickRandomModel` |
 | Mesoscale examples | SARS-CoV-2, HIV (Petworld); HIV (cellPACK), Exosome, Machinery of Life (wip); Nipah on localhost only (wip). Replace all models; built as membrane / surface / interior parts; force Spacefill and give the previous mode back on the next load | Built (wip) | `catalog.ts › MesoscaleExamples`, `app.tsx › loadMesoscaleExample`, `buildCellpackParts`, `restoreModeAfterMesoscale` |
 | Mesoscale parts | Petworld: membrane (asym `MEM*`) and protein groups per model. cellPACK: one hidden whole assembly + one structure per entity it places | Built (wip) | `catalog.ts › getPetworldGroups`, `app.tsx › buildCellpackParts` |
-| Old downloads freed | Data with no drawn structure left is deleted after a remove, a replace or a mesoscale load | Built (wip) | `app.tsx › pruneDataWithoutStructures` |
+| Old downloads freed | Data with no drawn structure left is deleted after a remove, a replace, a clear or a mesoscale load | Built (wip) | `app.tsx › pruneDataWithoutStructures` |
 | Representation | Blob Surface (default) or Spacefill for every structure, switched in place; Spacefill forced on mesoscale, the previous mode back on the next load; a pick by the user wins | Built | `app.tsx › setRepresentationMode` |
 | Symmetry per virus | Each structure gets its RCSB assembly symmetry (hidden repr) and its own axes in the shader | Built | `app.tsx › runSelectedStructureSync`, `app.tsx › ensureAssemblySymmetry` |
 | Loaded structures tree | Mesoscale parts under their example; eye, remove, a Who picker per row | Built (wip) | `ui/cards/entries.tsx › EntriesTree`, `EntryRow` |
@@ -189,7 +189,10 @@ or text). CPU channels run in the app after each draw, so they exist only in Vot
 | Wave lines | One scrolling line per enabled route (~5 s), coloured by source, labelled Source → Target | Built | `ui/visualizer-overlay.tsx › AudioVisualizerOverlay` (`buildWavePath`, `RouteLineSamples`) |
 | Radial ring | 12–28 mirrored spokes around the projected scene; drag to move, outer handle to scale (0.45–2.6) | Built | `ui/visualizer-overlay.tsx › AudioVisualizerOverlay` (`radialCount`). Not kept |
 | Prominence radar | Share of each band; each band's prominence also a route source (D13); onset weight and temperature under it (D5) | Partial (source and controls not built) | `ui/cards/prominence.tsx › AudioProminenceReadout` |
-| Session panel | structure, audio, playing, preset, axis mode; closable | Built | `ui/cards/session.tsx › SessionCard` |
+| Session card | structure, audio, playing, preset, axis mode, tempo; in the drawer (the sidebar and its "✕" / "i" are gone) | Built | `ui/cards/session.tsx › SessionCard` |
+| Legacy UI | Removed (Ludo, 2026-11-29): the HUD is the only layout; Axis Mode, Entries, Session in its drawer | Built | `ui/controls.tsx`, `ui/perform-hud.tsx` |
+| Clear scene | Every structure and its downloads removed, Random off, mode restored, camera framed; the song goes on; disabled while a model loads | Tested (order, `clear-scene.spec.ts`), checked by hand in Chrome | `clear-scene.ts`, `app.tsx › clearScene`, `ui/perform-hud.tsx` |
+| Heard-in bar | "Music in N s" while the status's `heardInMs` > 0 (boot, source change, seek or pause that drained the line) | Tested (manager), Built (HUD) | `audio-reactive-animation.ts › heardInMs`, `ui/perform-hud.tsx › HeardInBar` |
 
 ## 13. Persistence and sharing
 

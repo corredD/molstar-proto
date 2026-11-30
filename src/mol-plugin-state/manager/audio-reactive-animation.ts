@@ -87,7 +87,8 @@ export type AudioReactiveVisualizationFrame = {
 };
 
 /**
- * The manager's status, emitted at most every 32 ms while audio plays (and at once on a user action).
+ * The manager's status, emitted at most every 32 ms while audio plays (and at once on a user action or a change of
+ * `heardPlaying` or `heardInMs`).
  * `frame`, `visualization`, `stems`, `drives` and `routeValues` are what is heard now (the presented frame): the SAME
  * objects in every emission, rewritten in place each tick. Read them when the emission comes; do not keep them to
  * compare with a later emission (they will have changed) and do not mutate them (every reader shares them). Copy what
@@ -117,6 +118,13 @@ export type AudioReactiveStatus = {
     visualization: Readonly<AudioReactiveVisualizationFrame>,
     /** each stem's level (0-1): from the separation model where it runs and keeps up, else from the bands; the same object every emission */
     stems: Readonly<StemLevels>,
+    /**
+     * how long until the music is heard, ms, rounded up to 100 ms steps (so 0 means heard): while the element plays and the
+     * delay line still hands over the silence it was primed with (the first play, a new source, a seek, a play after the
+     * line drained; held while the element buffers), else 0 (heard, no delay, paused, stopped). Emitted at once when it
+     * changes, so at most every 100 ms. In context time: the speakers are the output latency later
+     */
+    heardInMs: number,
     /** whether `stems` came from the separation model this frame */
     stemsSeparated: boolean,
     stemStatus: StemSeparatorStatus,
@@ -193,6 +201,7 @@ const InitialAudioReactiveStatus: AudioReactiveStatus = {
     heardPlaying: false,
     analysisBlocked: false,
     mixMuted: false,
+    heardInMs: 0,
     frame: EmptyAudioReactiveFrame,
     visualization: EmptyAudioReactiveVisualization,
     stems: ZeroStems,
@@ -347,6 +356,10 @@ export class AudioReactiveAnimationManager {
     private emittedHeardPlaying = false;
     /** presented.atRest of the last status emitted: coming to rest is emitted at once (after clear, a release) */
     private emittedAtRest = true;
+    /** this tick's heardInMs (the status field) */
+    private heardInMs = 0;
+    /** heardInMs of the last status emitted: a change is emitted at once, not throttled */
+    private emittedHeardInMs = 0;
     private lastTickMs = 0;
     private silenceWhilePlayingMs = 0;
     private reactor = new AudioReactor();
@@ -393,6 +406,11 @@ export class AudioReactiveAnimationManager {
      * holds sound
      */
     private primedUntil = -Infinity;
+    /**
+     * the line was primed and the element has not yet had data to play since (readyState < HAVE_FUTURE_DATA): it plays
+     * nothing, so the line is still fed silence and primedUntil moves on with the clock until the data comes
+     */
+    private primingHeld = false;
     /**
      * Whether the context is suspended by a pause (lane stem-events round 2): the clock stands and the delay line, the
      * analysis branch and the stem tap freeze with it, so nothing drains and nothing is heard. heardUntil stays Infinity
@@ -636,10 +654,11 @@ export class AudioReactiveAnimationManager {
     }
 
     private updateStatus(error?: string, force = false, timeMs = 0) {
-        if (!force && this.presented.playing === this.emittedHeardPlaying && timeMs - this.lastUiUpdateMs < 32) return;
+        if (!force && this.presented.playing === this.emittedHeardPlaying && this.heardInMs === this.emittedHeardInMs && timeMs - this.lastUiUpdateMs < 32) return;
         this.lastUiUpdateMs = timeMs;
         this.emittedHeardPlaying = this.presented.playing;
         this.emittedAtRest = this.presented.atRest;
+        this.emittedHeardInMs = this.heardInMs;
         const audio = this.state.audioPlayer.value;
         this.state.status.next({
             sourceLabel: this.sourceLabel,
@@ -648,6 +667,7 @@ export class AudioReactiveAnimationManager {
             heardPlaying: this.presented.playing,
             analysisBlocked: this.silenceWhilePlayingMs > 2000,
             mixMuted: this.stemPlayer?.mutesMixAt(this.clockNow - this.clockLatency) === true,
+            heardInMs: this.heardInMs,
             sampleRate: this.audioContext?.sampleRate,
             // what is heard now: the presented objects, the same every emission
             frame: this.presented.frame,
@@ -1035,8 +1055,9 @@ export class AudioReactiveAnimationManager {
                 clearAudioReactiveVisualization(this.visualization);
             }
             this.presentFrame(false);
+            this.heardInMs = 0;
             // the status follows the presented frame until what is heard has come to rest too, the drives and route values too
-            if (cleared || this.presented.playing !== this.emittedHeardPlaying || this.presented.atRest !== this.emittedAtRest || !areFramesClose(this.presented.frame, EmptyAudioReactiveFrame)) {
+            if (cleared || this.presented.playing !== this.emittedHeardPlaying || this.presented.atRest !== this.emittedAtRest || this.emittedHeardInMs !== 0 || !areFramesClose(this.presented.frame, EmptyAudioReactiveFrame)) {
                 this.updateStatus(void 0, false, timeMs);
             }
             return this.presented.frame;
@@ -1050,7 +1071,16 @@ export class AudioReactiveAnimationManager {
         const delayS = this.delayNode?.delayTime.value ?? 0;
         if (playing) {
             // a frozen line has no deadline: it holds sound however long the pause lasted
-            if (!this.frozen && this.heardUntil !== Infinity && this.clockNow >= this.heardUntil) this.primedUntil = this.clockNow + delayS;
+            if (!this.frozen && this.heardUntil !== Infinity && this.clockNow >= this.heardUntil) {
+                this.primedUntil = this.clockNow + delayS;
+                this.primingHeld = true;
+            }
+            // play() unpauses the element at once, a stream that buffers plays nothing yet (readyState < HAVE_FUTURE_DATA):
+            // the priming starts when its data comes
+            if (this.primingHeld) {
+                if (audio.readyState < 3) this.primedUntil = this.clockNow + delayS;
+                else this.primingHeld = false;
+            }
             this.heardUntil = Infinity;
             this.stoppedAt = NaN;
             this.frozen = false;
@@ -1063,6 +1093,9 @@ export class AudioReactiveAnimationManager {
             if (Number.isNaN(this.stoppedAt)) this.stoppedAt = this.clockNow;
             this.heardUntil = this.stoppedAt + delayS;
         }
+        // until the music is heard, rounded up to 100 ms (0: heard); one ulp over a step is not the next step
+        const heardInSteps = playing ? Math.ceil((this.primedUntil - this.clockNow) * 10 - 1e-6) : 0;
+        this.heardInMs = heardInSteps > 0 ? heardInSteps * 100 : 0;
         // the lead: how far ahead of what is heard the analyser reads (0 without lookahead)
         const leadS = this.analysisDelayNode ? Math.max(0, delayS - this.analysisDelayNode.delayTime.value) : 0;
         const heard = this.heardAt(playing, 0);
