@@ -139,7 +139,18 @@ type ClipBase = {
     baseScale: Float32Array,
     workPosition: Float32Array,
     workScale: Float32Array,
+    /** the arrays the object held when captured, before the first write */
+    capturedPosition: Float32Array,
+    capturedScale: Float32Array,
 };
+
+/** whether the clip arrays a render object holds are the ones this channel wrote or captured, not new ones from the app */
+function ownsClipValues(v: any, base: ClipBase) {
+    const position = v.uClipObjectPosition?.ref?.value, scale = v.uClipObjectScale?.ref?.value;
+    return v.dClipObjectCount?.ref?.value === base.count
+        && (position === base.workPosition || position === base.basePosition || position === base.capturedPosition)
+        && (scale === base.workScale || scale === base.baseScale || scale === base.capturedScale);
+}
 
 /**
  * The channels the app runs on the CPU after each draw: clip, camera zoom, spin, rock and step, opacity, background
@@ -233,8 +244,10 @@ export class CpuChannels {
             const count = v.dClipObjectCount?.ref?.value as number | undefined;
             if (!count || count === 0) continue;
 
-            // Capture base state the first frame the toggle is on.
+            // Capture base state the first frame the toggle is on, and again when the app wrote the clip objects
+            // (a representation update writes fresh arrays): the plane the Clipping card moved is the new base
             let base = this.clipBaseState.get(ro);
+            if (base && !ownsClipValues(v, base)) base = undefined;
             if (!base) {
                 const pos = v.uClipObjectPosition?.ref?.value as Float32Array | undefined;
                 const scale = v.uClipObjectScale?.ref?.value as Float32Array | undefined;
@@ -245,6 +258,8 @@ export class CpuChannels {
                     baseScale: new Float32Array(scale),
                     workPosition: new Float32Array(pos.length),
                     workScale: new Float32Array(scale.length),
+                    capturedPosition: pos,
+                    capturedScale: scale,
                 };
                 this.clipBaseState.set(ro, base);
             }
@@ -304,9 +319,11 @@ export class CpuChannels {
             const base = this.clipBaseState.get(ro);
             if (!base) continue;
             const v = ro.values as any;
+            this.clipBaseState.delete(ro);
+            // the app wrote the clip objects since: they are its values, not ours to put back
+            if (!ownsClipValues(v, base)) continue;
             ValueCell.updateIfChanged(v.uClipObjectPosition, base.basePosition);
             ValueCell.updateIfChanged(v.uClipObjectScale, base.baseScale);
-            this.clipBaseState.delete(ro);
         }
     }
 
