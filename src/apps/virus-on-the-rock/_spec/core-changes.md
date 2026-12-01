@@ -94,7 +94,7 @@ manager has no audio and no Who.
   scene's bounding sphere is not grown (that would reset the camera, change `lodMotionScale` and make the tower drift
   right on every departure): the camera's near/far come from the camera's focus, not the scene sphere. Not done: the
   per-instance LOD level of a part in the tower follows its home distance, and bursts of the other motions are still
-  culled by static spheres. `audio-redraw.ts` renders on a change of the order drive only (no time term). *votr only*.
+  culled by static spheres. `spheres.vert` takes the instance-LOD fade's distance from the instance's home position while the parts are out (the CPU chose the level by it). `audio-redraw.ts` renders on a change of the order drive only (no time term). *votr only*.
 - **Motion toggles** (`atomWiggleEnabled`, `instanceTumbleEnabled`) and their `scene.ts` guards. *candidate*.
 - **Dead GLSL**: `getAudioSource`, `getSoftAudioDrive`, `hasResolvedAssemblyTumbleAxis`, `getAssemblyAxisDrive`.
 - **Duplicate constant**: `AnimationAssemblyAxisMaxCount` and `AudioReactiveAssemblyAxisMaxCount` (both 32).
