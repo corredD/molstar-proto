@@ -252,3 +252,6 @@ Machinery of Life (culling relaxed, every instance-grid cell drawn) and is withi
 So the real price is the continuous draw (battery, fan) and, on Machinery of Life, ~10 % of a frame. Possible fix, if Ludo
 wants it: a `Pause` while the tab is hidden (the rAF already stops), or cap the loop's redraw to 30 Hz (loop motion is
 slow); not built.
+
+### Review (always-on)
+`lane-reviewer`: 1 must-fix, 4 should-fix, 5 nits. **Must-fix, fixed (tests first-class in the same commit): a group that appears mid-round (every mesoscale load, boot on an empty scene) re-laid the whole tower and popped every part in flight**; now a changed or new group stays home and joins at the next wrap. Also fixed: smoothing test, core-default-Off test, stale comments, an unreachable line. Left open: a rebuilt render object draws home for one frame (the stale walk runs after the draw); "VotR boots on Cycle" has no test (needs the app); at no drive the loop runs at 0.5x so the period slider reads double; a stale walk per frame (O(objects), no allocation) is now always paid.

@@ -5,7 +5,7 @@
  *
  * The motion loop's layout (Ludo, 2026-12-01). The loop (tower, vortex or gravity) is the shader's (`applyLoop`,
  * common-animation.glsl.ts) and its clock the manager's (motion-loop.ts); this file is what the shader reads, computed
- * once each time the loop leaves rest, never per frame:
+ * at the departure and again at every wrap of the loop (the parts are home), and while it runs one cheap walk a frame looks for a render object that has no slot:
  *
  * - a part is one symmetry group of a structure (a chain kind and its copies); every representation of it (cartoon,
  *   surface, ...) shares one shelf and one pivot, so they move together;
@@ -176,7 +176,7 @@ export function placeOrderTower(cam: OrderCamera, scene: OrderScene, basis: Orde
 }
 
 /**
- * Lays the tower out when the order drive leaves rest, and again while it is out if a render object appears that has
+ * Lays the tower out when the loop starts, and again while it is out if a render object appears that has
  * no slot (a representation rebuilt mid-song would otherwise stay home while the rest fly). At rest it
  * does nothing; while out a frame walks the render objects once and allocates nothing.
  */
@@ -192,7 +192,13 @@ export class OrderTower {
     private readonly visitStale = (part: OrderPart) => {
         if (this.laidOut.get(part.values) !== part.instanceCount) this.stale = true;
     };
+    /** the copies of each group at the departure (weakly: the groups hold units and models): a group that is not here, or has another count, appeared or changed mid-round */
+    private departed = new WeakMap<object, number>();
+    private departing = false;
+    private changed = false;
     private readonly visitCollect = (part: OrderPart) => {
+        if (this.departing) this.departed.set(part.group, Math.max(this.departed.get(part.group) ?? 0, part.instanceCount));
+        else if (this.departed.get(part.group) !== part.instanceCount) this.changed = true;
         let i = this.shelfOfGroup.get(part.group);
         if (i === undefined) {
             i = this.inputs.length;
@@ -215,7 +221,7 @@ export class OrderTower {
 
     constructor(private readonly ports: OrderTowerPorts) { }
 
-    /** whether the parts are out (the drive is up) */
+    /** whether the loop runs (its amplitude is up) */
     get isOut() { return this.out; }
 
     /** called after each draw */
@@ -246,14 +252,24 @@ export class OrderTower {
     /** the loop for the camera and the scene as they are now: where it stands, then every part's slot */
     private depart() {
         placeOrderTower(this.ports.camera(), this.ports.scene(), this.ports.basis);
+        this.departed = new WeakMap();
+        this.departing = true;
         this.shelve(false);
+        this.departing = false;
     }
 
     /** every part's slot in the tower that stands (never moves the tower: the camera may have, since it left) */
     private shelve(readAgain: boolean) {
         this.inputs.length = 0;
         this.shelfOfGroup.clear();
+        this.changed = false;
         this.ports.forEachPart(this.visitCollect);
+        if (this.changed) {
+            // a group appeared, or its copies changed, mid-round: laying the tower out again would move every part in
+            // flight. The new parts stay home and join at the next wrap, when every part is home
+            this.shelfOfGroup.clear();
+            return;
+        }
         layoutOrderTower(this.inputs, this.shelves);
         const span = 1 / Math.max(1, this.inputs.length);
         // the departure has bumped the version already; a later layout asks the renderer to read it again only if it changed

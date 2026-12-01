@@ -141,6 +141,24 @@ describe('the motion loop clock (always on)', () => {
         expect(worst).toBeLessThan(2 / 60 / 4 + 1e-6);
     });
 
+    it('the speed follows the drive through the 0.3 s smoothing: one frame after a step to full drive it is still near normal', () => {
+        const clock = new MotionLoopClock();
+        const s = settings();
+        const t = run(clock, s, 0, 2);
+        expect(clock.speed).toBeCloseTo(0.5, 2);
+        run(clock, s, 1, 1 / 60, t);
+        expect(clock.speed).toBeLessThan(0.7);
+        run(clock, s, 1, 3, t + 17);
+        expect(clock.speed).toBeCloseTo(2, 1);
+    });
+
+    it('the core default is Off: a clock with it never runs, so no other Mol* app redraws for the loop', () => {
+        expect(DefaultMotionLoop.kind).toBe('off');
+        const clock = new MotionLoopClock();
+        run(clock, { ...DefaultMotionLoop }, 1, 3);
+        expect(clock.amplitude).toBe(0);
+    });
+
     it('with a locked tempo the loop follows the bars', () => {
         const clock = new MotionLoopClock();
         run(clock, settings({ periodS: 8 }), 0.5, 3.6, 0, 100);

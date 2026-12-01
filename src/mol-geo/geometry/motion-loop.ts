@@ -118,7 +118,6 @@ export class MotionLoopClock {
         }
         if (this.hold !== null) {
             this.phase = this.hold;
-            if (this.active === 'off') this.active = s.kind === 'cycle' ? 'tower' : s.kind;
             this.amplitude = this.active === 'off' ? 0 : 1;
             return;
         }

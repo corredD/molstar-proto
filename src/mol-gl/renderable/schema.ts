@@ -211,7 +211,7 @@ export const GlobalUniformSchema = {
     uAudioDriveInstanceWave: UniformSpec('f'),
     uAudioDriveWiggle: UniformSpec('f'),
     uAudioDriveObject: UniformSpec('f'),
-    /** the motion loop's amplitude: 0 the assembly, 1 the loop at full reach (audio target `motionLoop`) */
+    /** the motion loop's amplitude: 0 the assembly, 1 the loop at full reach (0 or 1 from the loop's clock, motion-loop.ts) */
     uOrderDrive: UniformSpec('f'),
     /** the loop's own clock, 0-1: every part is home at 0 and at 1 */
     uLoopPhase: UniformSpec('f'),
