@@ -35,13 +35,13 @@ export type ThemeRouteSettings = {
     minIntervalMs: number,
 };
 
-/** a swap holds the main thread 0.1-0.4 s on the Machinery of Life scene (measured, progress file; 0.1-0.4 s frame gap): the default leaves it ten times that */
-export const ThemeRouteMinIntervalMs = 4000;
-/** the themes the route offers, in this order; the first four (the cheap ones to rebuild: 45-260 ms against 280 for entity-id and 510-620 for illustrative on the meso scene) are on at first */
-export const ThemeRouteCandidates = ['chain-id', 'hydrophobicity', 'model-index', 'residue-name', 'sequence-id', 'entity-id', 'secondary-structure', 'illustrative'] as const;
+/** a swap spreads its colour rebuild over frames (chunks of 16 representations, the structure sync held): a frame gap of 50-120 ms on the Machinery of Life scene (measured, progress file); the default leaves it thirty times that */
+export const ThemeRouteMinIntervalMs = 3000;
+/** the themes the route offers, in this order; the first four are on at first: the ones whose swap leaves the shortest frame gap on the meso scene (50-120 ms; model-index and residue-name 170-230 ms: a shader variant for one flat colour, a larger palette) */
+export const ThemeRouteCandidates = ['chain-id', 'hydrophobicity', 'entity-id', 'sequence-id', 'residue-name', 'model-index', 'secondary-structure', 'illustrative'] as const;
 export const DefaultThemeRoute: ThemeRouteSettings = {
     mode: 'cycle',
-    themes: ['chain-id', 'hydrophobicity', 'model-index', 'residue-name'],
+    themes: ['chain-id', 'hydrophobicity', 'entity-id', 'sequence-id'],
     minIntervalMs: ThemeRouteMinIntervalMs,
 };
 

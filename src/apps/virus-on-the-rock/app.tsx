@@ -42,6 +42,7 @@ import { createCanvas3DChannelTarget } from './canvas3d-channel-target';
 import { patchIfChanged } from './state-patch';
 import { AudioUrlPresets, DefaultAudioFallbackLabel, DefaultAudioFallbackUrl, DefaultAudioLabel, DefaultAudioSync, DefaultAudioUrl, DefaultEffectKnobs, DefaultPdbId, DefaultPresetName, DefaultRoutingDrafts, DefaultRoutingName, FrameRadiusPadding, LargeStructureElementThreshold, LargeStructureLodLevels, MesoscaleExample, MesoscaleExamples, NearClipAfterCameraReset, RepresentationMode, getBlobSurfaceTypeParams, getDefaultMultiScaleOcclusionProps, getPetworldGroups, getSpacefillTypeParams } from './catalog';
 import { ThemeCycle, type ThemeRouteSettings } from './theme-cycle';
+import { commitInChunks, StructureSyncGate, ThemeSwapChunk } from './theme-commit';
 import { createStructureColorThemeParams } from '../../mol-plugin-state/helpers/structure-representation-params';
 import { getClipPlaneProps, sameClip, type ClipPlane } from './clip-plane';
 import { AxisCycleTarget, LoadedEntry, VirusOnTheRockState, createInitialState, getAssemblyOrderFromCycleTarget, getAxisAnimationPatch, getAxisOptions, getDefaultCycleTargets, getEnabledCycleOptions, getLocalAxisFromCycleTarget, getMotionTargetState, getPresetAnimationPatch, isLocalCycleTarget, sanitizeCycleTargets } from './state';
@@ -112,6 +113,8 @@ export class VirusOnTheRockApp {
     private readonly themeCycle: ThemeCycle;
     /** whether an enabled route targets the colour theme */
     private themeRouteOn = false;
+    /** the structure sync on a hierarchy change, held during a theme swap (its commits change no structure) */
+    private readonly syncGate: StructureSyncGate;
     /** each representation's colour theme before the route first changed it, to give back when it stops */
     private readonly themeBaseline = new Map<string, unknown>();
     private lastRandomPdbId: string | undefined;
@@ -135,6 +138,9 @@ export class VirusOnTheRockApp {
             target: channelTarget,
             bars: () => audioReactive.tempoValues.bars,
         });
+        this.syncGate = new StructureSyncGate(
+            () => this.viewer.plugin.managers.structure.hierarchy.current.structures.map(s => `${s.cell.transform.ref}:${s.cell.transform.version}`).join(),
+            () => { void this.syncSelectedStructure(); });
         this.themeCycle = new ThemeCycle({
             active: () => this.themeRouteOn && !!audioReactive.state.status.value?.heardPlaying,
             drive: () => audioReactive.drives.colorTheme,
@@ -161,7 +167,7 @@ export class VirusOnTheRockApp {
         });
 
         this.subscriptions.add(this.viewer.plugin.managers.structure.hierarchy.behaviors.selection.subscribe(() => {
-            if (!this.syncSuspended) void this.syncSelectedStructure();
+            if (!this.syncSuspended) this.syncGate.request();
         }));
         this.subscriptions.add(this.viewer.plugin.managers.audioReactive.state.status.subscribe(status => {
             void this.updateAxisCycle(status);
@@ -1197,21 +1203,30 @@ export class VirusOnTheRockApp {
     }
 
     /**
-     * The colour themes in one commit. Chunks of 4 to 64 representations, one frame apart, were measured on Machinery of Life
-     * (2026-12-01, progress file): the worst frame gap stayed 90-240 ms (a cost per commit, not per representation) and the
-     * whole change took 2-5 times longer, so one commit. Returns false if it could not be made
+     * The colour themes in commits of ThemeSwapChunk representations, a frame apart (`commitInChunks`), the structure sync held
+     * meanwhile: each commit fires the hierarchy event, and 14 full syncs a swap (representation mode, symmetry, scene sphere)
+     * were what made chunks no shorter than one commit (progress file, 2026-12-01). Returns false if a chunk failed
      */
     private async commitColorThemes(jobs: ThemeJob[]): Promise<boolean> {
         if (jobs.length === 0) return true;
         const plugin = this.viewer.plugin;
+        const release = this.syncGate.hold();
         try {
-            const update = plugin.state.data.build();
-            for (const job of jobs) update.to(job.ref).update((old: any) => { old.colorTheme = job.colorTheme; });
-            await update.commit();
+            await commitInChunks(jobs, ThemeSwapChunk, {
+                commit: async chunk => {
+                    const update = plugin.state.data.build();
+                    for (const job of chunk) update.to(job.ref).update((old: any) => { old.colorTheme = job.colorTheme; });
+                    await update.commit();
+                },
+                nextFrame: () => new Promise<void>(resolve => requestAnimationFrame(() => resolve())),
+                busy: () => this.themeBusy(),
+            });
             return true;
         } catch (error) {
             plugin.log.error(`Failed to change the colour theme: ${error}`);
             return false;
+        } finally {
+            release();
         }
     }
 
