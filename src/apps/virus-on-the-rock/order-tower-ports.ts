@@ -21,7 +21,7 @@ export function createOrderTowerPorts(plugin: PluginContext): OrderTowerPorts {
     const audio = plugin.managers.audioReactive;
     const part: OrderPart = { values: undefined as unknown as OrderPart['values'], instanceCount: 0, group: undefined as unknown as object, pivot: Vec3(), radius: 0 };
     const camera: { -readonly [K in keyof OrderCamera]: OrderCamera[K] } = {
-        position: Vec3(), target: Vec3(), up: Vec3(), fov: 0, halfHeight: 1, aspect: 1,
+        position: Vec3(), target: Vec3(), up: Vec3(), fov: 0, aspect: 1,
     };
     return {
         drive: () => audio.drives.order,
@@ -34,7 +34,6 @@ export function createOrderTowerPorts(plugin: PluginContext): OrderTowerPorts {
             Vec3.copy(camera.up, state.up);
             // the half height of the view at the target is tan(fov / 2) x distance in both projections (camera.ts)
             camera.fov = state.fov;
-            camera.halfHeight = 1;
             camera.aspect = viewport.height > 0 ? viewport.width / viewport.height : 1;
             return camera;
         },

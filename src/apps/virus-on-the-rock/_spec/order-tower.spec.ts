@@ -144,7 +144,7 @@ describe('order flight', () => {
 });
 
 describe('order tower placement', () => {
-    const camera = (): OrderCamera => ({ position: Vec3.create(0, 0, 1000), target: Vec3.create(0, 0, 0), up: Vec3.create(0, 1, 0), fov: Math.PI / 2, halfHeight: 1, aspect: 2 });
+    const camera = (): OrderCamera => ({ position: Vec3.create(0, 0, 1000), target: Vec3.create(0, 0, 0), up: Vec3.create(0, 1, 0), fov: Math.PI / 2, aspect: 2 });
     const basis = (): OrderBasis => ({ version: 0, origin: Vec3(), arc: 0, right: Vec3(), up: Vec3(), rankSpan: 1 });
 
     it('stands on the camera\'s right, inside the view, at the target\'s depth, and bumps the version', () => {
@@ -198,7 +198,7 @@ function fakeScene(groups: { count: number, radius: number, objects: number }[])
         drive: () => drive,
         basis,
         requestDraw: () => { draws++; },
-        camera: () => { cameraReads++; return { position: Vec3.create(0, 0, 1000), target: Vec3(), up: Vec3.create(0, 1, 0), fov, halfHeight: 1, aspect: 1.5 }; },
+        camera: () => { cameraReads++; return { position: Vec3.create(0, 0, 1000), target: Vec3(), up: Vec3.create(0, 1, 0), fov, aspect: 1.5 }; },
         forEachPart: visit => {
             walks++;
             for (const p of parts) { Object.assign(scratch, p); visit(scratch); }

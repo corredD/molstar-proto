@@ -145,10 +145,8 @@ export interface OrderCamera {
     readonly position: Vec3,
     readonly target: Vec3,
     readonly up: Vec3,
-    /** vertical field of view, radians; 0 for an orthographic camera */
+    /** vertical field of view, radians (an orthographic camera keeps its own: the view's height at the target is tan(fov / 2) x distance in both) */
     readonly fov: number,
-    /** the half height of an orthographic view, in the world */
-    readonly halfHeight: number,
     /** width / height of the viewport */
     readonly aspect: number,
 }
@@ -181,7 +179,7 @@ export function placeOrderTower(cam: OrderCamera, basis: OrderBasis): { width: n
     Vec3.cross(tmpUp, tmpRight, tmpDir);
     Vec3.normalize(tmpUp, tmpUp);
 
-    const halfHeight = cam.fov > 0 ? distance * Math.tan(cam.fov / 2) : cam.halfHeight;
+    const halfHeight = distance * Math.tan(cam.fov / 2);
     const halfWidth = halfHeight * cam.aspect;
     Vec3.copy(basis.right, tmpRight);
     Vec3.copy(basis.up, tmpUp);

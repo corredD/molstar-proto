@@ -83,8 +83,7 @@ measuring and the checks: scripts; review gate: Opus agents.
 - **`Section (rise)` is a pulse**: the preset's route has a 0.7 s attack and a 6 s release, so the parts return as the
   section settles, not on a fall event; a true "out until the next fall" needs a latch (open question for Ludo).
 - **Order is not ducked** (advisor): a state, like Camera step.
-- **Not a preset chip** (me): the Machinery of Life tower is a table of dots (hundreds of shelves, parts under a pixel); it
-  is in the shared list and Saved sets, not in `FeaturedPresetNames`. Ludo's call.
+- **A preset chip** (me, advisor: otherwise Ludo cannot load it in VotR): Parts tower in `FeaturedPresetNames` after Phrase Tour. The 6CGV tower reads well; the Machinery of Life one is a table of dots (hundreds of shelves, parts under a pixel). Ludo's call to drop it.
 
 ## Built
 
@@ -138,3 +137,14 @@ Left open, for the queue:
 - A scene change while the parts are out lays the new parts into the old tower (the drive survives Clear).
 - No automated test of the renderer's `flying` bypass (proven by the screenshot pair); GLSL slot math only substring-checked.
 - `parts-tower` shows in the Mesoscale Explorer's list where its route does nothing.
+
+`requestDraw` inside `didDraw` does draw: `forceNextRender` is cleared before the render (`canvas3d.ts` 703), so the
+request survives to the next frame (read, not screenshotted).
+
+## Size against the brief
+
+Brief: core ~250, app ~220, tests ~350. Built (`git diff --numstat origin/virus-on-the-rock...HEAD`): see the PR body;
+the layout module took more than planned (two layouts, the bands) and the tests about as planned. The `uOrderRank` of the
+Decisions above is superseded by `uOrderPivot.w` and the rank span in `uOrderRight.w`. What was learned: a material
+uniform is set once per material id (the objects of one representation share it); mesoscale spheres are all instanced
+LOD objects; equal bands made the many-shelf tower unreadable; do not write fixes and their tests in one commit.
