@@ -1,0 +1,62 @@
+// usage: node drives.mjs <port> <song:angine|vitalic> <stems:off|htdemucs> <presets,comma> <outdir>
+// Per preset: apply it on the default scene, play the song, sample the route drives at ~20 Hz in the page, take screenshots on events.
+// Segment (audio seconds): angine 0-150 (the quiet intro, the entry, the rises at 13-46 s and the section at 120-150 s); vitalic 0-90. (A seek before play() is ignored by the manager: it plays from 0.)
+import { createRequire } from 'module';
+import { writeFileSync, mkdirSync } from 'fs';
+const P = '/Users/ludovicautin/meso-dev-lanes/planar-lens/node_modules/.pnpm/playwright@1.63.0/node_modules/playwright/index.js';
+const { chromium } = createRequire(P)(P);
+const [port, song, stems, presetList, outdir] = process.argv.slice(2);
+mkdirSync(outdir, { recursive: true });
+const segs = song === 'angine' ? [[0, 150]] : [[0, 90]];
+const browser = await chromium.launch({ headless: true, args: ['--use-angle=metal', '--autoplay-policy=no-user-gesture-required', '--disable-renderer-backgrounding', '--disable-background-timer-throttling'] });
+const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
+page.on('pageerror', e => console.error('pageerror', e.message));
+await page.goto(`http://localhost:${port}/build/virus-on-the-rock/`);
+await page.waitForFunction(() => !!window.__vorProbe, null, { timeout: 90000 });
+await page.waitForFunction(() => (window.__vorProbe.viewer.plugin.canvas3d?.getRenderObjects().length ?? 0) > 10, null, { timeout: 180000 });
+await page.waitForTimeout(12000);
+await page.evaluate(async (stems) => { const m = window.__vorProbe.viewer.plugin.managers.audioReactive; m.setParams({ stemModel: stems }); }, stems);
+const results = {};
+for (const preset of presetList.split(',')) {
+    await page.evaluate(async ([preset, song]) => {
+        const app = window.__vorProbe, m = app.viewer.plugin.managers.audioReactive;
+        m.pause?.();
+        await app.applyAudioPreset(preset);
+        await app.loadAudioUrl(`examples/${song}.mp3`, song);
+        window.__rs = { t: [], rows: [], themes: [], shown: undefined, swaps: 0 };
+    }, [preset, song]);
+    if (stems !== 'off') {
+        for (let i = 0; i < 600; i++) { const s = await page.evaluate(() => window.__vorProbe.viewer.plugin.managers.audioReactive.state.status.value.stemStatus.state); if (s === 'warming' || s === 'running') break; await page.waitForTimeout(200); }
+    }
+    const shots = new Set();
+    for (const [a, b] of segs) {
+        await page.evaluate(async ([a]) => {
+            const m = window.__vorProbe.viewer.plugin.managers.audioReactive;
+            const el = m.state.audioPlayer.value;             await m.play();
+            const app = window.__vorProbe, rs = window.__rs;
+            rs.timer && clearInterval(rs.timer);
+            rs.timer = setInterval(() => {
+                const d = m.drives, e = m.state.audioPlayer.value;
+                const sh = app.themeCycle.shown;
+                if (sh !== rs.shown) { rs.swaps++; rs.shown = sh; }
+                rs.rows.push([e.currentTime, d.symAxis, d.wiggle, d.illumination, d.instanceWave, d.colorSpectrum, d.cameraSpin, d.order, d.colorTheme, d.cameraZoom, d.cameraStepEach, rs.swaps]);
+            }, 50);
+        }, [a]);
+        for (;;) {
+            await page.waitForTimeout(700);
+            const st = await page.evaluate(() => { const rs = window.__rs, r = rs.rows[rs.rows.length - 1] ?? []; return { t: r[0], sym: r[1], order: r[7], swaps: r[11] }; });
+            if (st.t >= b) break;
+            const shot = async (k) => { if (shots.has(k)) return; shots.add(k); await page.screenshot({ path: `${outdir}/${preset}-${song}-${stems}-${k}.png` }); };
+            if (song === 'angine' && st.t > 4 && st.t < 8) await shot('quiet');
+            if (st.order > 0.7) await shot('tower');
+            if (st.sym > 4) await shot('hit');
+            if (st.swaps >= 1) await shot('theme1');
+            if (st.swaps >= 3) await shot('theme3');
+        }
+        await page.evaluate(() => { clearInterval(window.__rs.timer); window.__vorProbe.viewer.plugin.managers.audioReactive.pause(); });
+    }
+    results[preset] = await page.evaluate(() => ({ rows: window.__rs.rows }));
+    console.log(preset, 'samples', results[preset].rows.length);
+}
+writeFileSync(`${outdir}/${song}-${stems}.json`, JSON.stringify(results));
+await browser.close();

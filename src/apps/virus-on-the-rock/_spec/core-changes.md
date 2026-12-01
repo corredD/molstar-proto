@@ -288,3 +288,11 @@ Each its own commit, no app hunks; measurements in [progress/2026-11-30-perf-rev
   the app reads its drive on the CPU and changes the Mol\* colour theme on its rising edge. Routes saved before it load
   unchanged (test in `_spec/audio-routing.spec.ts`). Like `cameraStep` it is not ducked by a duck route (a ducked
   drive could miss the route's absolute edge; test in the same file). *votr only*.
+
+## routes-night (2026-12-01)
+
+- **`mol-plugin-state/helpers/audio-reactive-presets.ts`**: three presets, `tower-rise`, `section-palette` and `steady-hits`
+  (names added to `AudioReactivePresetName`, entries after Spectral Garden). Route lists only, built from the features that
+  exist (gain, floor, curve, threshold, attack, release, noStemsSource); the Burst analysis and motions. No router, shader
+  or schema change; the presets use the targets `order` (order-tower) and `colorTheme` (theme-route). Test:
+  `_spec/routes-night.spec.ts`. *votr only*.
