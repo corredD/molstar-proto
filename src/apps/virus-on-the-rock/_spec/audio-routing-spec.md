@@ -72,7 +72,7 @@ audio element ─► analyser (band envelopes, beat) ─► stems ─► router 
   8. Sum per channel, capped at 40.
 
 - **The `motionLoop` target** (the motion loop, 2026-12-01; was `order`, a saved route with `order` loads as it). One
-  more drive, `Motion loop`, no Who. The loop (Tower, Vortex, Gravity, or Cycle through the three; chosen in Motion
+  more drive, `Motion loop` (it also scales the Attract pull: gain = the loop's speed, so a section rise pulls twice as hard), no Who. The loop (Tower, Vortex, Gravity, or Cycle through the three; chosen in Motion
   Targets) **is always on**: it runs at full amplitude, with or without sound, from the moment a kind is chosen (the
   Virus on the Rock app starts on Cycle; the core default is Off, so no other Mol* app draws every frame for it). It has
   its own clock (`MotionLoopClock`, `motion-loop.ts`): `phase += dt speed / period`, the period in seconds, or with a
