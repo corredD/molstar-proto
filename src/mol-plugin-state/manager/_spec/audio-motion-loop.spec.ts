@@ -51,7 +51,7 @@ describe('audio target motionLoop (the motion loop)', () => {
 
 
     it('the Parts presets set their loop, send the loudness and the section rise to its speed, and keep a beat route; Parts cycle is the featured one', () => {
-        for (const [name, kind] of [['parts-tower', 'tower'], ['parts-vortex', 'vortex'], ['parts-gravity', 'gravity'], ['parts-cycle', 'cycle']] as const) {
+        for (const [name, kind] of [['parts-tower', 'tower'], ['parts-vortex', 'vortex'], ['parts-gravity', 'gravity'], ['parts-attract', 'attract'], ['parts-cycle', 'cycle']] as const) {
             const preset = getAudioReactivePreset(name);
             const routes = preset.routes!();
             const loop = routes.filter(r => r.target === 'motionLoop');
@@ -165,7 +165,7 @@ describe('the motion loop clock (always on)', () => {
         expect(clock.phase).toBeCloseTo(0.5, 1);
     });
 
-    it('Cycle runs tower, vortex, gravity, tower, one round each, switching only where the phase wraps', () => {
+    it('Cycle runs tower, vortex, gravity, attract, tower, one round each, switching only where the phase wraps', () => {
         const clock = new MotionLoopClock();
         const s = settings({ kind: 'cycle', periodS: 2 });
         const seen: string[] = [];
@@ -179,7 +179,7 @@ describe('the motion loop clock (always on)', () => {
             last = clock.phase;
         });
         expect(changesOffWrap).toBe(0);
-        expect(seen.slice(0, 5)).toEqual(['tower', 'vortex', 'gravity', 'tower', 'vortex']);
+        expect(seen.slice(0, 5)).toEqual(['tower', 'vortex', 'gravity', 'attract', 'tower']);
     });
 
     it('a motion chosen mid-round starts at the next wrap (no jump); Off finishes the round', () => {
