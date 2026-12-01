@@ -38,6 +38,8 @@ import { feedSongDetector, IcyTitleReader, SongChangeDetector, type SongChangeRe
 import { BeatCycle } from './beat-cycle';
 import { clearScene, deleteAllData } from './clear-scene';
 import { BackgroundBaseColor, CpuChannels, type CpuChannelTarget } from './cpu-channels';
+import { OrderTower } from './order-tower';
+import { createOrderTowerPorts } from './order-tower-ports';
 import { createCanvas3DChannelTarget } from './canvas3d-channel-target';
 import { patchIfChanged } from './state-patch';
 import { AudioUrlPresets, DefaultAudioFallbackLabel, DefaultAudioFallbackUrl, DefaultAudioLabel, DefaultAudioSync, DefaultAudioUrl, DefaultEffectKnobs, DefaultPdbId, DefaultPresetName, DefaultRoutingDrafts, DefaultRoutingName, FrameRadiusPadding, LargeStructureElementThreshold, LargeStructureLodLevels, MesoscaleExample, MesoscaleExamples, NearClipAfterCameraReset, RepresentationMode, getBlobSurfaceTypeParams, getDefaultMultiScaleOcclusionProps, getPetworldGroups, getSpacefillTypeParams } from './catalog';
@@ -181,8 +183,12 @@ export class VirusOnTheRockApp {
             });
         }));
 
+        const orderTower = new OrderTower(createOrderTowerPorts(this.viewer.plugin));
         this.subscriptions.add(
-            this.viewer.plugin.canvas3d!.didDraw.subscribe(() => this.channels.update())
+            this.viewer.plugin.canvas3d!.didDraw.subscribe(() => {
+                this.channels.update();
+                orderTower.update();
+            })
         );
 
         this.uiRoot.render(<VirusOnTheRockControls app={this} />);

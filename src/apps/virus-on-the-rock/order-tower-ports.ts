@@ -1,0 +1,64 @@
+/**
+ * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ *
+ * @author Ludovic Autin <autin@scripps.edu>
+ *
+ * The ordering animation's tower (order-tower.ts) on a plugin: which render objects can fly, the camera, the drive.
+ */
+
+import type { AnimationData } from '../../mol-geo/geometry/animation';
+import { Vec3 } from '../../mol-math/linear-algebra/3d/vec3';
+import type { PluginContext } from '../../mol-plugin/context';
+import { getAudioAffectBinding } from '../../mol-repr/structure/audio-affect-binding';
+import { OrderCamera, OrderPart, OrderTowerPorts } from './order-tower';
+
+/**
+ * Ports on `plugin`: every render object of a units visual (a chain kind and its copies; the cartoon and the surface of
+ * one are two objects of one group) that moves its instances. A complex visual, or an object whose copies are baked
+ * into one mesh (uAudioAffectInstances 0), stays where it is. The walk is the one `syncAudioAffect` makes each frame
+ */
+export function createOrderTowerPorts(plugin: PluginContext): OrderTowerPorts {
+    const audio = plugin.managers.audioReactive;
+    const part: OrderPart = { values: undefined as unknown as OrderPart['values'], instanceCount: 0, group: undefined as unknown as object, pivot: Vec3(), radius: 0 };
+    const camera: { -readonly [K in keyof OrderCamera]: OrderCamera[K] } = {
+        position: Vec3(), target: Vec3(), up: Vec3(), fov: 0, halfHeight: 1, aspect: 1,
+    };
+    return {
+        drive: () => audio.drives.order,
+        basis: audio.orderBasis,
+        camera: () => {
+            const canvas3d = plugin.canvas3d!;
+            const { state, viewport } = canvas3d.camera;
+            Vec3.copy(camera.position, state.position);
+            Vec3.copy(camera.target, state.target);
+            Vec3.copy(camera.up, state.up);
+            camera.fov = state.mode === 'perspective' ? state.fov : 0;
+            camera.halfHeight = state.radius;
+            camera.aspect = viewport.height > 0 ? viewport.width / viewport.height : 1;
+            return camera;
+        },
+        forEachPart: visit => {
+            for (const s of plugin.managers.structure.hierarchy.current.structures) {
+                for (const component of s.components) {
+                    for (const r of component.representations) {
+                        const repr = r.cell.obj?.data.repr;
+                        if (!repr) continue;
+                        for (const ro of repr.renderObjects) {
+                            const values = ro.values as Partial<AnimationData> & { uInstanceCount?: { ref: { value: number } } };
+                            if (!values.uOrderLayout || !values.uInstanceCount || values.uAudioAffectInstances?.ref.value === 0) continue;
+                            const binding = getAudioAffectBinding(ro);
+                            if (binding?.kind !== 'units') continue;
+                            const sphere = binding.group.units[0].boundary.sphere;
+                            part.values = values as OrderPart['values'];
+                            part.instanceCount = values.uInstanceCount.ref.value;
+                            part.group = binding.group;
+                            Vec3.copy(part.pivot, sphere.center);
+                            part.radius = sphere.radius;
+                            visit(part);
+                        }
+                    }
+                }
+            }
+        },
+    };
+}

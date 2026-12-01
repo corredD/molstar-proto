@@ -14,12 +14,6 @@ itself is still open there: Ludo reorders this list).
   events (a hit, a section rise, every N bars), rate limited, never per frame. v1: a discrete swap; measure one swap
   first (6CGV, the Machinery of Life scene). v2 (later): two themes preloaded, the new one sweeps across the structure
   like the instance wave. Check: pick the route, play a song, the theme changes on the hits or the sections, no stall.
-- **Ordering animation** (Ludo, 2026-11-30): the parts of a scene fly out to a tower on the right, ordered (one shelf
-  per entity, copies side by side), then fly back to the assembly; the audio drives it (a new `order` target, its
-  value 0 = assembly, 1 = tower). Needs a per-instance destination on the GPU (core: schema, animation chunk), a
-  layout computed once per scene with a scaling guard, and the bounds grown while it is out (item 11, D18), or parts
-  pop out of view. "Right" is the camera's right when the parts leave. Check: 6CGV and the Machinery of Life scene, a
-  section rise sends the parts to the tower and the next fall brings them back.
 
 ### Overnight 2026-11-27
 
