@@ -61,7 +61,7 @@ describe('routes-night presets', () => {
         expect(tower[0].attackMs).toBeGreaterThanOrEqual(1000);
         expect(tower[0].releaseMs).toBeGreaterThan(tower[0].attackMs);
         expect(tower[0].threshold).toBeGreaterThan(0);
-        expect(getAudioReactivePreset('tower-rise').loop).toMatchObject({ kind: 'tower', clock: 'rise' });
+        expect(getAudioReactivePreset('tower-rise').loop).toEqual({ kind: 'tower' });
         expect(rs.some(r => r.target === 'colorSpectrum' && r.source === 'sectionRise')).toBe(true);
         // not a copy of Parts tower
         expect(draftsFromRoutes(rs)).not.toEqual(draftsFromRoutes(routesOf('parts-tower')));

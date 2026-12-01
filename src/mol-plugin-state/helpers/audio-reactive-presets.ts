@@ -718,10 +718,10 @@ export const AudioReactivePresetDefinitions: readonly AudioReactivePresetDefinit
     {
         name: 'tower-rise',
         label: 'Tower Rise',
-        description: 'The structure of the song moves the parts: at a build or a drop (the last 1.5 s louder than the last 12 s; a small swell does nothing) every part flies, at its real size, to a tower beside the scene over about a second, stays while the build lasts and flies back as it settles (one run of the Tower loop), and the hues turn through the section; between, the beat and the kick burst the symmetry axes, the mids and treble sway the atoms (a floor keeps them moving in quiet passages) and the mids zoom the camera. Quiet or steady music leaves the parts home.',
+        description: 'The structure of the song sets the pace of the Tower loop: the parts always fly, at their real size, to a tower beside the scene and back, slowly in steady music; at a build or a drop (the last 1.5 s louder than the last 12 s; a small swell does nothing) the loop speeds up to twice as fast for a few seconds, and the hues turn through the section; between, the beat and the kick burst the symmetry axes, the mids and treble sway the atoms (a floor keeps them moving in quiet passages) and the mids zoom the camera.',
         analysis: BurstAnalysis,
         animation: BurstMotion,
-        loop: { kind: 'tower', clock: 'rise', strength: 1 },
+        loop: { kind: 'tower' },
         routes: () => [
             /** a structural change for a section, filters and hits for the notes (Dzwonczyk 2024, §3.1 and §4); the section marked by a move and a colour (Temple 2020). The threshold 0.6 rescales the rise (gain 1.3 reaches the tower at 0.91 of a full rise: it takes about a doubling of the loudness, a x1.5 swell does nothing); the floor stays 0, any motion-loop amplitude above 1e-3 opens the culling of every part */
             createAudioRoute({ enabled: true, source: 'sectionRise', mode: 'level', target: 'motionLoop', gain: 1.3, floor: 0, releaseMs: 3000, attackMs: 1200, threshold: 0.6 }),
