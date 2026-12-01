@@ -183,19 +183,19 @@ function fakeScene(groups: { count: number, radius: number, objects: number }[])
         }
     });
     let drive = 0;
-    let walks = 0, cameraReads = 0;
+    let walks = 0, cameraReads = 0, fov = Math.PI / 3;
     const basis: OrderBasis = { version: 0, origin: Vec3(), arc: 0, right: Vec3(), up: Vec3(), rankSpan: 1 };
     const scratch: OrderPart = { values: undefined as any, instanceCount: 0, group: {}, pivot: Vec3(), radius: 0 };
     const ports: OrderTowerPorts = {
         drive: () => drive,
         basis,
-        camera: () => { cameraReads++; return { position: Vec3.create(0, 0, 1000), target: Vec3(), up: Vec3.create(0, 1, 0), fov: Math.PI / 3, halfHeight: 1, aspect: 1.5 }; },
+        camera: () => { cameraReads++; return { position: Vec3.create(0, 0, 1000), target: Vec3(), up: Vec3.create(0, 1, 0), fov, halfHeight: 1, aspect: 1.5 }; },
         forEachPart: visit => {
             walks++;
             for (const p of parts) { Object.assign(scratch, p); visit(scratch); }
         },
     };
-    return { parts, ports, basis, setDrive: (d: number) => { drive = d; }, counts: () => ({ walks, cameraReads }), makeValues };
+    return { parts, ports, basis, setDrive: (d: number) => { drive = d; }, setFov: (f: number) => { fov = f; }, counts: () => ({ walks, cameraReads }), makeValues };
 }
 
 describe('OrderTower', () => {
@@ -243,11 +243,17 @@ describe('OrderTower', () => {
         scene.setDrive(1);
         tower.update();
         const before = Array.from(scene.parts[1].values.uOrderLayout.ref.value);
+        const origin = Array.from(scene.basis.origin);
+        // the camera has moved since (the preset's zoom narrows the field of view); a rebuild must not move the tower
+        scene.setFov(Math.PI / 5);
         // the second representation of the first group is rebuilt: new values, no slot yet
         scene.parts[1] = { ...scene.parts[1], values: scene.makeValues() };
         expect(scene.parts[1].values.uOrderLayout.ref.value[0]).toBe(0);
         tower.update();
         expect(Array.from(scene.parts[1].values.uOrderLayout.ref.value)).toEqual(before);
+        expect(scene.basis.version).toBe(1);
+        expect(Array.from(scene.basis.origin)).toEqual(origin);
+        expect(scene.counts().cameraReads).toBe(1);
         // the same rebuild of an object whose copies changed
         scene.parts[0].instanceCount = 80;
         tower.update();

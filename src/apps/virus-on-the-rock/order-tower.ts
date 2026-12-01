@@ -239,22 +239,36 @@ export class OrderTower {
         }
         if (!this.out) {
             this.out = true;
-            this.layout();
+            this.depart();
             return;
         }
         this.stale = false;
         this.ports.forEachPart(this.visitStale);
-        if (this.stale) this.layout();
+        if (this.stale) this.shelve(true);
     }
 
-    /** the tower for the camera as it is now, every part's slot */
-    private layout() {
-        const { width, height } = placeOrderTower(this.ports.camera(), this.ports.basis);
+    /** the size of the tower, kept from the departure: a part that appears later is laid out into the same tower */
+    private width = 0;
+    private height = 0;
+
+    /** the tower for the camera as it is now: where it stands, then every part's slot */
+    private depart() {
+        const size = placeOrderTower(this.ports.camera(), this.ports.basis);
+        this.width = size.width;
+        this.height = size.height;
+        this.shelve(false);
+    }
+
+    /** every part's slot in the tower that stands (never moves the tower: the camera may have, since it left) */
+    private shelve(readAgain: boolean) {
         this.inputs.length = 0;
         this.shelfOfGroup.clear();
         this.ports.forEachPart(this.visitCollect);
-        layoutOrderTower(this.inputs, width, height, this.shelves);
-        this.ports.basis.rankSpan = 1 / Math.max(1, this.inputs.length);
+        layoutOrderTower(this.inputs, this.width, this.height, this.shelves);
+        const span = 1 / Math.max(1, this.inputs.length);
+        // the departure has bumped the version already; a later layout asks the renderer to read it again only if it changed
+        if (readAgain && span !== this.ports.basis.rankSpan) this.ports.basis.version++;
+        this.ports.basis.rankSpan = span;
         this.ports.forEachPart(this.visitWrite);
     }
 }
