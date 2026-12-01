@@ -6,6 +6,7 @@ queue ([TODO.md](../TODO.md)).
 
 ## In flight
 
+- **theme-route** ([progress](2026-11-30-theme-route.md)): colour theme route, v1 discrete swap; worktree `~/molstar-votr-lanes/theme-route`, port 1350. Ordering animation queued after it.
 
 ## Waiting on Ludo
 
