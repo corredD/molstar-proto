@@ -46,7 +46,21 @@ export function createOrderTowerPorts(plugin: PluginContext): OrderTowerPorts {
             if (!c) return;
             Vec4.copy(c.clipSphere, reach);
         },
-        frame: (center, radius) => plugin.canvas3d?.camera.focus(center, radius, 600),
+        frame: (center, radius) => {
+            // the whole sphere in view, in both directions of the viewport, from where the camera looks now
+            const cam = plugin.canvas3d?.camera;
+            if (!cam || !(radius > 0)) return;
+            const { state, viewport } = cam;
+            const aspect = viewport.height > 0 ? viewport.width / viewport.height : 1;
+            const half = Math.min(state.fov, 2 * Math.atan(Math.tan(state.fov / 2) * aspect)) / 2;
+            const dir = Vec3.sub(Vec3(), state.position, state.target);
+            const distance = 1.05 * radius / Math.sin(half);
+            Vec3.setMagnitude(dir, dir, distance);
+            // the controls keep the camera within 10 x the scene's radius of it (a reset sets that): the tower may be farther
+            const canvas3d = plugin.canvas3d!;
+            if (canvas3d.props.trackball.maxDistance < 1.1 * distance) canvas3d.setProps({ trackball: { maxDistance: 1.1 * distance } });
+            cam.setState({ target: Vec3.clone(center), position: Vec3.add(Vec3(), center, dir), radius }, 600);
+        },
         requestDraw: () => plugin.canvas3d?.requestDraw(),
         forEachPart: visit => {
             for (const s of plugin.managers.structure.hierarchy.current.structures) {
