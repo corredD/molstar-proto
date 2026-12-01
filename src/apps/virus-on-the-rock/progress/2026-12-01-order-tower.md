@@ -113,8 +113,14 @@ and is discarded. At rest nothing draws (0.2 draws/s with a held drive, redraw o
 
 ### Culling proof
 
+The Machinery of Life scene is 608 instanced LOD **spheres** (`dump.mjs.txt`: all 608 have `lodLevels` and an instance
+grid), so it exercises the instance-grid culling and the per-instance LOD. The CPU picks an instance's level by its home
+distance and the vertex fade used its moved position: spheres now fade by the home position while the parts are out
+(a core commit). Mesh, cylinder and line objects with an object-level distance band (`uLod.w` 0) fade in the fragment
+shader by the moved position, which is not changed (none in either scene).
+
 `meso-close-culling-relaxed.png` (the camera 0.3 of its distance from the tower): the tower is drawn.
 `meso-close-culling-off.png`, the same view with the relaxation off (`cull.mjs.txt` sets a global the renderer read
-temporarily): the instance grid culls the parts, the view is empty. `meso-tower.png`, `6cgv-tower.png`,
+temporarily): the instance grid culls the parts, the view is empty. `meso-close-final.png` and `meso-far-final.png` (the camera at 0.3 and 4 times its distance, after the LOD change), `meso-far-culling-off.png`; `meso-tower.png`, `6cgv-tower.png`,
 `6cgv-flight.png` (drive 0.5, the stagger).
 
