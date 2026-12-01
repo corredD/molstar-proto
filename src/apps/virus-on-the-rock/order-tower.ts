@@ -43,6 +43,7 @@ export type OrderShelfInput = {
 
 /** where one shelf stands in the tower, in the units of the world */
 export type OrderShelf = {
+    /** copies in a row; 0: no room, the shelf's parts stay where they are */
     columns: number,
     /** the width of a slot and the height of a row */
     pitch: number,
@@ -62,7 +63,12 @@ export type OrderShelf = {
 export function layoutOrderTower(inputs: ReadonlyArray<OrderShelfInput>, width: number, height: number, out: OrderShelf[] = []): OrderShelf[] {
     const n = inputs.length;
     out.length = n;
-    if (n === 0 || !(width > 0) || !(height > 0)) return out;
+    if (n === 0) return out;
+    if (!(width > 0) || !(height > 0)) {
+        // no room (a collapsed viewport): no columns, which the shader reads as no slot, so the parts stay
+        for (let i = 0; i < n; i++) out[i] = { columns: 0, pitch: 1, y0: 0, scale: 1, rankBase: 0 };
+        return out;
+    }
     const order = new Array<number>(n);
     for (let i = 0; i < n; i++) order[i] = i;
     order.sort((a, b) => (inputs[b].radius - inputs[a].radius) || (a - b));

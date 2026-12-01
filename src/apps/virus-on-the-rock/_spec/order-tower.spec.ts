@@ -69,7 +69,8 @@ describe('order tower layout', () => {
         for (const s of layoutOrderTower(inputs([0, 0], [5, 1e-12]), W, H)) {
             for (const v of [s.columns, s.pitch, s.y0, s.scale, s.rankBase]) expect(Number.isFinite(v)).toBe(true);
         }
-        expect(layoutOrderTower(inputs([3, 5]), 0, H)).toHaveLength(0);
+        // no room: no columns, which the shader reads as no slot (the part stays)
+        expect(layoutOrderTower(inputs([3, 5], [1, 1]), 0, H).map(s => s.columns)).toEqual([0, 0]);
     });
 
     it('scales with the shelves, not with the copies: n and 4n shelves cost about 4x (a quadratic control costs 16x), a million copies cost nothing', () => {
@@ -142,8 +143,8 @@ describe('order tower placement', () => {
     it('stands on the camera\'s right, inside the view, at the target\'s depth, and bumps the version', () => {
         const b = basis();
         const { width, height } = placeOrderTower(camera(), b);
-        expect(Array.from(b.right)).toEqual([1, 0, 0]);
-        expect(Array.from(b.up)).toEqual([0, 1, 0]);
+        expect(Vec3.distance(b.right, Vec3.create(1, 0, 0))).toBeCloseTo(0);
+        expect(Vec3.distance(b.up, Vec3.create(0, 1, 0))).toBeCloseTo(0);
         // half height 1000, half width 2000: the corner at 0.3 of the half width to the right, 0.85 of the half height down
         expect(b.origin[0]).toBeCloseTo(600);
         expect(b.origin[1]).toBeCloseTo(-850);
