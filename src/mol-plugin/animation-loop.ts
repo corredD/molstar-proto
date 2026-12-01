@@ -12,6 +12,7 @@ import { PluginAnimationManager } from '../mol-plugin-state/manager/animation';
 import { isTimingMode } from '../mol-util/debug';
 import { printTimerResults } from '../mol-gl/webgl/timer';
 import { Vec3 } from '../mol-math/linear-algebra';
+import { motionLoopKindId } from '../mol-geo/geometry/motion-loop';
 import { syncAudioAffect } from '../mol-plugin-state/helpers/audio-affect';
 import { AudioScopeKinds } from '../mol-plugin-state/manager/audio-routing';
 import { syncStructureAssemblyAxes } from '../mol-plugin-state/helpers/assembly-symmetry-axis';
@@ -63,6 +64,7 @@ export class PluginAnimationLoop {
         syncAudioAffect(this.plugin);
         // the audio routing: each visual channel's drive (symmetry axes, instances, atoms, object, illumination)
         const drives = this.plugin.managers.audioReactive.drives;
+        const loop = this.plugin.managers.audioReactive.stepMotionLoop(t);
         const assemblyAxisAmplitudeScale = audioParams.assemblyAxisAmplitudeScale;
         // LOD motion scale: when enabled, amplify all motion proportionally to camera distance
         // so animations remain visible when zoomed out of a large scene.
@@ -104,7 +106,9 @@ export class PluginAnimationLoop {
             driveInstanceWave: drives.instanceWave,
             driveWiggle: drives.wiggle,
             driveObject: drives.object,
-            driveOrder: Math.min(1, drives.order),
+            driveOrder: loop.amplitude,
+            loopPhase: loop.phase,
+            loopKind: motionLoopKindId(this.plugin.managers.audioReactive.state.motionLoop.value.kind),
             order: this.plugin.managers.audioReactive.orderBasis,
             illumination: drives.illumination * IlluminationGlow,
             hue: Math.min(1, drives.colorSpectrum * HueTurnPerDrive),

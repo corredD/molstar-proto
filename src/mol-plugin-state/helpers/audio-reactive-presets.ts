@@ -5,6 +5,7 @@
  * @author Ludovic Autin <autin@scripps.edu>
  */
 
+import { MotionLoopSettings } from '../../mol-geo/geometry/motion-loop';
 import { AnimationProps, AudioReactiveSourceName } from '../../mol-geo/geometry/animation';
 import { AudioReactiveAnimationManagerValues } from '../manager/audio-reactive-animation';
 import { AudioRoute, AudioRouteDraft, AudioRouteSource, AudioRouteTarget, createAudioRoute, getDefaultAudioRoutes, routesFromDrafts } from '../manager/audio-routing';
@@ -24,6 +25,8 @@ export type AudioReactivePresetName =
     | 'club-pump'
     | 'phrase-tour'
     | 'parts-tower'
+    | 'parts-vortex'
+    | 'parts-gravity'
     | 'soft-focus'
     | 'spectral-garden'
     | 'lpump'
@@ -38,6 +41,8 @@ export type AudioReactivePresetDefinition = {
     animation: Partial<AnimationProps>,
     /** which audio drives which channel; without it, made from the animation's audio sources (getPresetRoutes) */
     routes?: () => AudioRoute[],
+    /** the motion loop this preset sets when the user picks it (its routes target `motionLoop`) */
+    loop?: Partial<MotionLoopSettings>,
 };
 
 /**
@@ -611,12 +616,43 @@ export const AudioReactivePresetDefinitions: readonly AudioReactivePresetDefinit
     {
         name: 'parts-tower',
         label: 'Parts tower',
-        description: 'At each section rise (the last 1.5 s louder than the last 12 s: a build or a drop) the parts of the scene fly out, in order, to a tower on the right, one shelf per kind of part with the copies side by side, and fly back as the section settles; between, the kick bursts the symmetry axes and the mids and treble shimmer the atoms.',
+        description: 'At each section rise (the last 1.5 s louder than the last 12 s: a build or a drop) every part of the scene flies, at its real size, to a tower beside it, one shelf per kind of part, holds, and flies back; the kick bursts the symmetry axes and the mids and treble shimmer the atoms on top of the flight.',
         analysis: BurstAnalysis,
         animation: BurstMotion,
+        loop: { kind: 'tower', clock: 'rise', strength: 1 },
         routes: () => [
-            /** the tower follows the section: a rise sends the parts out over ~0.7 s, they stay while the loudness holds and come back over ~6 s as it settles (Section (rise) is a pulse, it fades as the long average catches up) */
-            createAudioRoute({ enabled: true, source: 'sectionRise', mode: 'level', target: 'order', gain: 3, floor: 0, releaseMs: 6000, attackMs: 700 }),
+            /** each section rise kicks one run of the loop (a rise is a pulse: its drive crosses 0.5 once, the long release re-arms it); while it runs the drive also speeds it up */
+            createAudioRoute({ enabled: true, source: 'sectionRise', mode: 'level', target: 'motionLoop', gain: 3, floor: 0, releaseMs: 6000, attackMs: 700 }),
+            ...hitRoutes('symAxis', 3.5, 250),
+            createAudioRoute({ enabled: true, source: 'midsTreble', mode: 'level', curve: 'log', target: 'wiggle', gain: 1, floor: 0.1, releaseMs: 400 }),
+            createAudioRoute({ enabled: true, source: 'mids', mode: 'level', curve: 'log', target: 'cameraZoom', gain: 0.5, floor: 0, releaseMs: 500 }),
+        ],
+    },
+    {
+        name: 'parts-vortex',
+        label: 'Parts vortex',
+        description: 'At each section rise the parts swirl round an axis through the scene like particles in a vortex (fast in the core, slower outside), spiral out and up, and unwind back to where they were; the kick bursts the symmetry axes and the mids and treble shimmer the atoms on top of the swirl.',
+        analysis: BurstAnalysis,
+        animation: BurstMotion,
+        loop: { kind: 'vortex', clock: 'rise', strength: 1 },
+        routes: () => [
+            /** each section rise kicks one run of the loop (a rise is a pulse: its drive crosses 0.5 once, the long release re-arms it); while it runs the drive also speeds it up */
+            createAudioRoute({ enabled: true, source: 'sectionRise', mode: 'level', target: 'motionLoop', gain: 3, floor: 0, releaseMs: 6000, attackMs: 700 }),
+            ...hitRoutes('symAxis', 3.5, 250),
+            createAudioRoute({ enabled: true, source: 'midsTreble', mode: 'level', curve: 'log', target: 'wiggle', gain: 1, floor: 0.1, releaseMs: 400 }),
+            createAudioRoute({ enabled: true, source: 'mids', mode: 'level', curve: 'log', target: 'cameraZoom', gain: 0.5, floor: 0, releaseMs: 500 }),
+        ],
+    },
+    {
+        name: 'parts-gravity',
+        label: 'Parts gravity',
+        description: 'At each section rise the parts fall to a floor below the scene, one shelf after another, bounce, and rise back up; the kick bursts the symmetry axes and the mids and treble shimmer the atoms on top of the fall.',
+        analysis: BurstAnalysis,
+        animation: BurstMotion,
+        loop: { kind: 'gravity', clock: 'rise', strength: 1 },
+        routes: () => [
+            /** each section rise kicks one run of the loop (a rise is a pulse: its drive crosses 0.5 once, the long release re-arms it); while it runs the drive also speeds it up */
+            createAudioRoute({ enabled: true, source: 'sectionRise', mode: 'level', target: 'motionLoop', gain: 3, floor: 0, releaseMs: 6000, attackMs: 700 }),
             ...hitRoutes('symAxis', 3.5, 250),
             createAudioRoute({ enabled: true, source: 'midsTreble', mode: 'level', curve: 'log', target: 'wiggle', gain: 1, floor: 0.1, releaseMs: 400 }),
             createAudioRoute({ enabled: true, source: 'mids', mode: 'level', curve: 'log', target: 'cameraZoom', gain: 0.5, floor: 0, releaseMs: 500 }),

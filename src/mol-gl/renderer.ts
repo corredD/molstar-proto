@@ -23,6 +23,7 @@ import { arrayMapUpsert } from '../mol-util/array';
 import { clamp } from '../mol-math/interpolate';
 import { isTimingMode } from '../mol-util/debug';
 import type { AnimationData } from '../mol-geo/geometry/animation';
+import { LoopRest } from '../mol-geo/geometry/motion-loop';
 import { Frustum3D } from '../mol-math/geometry/primitives/frustum3d';
 import { Plane3D } from '../mol-math/geometry/primitives/plane3d';
 import { Sphere3D } from '../mol-math/geometry';
@@ -95,7 +96,7 @@ interface Renderer {
     dispose: () => void
 }
 
-/** the tower the parts fly to: its corner, the unit vectors along it, how far a flying part arcs toward the camera */
+/** where the motion loop stands: the tower's corner, the unit vectors along it (up is the vortex's axis and gravity's, minus), the scene's centre and radius, how far a flying part arcs toward the camera */
 export type OrderBasis = {
     /** bump to have the renderer read the vectors again */
     version: number,
@@ -105,10 +106,13 @@ export type OrderBasis = {
     up: Vec3,
     /** the share of the ranks one shelf covers (1 / shelves) */
     rankSpan: number,
+    /** the scene's centre and radius */
+    center: Vec3,
+    radius: number,
 };
 
-/** the ordering drive under which no part is moved and no culling is relaxed (the shader's OrderRest) */
-export const OrderRestDrive = 1e-3;
+/** the loop amplitude under which no part is moved and no culling is relaxed (the shader's LoopRest) */
+export const OrderRestDrive = LoopRest;
 
 export type AudioReactiveFrame = {
     amplitude: number,
@@ -140,8 +144,11 @@ export type AudioReactiveFrame = {
     driveInstanceWave: number,
     driveWiggle: number,
     driveObject: number,
-    /** the ordering animation: 0 the assembly, 1 the tower (at most 1) */
+    /** the motion loop's amplitude: 0 the assembly, 1 the loop at full reach (at most 1); 0 while it does not run */
     driveOrder?: number,
+    /** the loop's clock, 0-1, and its kind (motion-loop.ts) */
+    loopPhase?: number,
+    loopKind?: number,
     /** where the tower stands, read when `version` changes (order-tower) */
     order?: OrderBasis,
     illumination: number,
@@ -381,6 +388,9 @@ namespace Renderer {
             uAudioDriveWiggle: ValueCell.create(0),
             uAudioDriveObject: ValueCell.create(0),
             uOrderDrive: ValueCell.create(0),
+            uLoopPhase: ValueCell.create(0),
+            uLoopKind: ValueCell.create(0),
+            uLoopCenter: ValueCell.create(Vec4()),
             uOrderOrigin: ValueCell.create(Vec4()),
             uOrderRight: ValueCell.create(Vec4.create(1, 0, 0, 1)),
             uOrderUp: ValueCell.create(Vec3.create(0, 1, 0)),
@@ -1023,12 +1033,15 @@ namespace Renderer {
                 const driveOrder = frame.driveOrder ?? 0;
                 ValueCell.updateIfChanged(globalUniforms.uOrderDrive, driveOrder);
                 orderMoving = driveOrder > OrderRestDrive;
+                ValueCell.updateIfChanged(globalUniforms.uLoopPhase, frame.loopPhase ?? 0);
+                ValueCell.updateIfChanged(globalUniforms.uLoopKind, frame.loopKind ?? 0);
                 if (frame.order && frame.order.version !== orderVersion) {
                     orderVersion = frame.order.version;
                     const o = frame.order;
                     ValueCell.update(globalUniforms.uOrderOrigin, Vec4.set(globalUniforms.uOrderOrigin.ref.value, o.origin[0], o.origin[1], o.origin[2], o.arc));
                     ValueCell.update(globalUniforms.uOrderRight, Vec4.set(globalUniforms.uOrderRight.ref.value, o.right[0], o.right[1], o.right[2], o.rankSpan));
                     ValueCell.update(globalUniforms.uOrderUp, Vec3.copy(globalUniforms.uOrderUp.ref.value, o.up));
+                    ValueCell.update(globalUniforms.uLoopCenter, Vec4.set(globalUniforms.uLoopCenter.ref.value, o.center[0], o.center[1], o.center[2], o.radius));
                 }
                 ValueCell.updateIfChanged(globalUniforms.uAudioIllumination, frame.illumination);
                 ValueCell.updateIfChanged(globalUniforms.uAudioHue, frame.hue);
