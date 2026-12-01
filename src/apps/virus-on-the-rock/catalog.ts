@@ -127,6 +127,8 @@ export const FeaturedPresetNames: readonly AudioReactivePresetName[] = [
     'parts-tower',
     'soft-focus',
     'spectral-garden',
+    'steady-hits',
+    'section-palette',
     'full-spectrum',
 ];
 

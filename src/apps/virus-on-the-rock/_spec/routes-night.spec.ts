@@ -1,0 +1,115 @@
+/**
+ * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ *
+ * @author Ludovic Autin <autin@scripps.edu>
+ */
+
+import { AudioReactivePresetDefinitions, getAudioReactivePreset, getPresetRoutes, type AudioReactivePresetName } from '../../../mol-plugin-state/helpers/audio-reactive-presets';
+import { AudioRouteSources, AudioRouteTargets, draftsFromRoutes, routesFromDrafts, type AudioRoute } from '../../../mol-plugin-state/manager/audio-routing';
+import { FeaturedPresetNames } from '../catalog';
+
+const Names: AudioReactivePresetName[] = ['tower-rise', 'section-palette', 'steady-hits'];
+const routesOf = (name: AudioReactivePresetName) => getPresetRoutes(getAudioReactivePreset(name));
+/** the sources that read 0 with no stem model and no noStemsSource */
+const StemOnly = new Set(['stemDrums', 'stemBass', 'stemOther', 'stemVocals']);
+/** targets a floor would hold on: a floor on them moves the structure or the camera all the time, or keeps the culling open */
+const NoFloor = new Set(['symAxis', 'order', 'colorTheme', 'cameraStep', 'cameraStepEach', 'duck', 'background']);
+
+describe('routes-night presets', () => {
+    it('are defined once, with a label and a description', () => {
+        for (const name of Names) {
+            expect(AudioReactivePresetDefinitions.filter(p => p.name === name)).toHaveLength(1);
+            const p = getAudioReactivePreset(name);
+            expect(p.label.length).toBeGreaterThan(3);
+            expect(p.description.length).toBeGreaterThan(40);
+        }
+    });
+
+    it('use known sources and targets, and survive a save and a load (noStemsSource included)', () => {
+        const sources = new Set<string>(AudioRouteSources.map(s => s[0]));
+        const targets = new Set<string>(AudioRouteTargets.map(t => t[0]));
+        for (const name of Names) {
+            const routes = routesOf(name);
+            expect(routes.length).toBeGreaterThan(3);
+            for (const r of routes) {
+                expect(sources.has(r.source)).toBe(true);
+                expect(targets.has(r.target)).toBe(true);
+                if (r.noStemsSource) expect(sources.has(r.noStemsSource)).toBe(true);
+                expect(r.threshold).toBeGreaterThanOrEqual(0);
+                expect(r.threshold).toBeLessThanOrEqual(0.95);
+            }
+            const drafts = draftsFromRoutes(routes);
+            expect(draftsFromRoutes(routesFromDrafts(drafts))).toEqual(drafts);
+        }
+    });
+
+    it('put no floor on the hits, the tower, the theme or the camera steps', () => {
+        for (const name of Names) {
+            for (const r of routesOf(name)) if (NoFloor.has(r.target)) expect([name, r.target, r.floor]).toEqual([name, r.target, 0]);
+        }
+    });
+
+    it('Tower Rise: the tower follows the section with a slow rise and a slower fall, and the hues turn through it', () => {
+        const rs = routesOf('tower-rise');
+        const tower = rs.filter(r => r.target === 'order');
+        expect(tower).toHaveLength(1);
+        expect(tower[0].source).toBe('sectionRise');
+        expect(tower[0].attackMs).toBeGreaterThanOrEqual(1000);
+        expect(tower[0].releaseMs).toBeGreaterThan(tower[0].attackMs);
+        expect(tower[0].threshold).toBeGreaterThan(0);
+        expect(rs.some(r => r.target === 'colorSpectrum' && r.source === 'sectionRise')).toBe(true);
+        // not a copy of Parts tower
+        expect(draftsFromRoutes(rs)).not.toEqual(draftsFromRoutes(routesOf('parts-tower')));
+        // the beat keeps the assembly dancing, and a floor keeps the sway in quiet passages
+        expect(rs.some(r => r.target === 'symAxis')).toBe(true);
+        expect(rs.some(r => r.target === 'wiggle' && r.floor > 0)).toBe(true);
+    });
+
+    it('Section Palette: the theme follows the sections (rise and fall), its drive re-arms fast, a note layer plays over it', () => {
+        const rs = routesOf('section-palette');
+        const theme = rs.filter(r => r.target === 'colorTheme');
+        expect(theme.map(r => r.source).sort()).toEqual(['sectionFall', 'sectionRise']);
+        for (const r of theme) {
+            // Cycle fires on a drive at 0.5 after one at 0.25: the release must not hold the drive over 0.25 for long
+            expect(r.releaseMs).toBeLessThanOrEqual(300);
+            expect(r.attackMs).toBe(0);
+            expect(r.gain).toBeGreaterThanOrEqual(1);
+            expect(r.threshold).toBeGreaterThan(0);
+        }
+        // never on a beat or a level of the band
+        expect(theme.every(r => r.source.startsWith('section'))).toBe(true);
+        expect(rs.some(r => r.target === 'colorSpectrum')).toBe(true);
+        expect(rs.some(r => r.target === 'illumination')).toBe(true);
+        expect(rs.some(r => r.target === 'wiggle' && r.floor > 0)).toBe(true);
+    });
+
+    it('Steady & Hits: works with stems off (every stem route has a stand-in), the hits are thresholded, a steady layer has a floor', () => {
+        const rs: AudioRoute[] = routesOf('steady-hits');
+        for (const r of rs) if (StemOnly.has(r.source)) expect([r.source, r.target, r.noStemsSource === undefined]).toEqual([r.source, r.target, false]);
+        // the stem-event sources read 0 without a model: the hits they carry have the flux stand-in beside them
+        expect(rs.some(r => r.source === 'stemKick') && rs.some(r => r.source === 'onsetFlux' && r.standIn)).toBe(true);
+        const hits = rs.filter(r => r.target === 'symAxis');
+        expect(hits.length).toBeGreaterThanOrEqual(3);
+        // measured: on an Onset route the threshold does not thin the hits (the rise reads 1 on most beats), so the hits are Level routes with a high threshold
+        for (const h of hits) { expect(h.mode).toBe('level'); expect(h.threshold).toBeGreaterThanOrEqual(0.5); }
+        // the stem-less hit source is a stand-in (it rests while the model's events arrive) and the only one
+        const standIns = rs.filter(r => r.standIn);
+        expect(standIns.map(r => r.source)).toEqual(['onsetFlux']);
+        // the biggest motion is the rare one: the hits' gain is over the steady layer's
+        const steady = rs.filter(r => r.target === 'wiggle' || r.target === 'illumination');
+        expect(steady.some(r => r.floor > 0)).toBe(true);
+        expect(Math.max(...hits.map(h => h.gain))).toBeGreaterThan(Math.max(...steady.map(r => r.gain)));
+    });
+
+    it('Steady & Hits and Section Palette are chips (Tower Rise stays in the menu: Parts tower is the tower chip)', () => {
+        expect(FeaturedPresetNames).toContain('steady-hits');
+        expect(FeaturedPresetNames).toContain('section-palette');
+        expect(FeaturedPresetNames).not.toContain('tower-rise');
+    });
+
+    it('the featured chips are all defined presets, once each', () => {
+        const defined = new Set<string>(AudioReactivePresetDefinitions.map(p => p.name));
+        expect(new Set(FeaturedPresetNames).size).toBe(FeaturedPresetNames.length);
+        for (const n of FeaturedPresetNames) expect(defined.has(n)).toBe(true);
+    });
+});
