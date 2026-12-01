@@ -139,7 +139,7 @@ export class VirusOnTheRockApp {
             bars: () => audioReactive.tempoValues.bars,
         });
         this.syncGate = new StructureSyncGate(
-            () => this.viewer.plugin.managers.structure.hierarchy.current.structures.map(s => `${s.cell.transform.ref}:${s.cell.transform.version}`).join(),
+            () => this.viewer.plugin.managers.structure.hierarchy.current.structures.map(s => `${s.cell.transform.ref}:${s.cell.transform.version}:${s.components.map(c => c.representations.length).join('.')}`).join(),
             () => { void this.syncSelectedStructure(); });
         this.themeCycle = new ThemeCycle({
             active: () => this.themeRouteOn && !!audioReactive.state.status.value?.heardPlaying,
@@ -1212,16 +1212,18 @@ export class VirusOnTheRockApp {
         const plugin = this.viewer.plugin;
         const release = this.syncGate.hold();
         try {
-            await commitInChunks(jobs, ThemeSwapChunk, {
+            return await commitInChunks(jobs, ThemeSwapChunk, {
                 commit: async chunk => {
                     const update = plugin.state.data.build();
-                    for (const job of chunk) update.to(job.ref).update((old: any) => { old.colorTheme = job.colorTheme; });
-                    await update.commit();
+                    let any = false;
+                    // a representation removed since the jobs were made (a load, the Mol* panel) is not there to change
+                    for (const job of chunk) if (plugin.state.data.cells.has(job.ref)) { update.to(job.ref).update((old: any) => { old.colorTheme = job.colorTheme; }); any = true; }
+                    if (any) await update.commit();
                 },
-                nextFrame: () => new Promise<void>(resolve => requestAnimationFrame(() => resolve())),
+                // a hidden tab never calls requestAnimationFrame back: the timer lets the swap finish
+                nextFrame: () => new Promise<void>(resolve => { const t = setTimeout(resolve, 100); requestAnimationFrame(() => { clearTimeout(t); resolve(); }); }),
                 busy: () => this.themeBusy(),
             });
-            return true;
         } catch (error) {
             plugin.log.error(`Failed to change the colour theme: ${error}`);
             return false;

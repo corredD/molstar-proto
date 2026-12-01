@@ -88,6 +88,8 @@ export class ThemeCycle {
     private stale = false;
     /** a restore that could not be made is tried again at this time */
     private retryAt = -Infinity;
+    /** a change failed or stopped partway: some representations may have the new theme though `shown` says otherwise */
+    private dirty = false;
 
     constructor(private readonly ports: ThemeCyclePorts) { }
 
@@ -97,7 +99,7 @@ export class ThemeCycle {
         if (!p.active()) {
             this.armed = true;
             this.picked = -1;
-            if (this.shown !== undefined && !this.pending && p.now() >= this.retryAt) this.run(undefined, false);
+            if ((this.shown !== undefined || this.dirty) && !this.pending && p.now() >= this.retryAt) this.run(undefined, false);
             return;
         }
         const themes = p.themes();
@@ -142,14 +144,16 @@ export class ThemeCycle {
         this.shown = theme;
         task.catch(() => false).then(done => {
             this.pending = false;
-            if (!done) {
+            if (done) this.dirty = false;
+            else {
+                if (theme !== undefined) this.dirty = true;
                 // not made: what is shown is what was, a restore or a re-apply waits the interval before it tries again
                 this.shown = before;
                 this.stale = this.stale || wasStale;
                 this.retryAt = p.now() + p.minIntervalMs();
             }
             // the route stopped while this was applying: the original comes back now, not at the next draw
-            if (!p.active() && this.shown !== undefined) this.update();
+            if (!p.active() && (this.shown !== undefined || this.dirty)) this.update();
         });
     }
 }

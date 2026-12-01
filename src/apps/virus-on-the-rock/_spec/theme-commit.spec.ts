@@ -66,7 +66,7 @@ describe('commitInChunks', () => {
 
     it('commits every job once, in order, in chunks, a frame between', async () => {
         const { s, ports } = setup();
-        await commitInChunks(jobs, 3, ports);
+        expect(await commitInChunks(jobs, 3, ports)).toBe(true);
         expect(s.log).toEqual(['0,1,2', '|', '3,4,5', '|', '6']);
     });
 
@@ -82,6 +82,13 @@ describe('commitInChunks', () => {
         await commitInChunks(jobs, 4, ports);
         expect(s.log.filter(x => x !== '|').join(';')).toBe('0,1,2,3;4,5,6');
         expect(s.frames).toBe(3);
+    });
+
+    it('gives up, committing nothing more, when the busy wait hits its cap: never a commit over another', async () => {
+        const { s, ports } = setup({ busyFrames: 100000 });
+        const done = await commitInChunks(jobs, 3, ports);
+        expect(done).toBe(false);
+        expect(s.log.filter(x => x !== '|')).toEqual(['0,1,2']);
     });
 
     it('rejects when a chunk fails (the caller logs it and reports the change as refused)', async () => {

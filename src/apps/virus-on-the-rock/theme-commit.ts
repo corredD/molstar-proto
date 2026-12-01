@@ -19,17 +19,22 @@ export interface ChunkPorts<T> {
 
 /**
  * Commit `jobs` in chunks, a frame between them, so the colour rebuild of a scene of hundreds of representations is spread over frames.
- * Every chunk is committed (a chunk that finds another commit or a load running waits for it: stopping would leave the themes mixed);
- * a failing chunk rejects
+ * A chunk that finds another commit or a load running waits for it; if that lasts MaxBusyFrames the rest is not committed (a commit
+ * over another loses its edits) and the result is false; a failing chunk rejects. True when every chunk was committed
  */
-export async function commitInChunks<T>(jobs: ReadonlyArray<T>, chunk: number, ports: ChunkPorts<T>) {
+export async function commitInChunks<T>(jobs: ReadonlyArray<T>, chunk: number, ports: ChunkPorts<T>): Promise<boolean> {
     for (let i = 0; i < jobs.length; i += chunk) {
         if (i > 0) {
             await ports.nextFrame();
-            for (let waited = 0; ports.busy() && waited < MaxBusyFrames; waited++) await ports.nextFrame();
+            let waited = 0;
+            while (ports.busy()) {
+                if (++waited > MaxBusyFrames) return false;
+                await ports.nextFrame();
+            }
         }
         await ports.commit(jobs.slice(i, i + chunk));
     }
+    return true;
 }
 
 /**

@@ -95,3 +95,37 @@ in the report.
 
 ## Size
 Production code: `theme-cycle.ts` 154, app.tsx +~120, ui +31, state +4, core +3 = about 310 lines against the ~240 estimated (the retry, busy and baseline paths the review asked for); tests 215 + 30; specs and progress file on top.
+
+## Round 3 (2026-12-01, the profiling lane's finding): chunks work once the structure sync is held
+
+Why chunks failed before: each chunked commit fired the hierarchy-selection event, so `syncSelectedStructure` ran 14 times a swap
+(representation mode twice, symmetry, scene sphere). Built: `theme-commit.ts` `StructureSyncGate` (holds the sync during a swap; at the
+last release runs it once, only if a request came in and the structures' signature, ref:version and representation counts, changed)
+and `commitInChunks` (chunks of 16, a frame between, waits out another commit or a load; after 600 frames it gives up rather than
+commit over another, and the swap is reported not made). Tests first: `_spec/theme-commit.spec.ts` (gate: theme events run no sync,
+a real change syncs once after, nesting; chunks: order, wait, cap, failure), `theme-cycle.spec.ts` (a swap that stopped partway still
+restores). A representation removed between chunks is skipped.
+
+Prod build, headless Metal, M1, Machinery of Life paused / playing (commit total / worst rAF gap, `chunk.mjs.txt`; one commit before in brackets):
+
+| Theme | total | gap | (one commit: gap) |
+| --- | --- | --- | --- |
+| chain-id | 245-295 ms | 58-74 ms | (100-130) |
+| hydrophobicity | 246-303 | 62-83 | (102-123) |
+| sequence-id | 200-260 | 47-58 | |
+| entity-id | 345-415 | 87-118 | (105-125) |
+| illustrative | 590-640 | 122-127 | (120) |
+| residue-name | 225-250 | 160-230 | (270-385) |
+| model-index | 120-190 | 180-215 | (75-330) |
+
+6CGV: 13-31 ms, gap 19-33 ms (model-index 351 once). In the song run (Cycle, stemDrums Hits, 3 s) the worst rAF gap over 45 s was 97 ms
+(333 ms with one commit). The gap is not zero (a draw of 16 changed representations plus the group colour rebuild), but about a
+frame-and-a-half to six frames, not a quarter second. Model Index and Residue Name keep a 160-230 ms gap: Model Index switches the
+colour to one flat value (a different shader variant compiles; the 6CGV commit is 5 ms and the gap 350 ms), Residue Name has the
+biggest palette. So the **defaults changed**: Chain Id, Hydrophobicity, Entity Id, Sequence Id (gaps 47-118 ms); Model Index, Residue Name,
+Secondary Structure, Illustrative are offered, off; interval **3 s** (was 4; a swap ends in 0.2-0.4 s, a 0.1 s gap every 3 s).
+
+Review of this round: 2 must-fix (a swap failing partway left the first chunks on the new theme and the stop did not restore them: now
+`dirty` makes the restore run; the busy cap committed over another commit: now it gives up), should-fix: the signature now includes the
+representation counts, tests renamed to what they prove; left: a drag-and-drop load that does not suspend the sync gets a second sync
+after the hold (extra time, no wrong state).

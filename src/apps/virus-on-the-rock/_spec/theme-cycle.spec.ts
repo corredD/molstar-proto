@@ -188,6 +188,19 @@ describe('theme route: a re-apply counts for the interval', () => {
     });
 });
 
+describe('theme route: a change that stopped partway', () => {
+    it('the original is still given back when the route stops, though the first change never completed', async () => {
+        const { s, cycle, tick, settle } = setup();
+        s.result = false;
+        tick(0.9); await settle();
+        s.active = false; s.result = true;
+        s.now += 5000; cycle.update(); await settle();
+        expect(s.log).toEqual(['a', 'restore']);
+        s.now += 5000; cycle.update();
+        expect(s.log).toEqual(['a', 'restore']);
+    });
+});
+
 describe('theme route: restore and invalidate', () => {
     it('gives the original back when the route stops, once', async () => {
         const { s, cycle, tick, settle } = setup();
