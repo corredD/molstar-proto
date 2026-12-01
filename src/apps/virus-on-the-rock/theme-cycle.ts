@@ -35,9 +35,9 @@ export type ThemeRouteSettings = {
     minIntervalMs: number,
 };
 
-/** a swap holds the main thread 0.1-0.25 s on the Machinery of Life scene (measured, progress file): the default leaves it twenty times that */
+/** a swap holds the main thread 0.1-0.4 s on the Machinery of Life scene (measured, progress file; 0.1-0.4 s frame gap): the default leaves it ten times that */
 export const ThemeRouteMinIntervalMs = 4000;
-/** the themes the route offers, in this order; the first four (the cheap ones to rebuild: 45-175 ms against 280 for entity-id and 510 for illustrative on the meso scene) are on at first */
+/** the themes the route offers, in this order; the first four (the cheap ones to rebuild: 45-260 ms against 280 for entity-id and 510-620 for illustrative on the meso scene) are on at first */
 export const ThemeRouteCandidates = ['chain-id', 'hydrophobicity', 'model-index', 'residue-name', 'sequence-id', 'entity-id', 'secondary-structure', 'illustrative'] as const;
 export const DefaultThemeRoute: ThemeRouteSettings = {
     mode: 'cycle',
@@ -104,6 +104,7 @@ export class ThemeCycle {
         if (themes.length === 0) return;
         if (this.stale && this.shown !== undefined && !this.pending && p.now() >= this.retryAt) {
             this.stale = false;
+            this.lastMs = p.now(); // a heavy commit: the next change waits the interval after it too
             this.run(this.shown, true);
             return;
         }

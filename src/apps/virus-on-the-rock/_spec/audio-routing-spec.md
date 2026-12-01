@@ -108,12 +108,12 @@ audio element ─► analyser (band envelopes, beat) ─► stems ─► router 
    (on events)` (`colorTheme`) is a CPU channel with no shader slot, no Who, and not ducked (as the camera step: its edge is absolute);
    its drive is read by `theme-cycle.ts` on each draw and on each status emission. It runs while the sound is **heard** (`heardPlaying`,
    rule 6), not while the play button is on. A change rebuilds the colours of every representation in one commit (measured, headless
-   Metal, M1: 15-40 ms on 6CGV; on Machinery of Life 45-510 ms by theme and a frame gap of 0.1-0.25 s: **a hitch, not yet gone**; commits of
+   Metal, M1: 15-40 ms on 6CGV; on Machinery of Life 45-620 ms by theme and a frame gap of 0.1-0.4 s: **a hitch, not yet gone**; commits of
    4-64 representations did not shorten the gap and made the change 2-5 times longer). So: **Cycle** steps from the theme shown to the next of
    the list (by name, wrapping) on the rising edge of the drive (above 0.5 after it dropped under 0.25); **Pick** spreads the drive (0 to 1) over
    the list, with a margin of 0.15 of a step, applied only when the pick changes. Both wait at least the minimum interval (default 4 s,
    0.5-10 s; never above 2 changes a second, WCAG 2.3.1) since the last change, and none starts while the last is applying or another
-   commit runs (a commit queued behind an older one would write the old tree back): a Cycle edge inside either is dropped; a Pick change
+   commit runs (an update built before another lands writes that representation's whole params as they were, losing the other's edit): a Cycle edge inside either is dropped; a Pick change
    waits and applies the latest pick once; a change refused is tried again after the interval. The original themes come back when the route is
    removed or turned off, and when the sound stops. A frame allocates nothing (a change allocates its promise). The mode, themes and interval
    are the app's, not saved with a route list.

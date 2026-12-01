@@ -1173,15 +1173,18 @@ export class VirusOnTheRockApp {
         if (this.themeBusy()) return false;
         const plugin = this.viewer.plugin;
         const jobs: ThemeJob[] = [];
+        /** the refs that are restored once the commit lands, gone, or already as they were; a representation not ok stays */
+        const settled: string[] = [];
         for (const [ref, colorTheme] of this.themeBaseline) {
             const cell = plugin.state.data.cells.get(ref);
-            if (!cell) { this.themeBaseline.delete(ref); continue; } // the representation is gone
+            if (!cell) { settled.push(ref); continue; } // the representation is gone
             if (cell.status !== 'ok') continue; // kept, restored once it is
+            settled.push(ref);
             if ((cell.transform.params as any)?.colorTheme?.name === (colorTheme as any).name) continue;
             jobs.push({ ref, colorTheme });
         }
         const done = await this.commitColorThemes(jobs);
-        if (done) this.themeBaseline.clear();
+        if (done) for (const ref of settled) this.themeBaseline.delete(ref);
         return done;
     }
 
@@ -1195,7 +1198,7 @@ export class VirusOnTheRockApp {
 
     /**
      * The colour themes in one commit. Chunks of 4 to 64 representations, one frame apart, were measured on Machinery of Life
-     * (2026-12-01, progress file): the worst frame gap stayed 70-240 ms (a cost per commit, not per representation) and the
+     * (2026-12-01, progress file): the worst frame gap stayed 90-240 ms (a cost per commit, not per representation) and the
      * whole change took 2-5 times longer, so one commit. Returns false if it could not be made
      */
     private async commitColorThemes(jobs: ThemeJob[]): Promise<boolean> {

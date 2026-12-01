@@ -175,6 +175,19 @@ describe('theme route: the list changes under the shown theme', () => {
     });
 });
 
+describe('theme route: a re-apply counts for the interval', () => {
+    it('a change right after a re-apply waits the interval', async () => {
+        const { s, cycle, tick, settle } = setup({ mode: 'pick', minIntervalMs: 1000 });
+        tick(0.0, 0); await settle();
+        cycle.invalidate();
+        tick(0.0, 2000); await settle(); // the re-apply
+        tick(0.5, 100); // wants b, 100 ms after it
+        expect(s.log).toEqual(['a', 'a']);
+        tick(0.5, 1000);
+        expect(s.log).toEqual(['a', 'a', 'b']);
+    });
+});
+
 describe('theme route: restore and invalidate', () => {
     it('gives the original back when the route stops, once', async () => {
         const { s, cycle, tick, settle } = setup();

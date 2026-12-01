@@ -84,9 +84,14 @@ residue-name on (first five with entity-id before the cost measurement); sequenc
 colours), hydrophobicity (yellow and red), model-index (one flat colour: a "flash"), entity-id (the meso scene's own), residue-name
 (pink noise). Sequence-id is grey on the meso scene, secondary-structure grey on both, illustrative is entity-id again: off by default.
 
-**End to end** (`e2e.mjs`, angine.mp3, Amplitude Hits -> theme): Cycle changed chain-id, hydrophobicity, model-index, entity-id, residue-name,
+**End to end** (`e2e.mjs`; the first run, with the earlier defaults of 2 s and five themes incl. entity-id; the run after the heard gating, 4 s, four themes, stemDrums Hits gain 1, the button's route retargeted: chain-id, hydrophobicity, model-index, residue-name at 25-52 s, 4-7 s apart, a pause gave entity-id back, max rAF gap 333 ms; the clean not-reverted check `revert.mjs`, interval 15 s: chain-id kept across a clip change and a blob/spacefill swap; angine.mp3, Amplitude Hits -> theme): Cycle changed chain-id, hydrophobicity, model-index, entity-id, residue-name,
 chain-id at 2.2-4 s steps after the stems' 25 s delay; Pick followed the level; a pause gave entity-id back; no page error.
 
 **Learned:** the first test of Pick caught `Math.max(0, NaN)` (a NaN drive made a NaN index); `loadPdb` called 8 s after the default scene
 finished left the structure with no components in the probe (the sync did not run); loaded at once it worked: not this lane's, noted
 in the report.
+
+## Gate round 2 (skeptic): 0 new must-fix; fixed: the restore dropped baseline entries of representations not ok (now only the restored or gone), a re-apply after a structure change now counts for the interval, doc numbers. Left: Pick tracks its pick by index (nit), a Cycle edge refused during another commit is lost (documented), loads through loadPdb do not hold `themeBusy` (one extra rebuild), the baseline grows with loads while the route is on (cleared at restore).
+
+## Size
+Production code: `theme-cycle.ts` 154, app.tsx +~120, ui +31, state +4, core +3 = about 310 lines against the ~240 estimated (the retry, busy and baseline paths the review asked for); tests 215 + 30; specs and progress file on top.
