@@ -38,7 +38,7 @@ function MotionLoopControls({ app }: { app: VirusOnTheRockApp }) {
                 onClick={() => audio.setMotionLoop({ kind })}
                 title={kind === 'tower' ? 'The parts fly to a tower beside the scene, at real size, one shelf per kind of part, and back.'
                     : kind === 'vortex' ? 'The parts swirl round an axis through the scene like particles in a vortex, spiral out and up, and unwind back.'
-                        : kind === 'gravity' ? 'The parts fall to a floor below the scene, bounce, and rise back up.' : kind === 'cycle' ? 'Tower, then vortex, then gravity, one round each, switching where every part is home.' : 'No loop.'}
+                        : kind === 'gravity' ? 'The parts fall to a floor below the scene, bounce, and rise back up.' : kind === 'attract' ? 'A point moves through the scene and pulls every part to it: they speed up, pile up around it and scatter as it moves on, then a spring brings them all home. Louder sound pulls harder.' : kind === 'cycle' ? 'Tower, then vortex, then gravity, then attract, one round each, switching where every part is home.' : 'No loop.'}
             >
                 {label}
             </button>)}
