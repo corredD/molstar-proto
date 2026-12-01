@@ -74,6 +74,10 @@ manager has no audio and no Who.
 - **Glow and hue** (`apply-light-color.glsl.ts`, `assign-color-varying`, `color-*-params`, `common-frag-params`,
   `direct-volume.frag`): emissive boost, hue rotation per 20 Å cell, per-vertex Who through `vAudioLight`. *needs work*:
   glow uncapped, missing in tracing and bloom variants, hue cells fixed in world space.
+- **`camera.ts` `clipSphere`** (motion loop, 2026-12-01; own commit): a fixed sphere (xyz, radius; radius 0 = none) that `updateClip`
+  keeps inside the clipping radius, the far plane and the fog: `radius` and `radiusMax` are raised to `|target - center| + radius`.
+  The VotR app sets it once per layout to the sphere every loop can reach (scene, tower block, vortex, gravity floor), so
+  near, far and fog depend on the camera only, never on the loop's phase, and nothing is clipped at any phase. *votr only*.
 - **Motion loop** (order-tower rework, 2026-12-01; commits `core: the motion loop ...`, no app hunks; app side in
   `order-tower.ts`, `order-tower-ports.ts`, the Motion loop controls in `ui/cards/motion-targets.tsx`). A closed loop on
   every instance (tower, vortex, gravity) that the other routes distort; the first version (a mix to a scaled tower)
@@ -95,8 +99,7 @@ manager has no audio and no Who.
   hi-Z-cull or instance-grid-cull an object that has a layout (the grid is culled with a frustum that contains
   everything and no occluder, so every cell is drawn; object and cell LOD distances stay at the home position). The
   scene's bounding sphere is not grown (that would reset the camera and change `lodMotionScale`); the camera's near/far
-  come from its focus, not the scene sphere, so a tower or vortex far from the focus can be clipped or fogged (reported
-  in the lane's progress file). `spheres.vert` takes the instance-LOD fade's distance from the home position while the
+  come from `Camera.clipSphere` (above). `spheres.vert` takes the instance-LOD fade's distance from the home position while the
   loop is out. `audio-redraw.ts` renders every frame while the amplitude is up (the loop has a time term; with the loop always
   on, a scene is never idle) and once when it falls to rest. The presets Parts tower, vortex, gravity and cycle carry a
   `loop` (kind) that `applyAudioPreset` sets on `replace`. *votr only*.

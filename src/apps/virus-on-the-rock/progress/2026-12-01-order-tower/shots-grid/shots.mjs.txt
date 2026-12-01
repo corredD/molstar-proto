@@ -1,0 +1,26 @@
+import { createRequire } from 'module';
+const pw = '/Users/ludovicautin/meso-dev-lanes/planar-lens/node_modules/.pnpm/playwright@1.63.0/node_modules/playwright/index.js';
+const { chromium } = createRequire(pw)(pw);
+const [port, scene, outdir] = process.argv.slice(2);
+const browser = await chromium.launch({ headless: true, args: ['--use-angle=metal', '--disable-renderer-backgrounding', '--disable-background-timer-throttling'] });
+const page = await browser.newPage({ viewport: { width: 1400, height: 900 } });
+page.on('pageerror', e => console.log('[pageerror]', String(e).slice(0, 300)));
+await page.goto(`http://localhost:${port}/build/virus-on-the-rock/`);
+await page.waitForFunction(() => !!window.__vorProbe, null, { timeout: 90000 });
+await page.waitForFunction(() => (window.__vorProbe.viewer.plugin.canvas3d?.getRenderObjects().length ?? 0) > 10, null, { timeout: 240000 });
+if (scene === '6cgv') { await page.evaluate(async () => { await window.__vorProbe.loadPdb('6cgv', true); }); await page.waitForTimeout(8000); }
+await page.waitForTimeout(8000);
+// let the loop depart once and the camera frame the reach
+await page.evaluate(() => { const a = window.__vorProbe.viewer.plugin.managers.audioReactive; a.setRoutes([]); a.loopClock.hold = 0.01; });
+await page.waitForTimeout(3000);
+console.log(scene, await page.evaluate(() => { const c = window.__vorProbe.viewer.plugin.canvas3d.camera; return JSON.stringify({ near: c.near, far: c.far, clip: Array.from(c.clipSphere), dist: c.state.position.map((v, i) => v - c.state.target[i]) }); }));
+for (const kind of ['tower', 'vortex', 'gravity']) {
+  for (const ph of [0.2, 0.45, 0.6, 0.8]) {
+    await page.evaluate(([k, p]) => { const a = window.__vorProbe.viewer.plugin.managers.audioReactive; a.loopClock.active = k; a.loopClock.hold = p; }, [kind, ph]);
+    await page.waitForTimeout(1500);
+    const nf = await page.evaluate(() => { const c = window.__vorProbe.viewer.plugin.canvas3d.camera; return `${c.near.toFixed(1)}/${c.far.toFixed(1)}`; });
+    console.log(scene, kind, ph, 'near/far', nf);
+    await page.screenshot({ path: `${outdir}/${scene}-${kind}-${String(ph).replace('0.', '')}.png` });
+  }
+}
+await browser.close();

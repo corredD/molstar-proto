@@ -7,6 +7,7 @@
  */
 
 import type { AnimationData } from '../../mol-geo/geometry/animation';
+import { Vec4 } from '../../mol-math/linear-algebra/3d/vec4';
 import { Vec3 } from '../../mol-math/linear-algebra/3d/vec3';
 import type { PluginContext } from '../../mol-plugin/context';
 import { getAudioAffectBinding } from '../../mol-repr/structure/audio-affect-binding';
@@ -20,14 +21,15 @@ import { OrderCamera, OrderPart, OrderScene, OrderTowerPorts } from './order-tow
 export function createOrderTowerPorts(plugin: PluginContext): OrderTowerPorts {
     const audio = plugin.managers.audioReactive;
     const part: OrderPart = { values: undefined as unknown as OrderPart['values'], instanceCount: 0, group: undefined as unknown as object, pivot: Vec3(), radius: 0 };
-    const camera: { -readonly [K in keyof OrderCamera]: OrderCamera[K] } = { position: Vec3(), target: Vec3(), up: Vec3() };
+    const camera: { -readonly [K in keyof OrderCamera]: OrderCamera[K] } = { position: Vec3(), target: Vec3(), up: Vec3(), aspect: 1 };
     const scene: { -readonly [K in keyof OrderScene]: OrderScene[K] } = { center: Vec3(), radius: 1 };
     return {
         drive: () => audio.loopClock.amplitude,
         phase: () => audio.loopClock.phase,
         basis: audio.orderBasis,
         camera: () => {
-            const { state } = plugin.canvas3d!.camera;
+            const { state, viewport } = plugin.canvas3d!.camera;
+            camera.aspect = viewport.height > 0 ? viewport.width / viewport.height : 1;
             Vec3.copy(camera.position, state.position);
             Vec3.copy(camera.target, state.target);
             Vec3.copy(camera.up, state.up);
@@ -39,6 +41,12 @@ export function createOrderTowerPorts(plugin: PluginContext): OrderTowerPorts {
             scene.radius = sphere.radius;
             return scene;
         },
+        setReach: reach => {
+            const c = plugin.canvas3d?.camera;
+            if (!c) return;
+            Vec4.copy(c.clipSphere, reach);
+        },
+        frame: (center, radius) => plugin.canvas3d?.camera.focus(center, radius, 600),
         requestDraw: () => plugin.canvas3d?.requestDraw(),
         forEachPart: visit => {
             for (const s of plugin.managers.structure.hierarchy.current.structures) {
