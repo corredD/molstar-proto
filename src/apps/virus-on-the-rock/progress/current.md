@@ -6,14 +6,15 @@ queue ([TODO.md](../TODO.md)).
 
 ## In flight
 
-- **theme-route** PR #90 ([progress](2026-11-30-theme-route.md)): colour theme route; a swap still hitches 47-118 ms on Machinery of Life (chunked commit). Waits on Ludo.
-- **order-tower** PR #91 ([progress](2026-12-01-order-tower.md)): always-on motion loop (Tower, Vortex, Gravity, Cycle), speed from the route, grid tower, fixed near/far (Camera.clipSphere), camera framed once. Ludo: all good (2026-12-01). #90/#91 both add a target: the second to merge rebases.
-- **routes-night** PR #92 ([progress](2026-12-01-routes-night.md)): Tower Rise, Section Palette- **attract** PR #93 (stacked on #91; [progress](2026-12-01-attract.md) on its branch): a stateful Attract motion (one ping-pong pass over all parts, packing-shell collisions), fourth in Cycle. Waits on Ludo: collisions good enough, feature the chip, reframe per motion, amend the closed-form loop rule. Merge order #90, #91, #92, #93.
 , Steady & Hits; stacked on #90 + #91 (carries their conflict resolution). Waits on Ludo.
 
 ## Waiting on Ludo
 
 - **P1, approximate spheres** ([perf review](2026-11-30-perf-review.md)): HIV 53 → 19 ms with ring artifacts; a look call. Screenshots in `~/molstar-votr-lanes/_notes/perf-overnight-2026-11-30/scratch/hiv-*.png`.
+
+## Merged 2026-12-01
+
+- #90 colour theme route, #91 motion loops (Tower, Vortex, Gravity, Cycle; grid tower, fixed near/far), #92 presets (Steady & Hits, Section Palette, Tower Rise, Parts cycle), #93 Attract. Open on #93: collisions good enough, feature Parts attract, reframe per motion, amend the closed-form loop rule.
 
 ## Merged 2026-11-30
 
