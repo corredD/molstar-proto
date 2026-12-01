@@ -41,6 +41,8 @@ import { BackgroundBaseColor, CpuChannels, type CpuChannelTarget } from './cpu-c
 import { createCanvas3DChannelTarget } from './canvas3d-channel-target';
 import { patchIfChanged } from './state-patch';
 import { AudioUrlPresets, DefaultAudioFallbackLabel, DefaultAudioFallbackUrl, DefaultAudioLabel, DefaultAudioSync, DefaultAudioUrl, DefaultEffectKnobs, DefaultPdbId, DefaultPresetName, DefaultRoutingDrafts, DefaultRoutingName, FrameRadiusPadding, LargeStructureElementThreshold, LargeStructureLodLevels, MesoscaleExample, MesoscaleExamples, NearClipAfterCameraReset, RepresentationMode, getBlobSurfaceTypeParams, getDefaultMultiScaleOcclusionProps, getPetworldGroups, getSpacefillTypeParams } from './catalog';
+import { ThemeCycle, type ThemeRouteSettings } from './theme-cycle';
+import { createStructureColorThemeParams } from '../../mol-plugin-state/helpers/structure-representation-params';
 import { getClipPlaneProps, sameClip, type ClipPlane } from './clip-plane';
 import { AxisCycleTarget, LoadedEntry, VirusOnTheRockState, createInitialState, getAssemblyOrderFromCycleTarget, getAxisAnimationPatch, getAxisOptions, getDefaultCycleTargets, getEnabledCycleOptions, getLocalAxisFromCycleTarget, getMotionTargetState, getPresetAnimationPatch, isLocalCycleTarget, sanitizeCycleTargets } from './state';
 import { createRouteMotionsFollower } from './route-motions';
@@ -104,6 +106,12 @@ export class VirusOnTheRockApp {
     private beatCycleIndex = 0;
     /** the channels run on the CPU after each draw */
     private readonly channels: CpuChannels;
+    /** the colour theme route: changes the theme on the rising edge of its drive */
+    private readonly themeCycle: ThemeCycle;
+    /** whether an enabled route targets the colour theme */
+    private themeRouteOn = false;
+    /** each representation's colour theme before the route first changed it, to give back when it stops */
+    private readonly themeBaseline = new Map<string, unknown>();
     private lastRandomPdbId: string | undefined;
     private songFeedMs = 0;
 
@@ -124,6 +132,16 @@ export class VirusOnTheRockApp {
             now: () => performance.now(),
             target: channelTarget,
             bars: () => audioReactive.tempoValues.bars,
+        });
+        this.themeCycle = new ThemeCycle({
+            active: () => this.themeRouteOn && this.state.value.audioPlaying,
+            drive: () => audioReactive.drives.colorTheme,
+            mode: () => this.state.value.themeRoute.mode,
+            themes: () => this.state.value.themeRoute.themes,
+            minIntervalMs: () => this.state.value.themeRoute.minIntervalMs,
+            now: () => performance.now(),
+            apply: theme => this.applyColorTheme(theme),
+            restore: () => this.restoreColorTheme(),
         });
 
         this.viewer.plugin.managers.dragAndDrop.addHandler('virus-on-the-rock', async (files) => {
@@ -158,6 +176,8 @@ export class VirusOnTheRockApp {
                     audioPlaying: status.playing,
                 });
             }
+            // a paused scene draws nothing, so the theme route learns of a stop here
+            this.themeCycle.update();
         }));
         // a route that needs a motion that is off turns it on, when the route is added, enabled or retargeted
         const routeAudio = this.viewer.plugin.managers.audioReactive;
@@ -169,7 +189,11 @@ export class VirusOnTheRockApp {
                 });
             },
         });
-        this.subscriptions.add(routeAudio.state.routes.subscribe(routes => followRoutes(routes)));
+        this.subscriptions.add(routeAudio.state.routes.subscribe(routes => {
+            followRoutes(routes);
+            this.themeRouteOn = routes.some(r => r.enabled && r.target === 'colorTheme');
+            this.themeCycle.update();
+        }));
         this.subscriptions.add(this.viewer.plugin.managers.audioReactive.state.params.subscribe(values => {
             this.patchState({
                 wiggleEffectScale: values.wiggleEffectScale,
@@ -182,7 +206,7 @@ export class VirusOnTheRockApp {
         }));
 
         this.subscriptions.add(
-            this.viewer.plugin.canvas3d!.didDraw.subscribe(() => this.channels.update())
+            this.viewer.plugin.canvas3d!.didDraw.subscribe(() => { this.channels.update(); this.themeCycle.update(); })
         );
 
         this.uiRoot.render(<VirusOnTheRockControls app={this} />);
@@ -539,6 +563,8 @@ export class VirusOnTheRockApp {
         }
         await update.commit();
         this.styledStructureVersions.set(ref, version);
+        // the preset gave this structure its own theme: the route's theme goes on it at the next tick
+        this.themeCycle.invalidate();
     }
 
     // Applies the current animation options to every representation cell in the scene
@@ -1108,6 +1134,56 @@ export class VirusOnTheRockApp {
             });
         }
         await update.commit();
+    }
+
+    /** the colour theme route's settings (mode, themes, interval) */
+    setThemeRoute(patch: Partial<ThemeRouteSettings>) {
+        this.patchState({ themeRoute: { ...this.state.value.themeRoute, ...patch } });
+    }
+
+    /**
+     * Every representation's colour theme to `theme`, in one commit (no undo step: a song makes hundreds). Not the
+     * component manager's updateRepresentationsTheme, which commits with canUndo; the same theme params builder.
+     * Nothing else writes colorTheme (the manager's updateReprParams writes type params only), so the next
+     * setRepresentationMode keeps it
+     */
+    private async applyColorTheme(theme: string) {
+        if (this.syncSuspended) return;
+        const plugin = this.viewer.plugin;
+        const update = plugin.state.data.build();
+        let changed = false;
+        for (const structure of plugin.managers.structure.hierarchy.current.structures) {
+            for (const component of structure.components) {
+                for (const repr of component.representations) {
+                    const ref = repr.cell.transform.ref;
+                    const params = repr.cell.transform.params as any;
+                    if (!params?.colorTheme) continue;
+                    if (!this.themeBaseline.has(ref)) this.themeBaseline.set(ref, params.colorTheme);
+                    if (params.colorTheme.name === theme) continue;
+                    const colorTheme = createStructureColorThemeParams(plugin, structure.cell.obj?.data, params.type?.name, theme);
+                    update.to(ref).update((old: any) => { old.colorTheme = colorTheme; });
+                    changed = true;
+                }
+            }
+        }
+        if (changed) await update.commit();
+    }
+
+    /** every representation the route changed back to the theme it had (the route stopped, or the song did) */
+    private async restoreColorTheme() {
+        if (this.syncSuspended) return;
+        const plugin = this.viewer.plugin;
+        const update = plugin.state.data.build();
+        let changed = false;
+        for (const [ref, colorTheme] of this.themeBaseline) {
+            const cell = plugin.state.data.cells.get(ref);
+            if (!cell || cell.status !== 'ok') continue;
+            if ((cell.transform.params as any)?.colorTheme?.name === (colorTheme as any).name) continue;
+            update.to(ref).update((old: any) => { old.colorTheme = colorTheme; });
+            changed = true;
+        }
+        this.themeBaseline.clear();
+        if (changed) await update.commit();
     }
 
     /** the scene's bounding sphere from the structures themselves (the canvas's can lag a load by a frame) */

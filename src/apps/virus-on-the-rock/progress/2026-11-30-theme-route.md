@@ -1,0 +1,61 @@
+# Colour theme route (lane `votr/theme-route`)
+
+Ludo, 2026-11-30 (TODO.md "Colour theme route"): beside the hue route, a route that changes the Mol* colour theme:
+cycle through themes, or pick the theme from the audio level. A theme change is a CPU colour rebuild, so it fires on
+events, rate limited, never per frame. v2 (two themes preloaded, a wave sweep between them) is out of scope.
+
+## Brief
+
+- **Spec sections it changes:** `audio-routing-spec.md` (new target `colorTheme`: edge and interval rules), `ui.md`
+  (the route row's mode and theme list), `features.md` (status), `core-changes.md` (the new target).
+- **Steps:**
+  1. Measure one swap (chain-id to entity-id) on 6CGV and on the Machinery of Life scene: wall time from the call to the
+     next drawn frame, and any frame hitch. The numbers set the minimum interval. (Sonnet could run it; Opus here.)
+  2. Core commit, no app hunks: target `colorTheme` ('Colors: theme (on events)') in `AudioRouteTargets`,
+     `createZeroDrives`; not a shader target and not scoped (like the camera targets). Old saved routes load unchanged (test).
+  3. App module `theme-cycle.ts` with narrow ports (read the drive, apply a theme, clock), wired in
+     `VirusOnTheRockApp.create`: rising edge with hysteresis (fire above 0.5 after dropping under 0.25), a minimum interval,
+     coalesce while an apply is pending; modes Cycle and Pick (drive level quantized to a theme index, applied on change).
+     Applied through the component manager's `updateRepresentationsTheme`; checked it is not reverted by
+     `updateReprParams` or `setRepresentationMode`.
+  4. Default theme list: 4-6 built-in themes distinct on both scenes, by screenshots.
+  5. UI: the mode and the theme list on the route's row.
+  6. Tests: edge, hysteresis, interval, pending coalesce, Pick quantization, Cycle wraps, old routes load.
+  7. Checks: lint, tsc, jest (app, mol-plugin-state, mol-repr/structure), `--prd` build, clicksync on port 1350.
+  8. Review gate: lane-reviewer, lane-skeptic; failing test, then fix, one commit each.
+- **What Ludo checks:** pick the route, play a song, the theme changes on the hits or the sections, no stall.
+- **Size estimate:** core ~10 lines; `theme-cycle.ts` ~120; app wiring ~50; UI ~60; tests ~200; specs ~40. About 480
+  production lines with tests and specs, ~240 without.
+- **Models:** Opus for design, the module and the review; measurements by me (Opus-class, interactive).
+
+## Built / decided / learned
+
+**Measured** (step 1; headless Chromium, `--use-angle=metal`, M1, 1600x1000; probe `2026-11-30-theme-route/swap.mjs.txt`, the
+call is the app's `applyColorTheme`, wall time to the next drawn frame):
+
+| Scene | Swap (commit / to next draw) | Worst frame gap around it |
+| --- | --- | --- |
+| 6CGV (blob surface, 24 render objects) | 15-40 ms / 20-46 ms | 20-40 ms (a few 110-400 ms gaps in a paused page with no draw before: not the swap) |
+| Machinery of Life (608 render objects), paused | chain-id 200-220, entity-id 290-330, hydrophobicity 205, illustrative 620, secondary-structure 285, sequence-id 160 ms / +20-30 ms | 104-181 ms |
+| Machinery of Life, playing | 200-560 ms / +20-60 ms | 114-433 ms |
+
+So a swap on the meso scene is a visible hitch of about a quarter to half a second, not a stall; the default minimum
+interval is **2 s** (three to four times the slowest common swap; the slider goes 0.5-10 s, never above 2 changes a second).
+
+**Decided** (by me, to confirm with Ludo): the route's settings (mode, themes, interval) are app state, not part of the saved
+route list (a core change to `AudioRoute` was not worth it for v1); the original themes come back when the route is removed or
+turned off **and** when the sound stops (the other channels also rest when the sound stops); the change is one commit with no undo
+step (the component manager's `updateRepresentationsTheme` commits with `canUndo`, a song would make hundreds), built with the
+same `createStructureColorThemeParams`; the colour theme is written nowhere else (the manager's `updateReprParams` writes `type`
+params only), checked on screen: a clip change and a representation-mode swap in the middle of a song keep the theme.
+**Default list** (screenshots `2026-11-30-theme-route/themes-meso.jpg`, `themes-6cgv.jpg`): chain-id, hydrophobicity, model-index,
+entity-id, residue-name on; sequence-id, secondary-structure, illustrative offered. Distinct on both scenes: chain-id (many
+colours), hydrophobicity (yellow and red), model-index (one flat colour: a "flash"), entity-id (the meso scene's own), residue-name
+(pink noise). Sequence-id is grey on the meso scene, secondary-structure grey on both, illustrative is entity-id again: off by default.
+
+**End to end** (`e2e.mjs`, angine.mp3, Amplitude Hits -> theme): Cycle changed chain-id, hydrophobicity, model-index, entity-id, residue-name,
+chain-id at 2.2-4 s steps after the stems' 25 s delay; Pick followed the level; a pause gave entity-id back; no page error.
+
+**Learned:** the first test of Pick caught `Math.max(0, NaN)` (a NaN drive made a NaN index); `loadPdb` called 8 s after the default scene
+finished left the structure with no components in the probe (the sync did not run); loaded at once it worked: not this lane's, noted
+in the report.
