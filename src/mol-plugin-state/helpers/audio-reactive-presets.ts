@@ -23,6 +23,7 @@ export type AudioReactivePresetName =
     | 'heartbeat'
     | 'club-pump'
     | 'phrase-tour'
+    | 'parts-tower'
     | 'soft-focus'
     | 'spectral-garden'
     | 'lpump'
