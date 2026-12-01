@@ -195,3 +195,25 @@ the GLSL carries the TS constants), `audio-motion-loop.spec.ts` (clock, rise kic
 Pick each loop kind (Motion Targets card), play angine, load Parts tower / vortex / gravity (or raise Loop strength
 with a beat route on Motion loop): the parts run the loop at real size, the beat routes visibly distort it, a section
 rise kicks a run. Machinery of Life and 6CGV.
+
+### Measured (rework; headless Chromium, Metal, `--prd` build, uncapped rAF with a camera nudge per frame, 5 s, angine playing, scripts `shots-rework/loop.mjs.txt`)
+
+Continuous clock, strength 1 with the phase held at 0.5 (every part mid-loop, amplitude 1); "rest" = strength 0 (loop idle).
+
+| scene | rest | Tower | Vortex | Gravity |
+|---|---|---|---|---|
+| 6CGV (mean ms, p95) | 2.7, 3.8 | 1.7, 3.3 | 3.3, 5.0 | 2.5, 4.0 |
+| Machinery of Life, 608 objects | 7.2, 8.2 | 7.9, 9.5 | 7.9, 9.0 | 8.3, 10.0 |
+
+6CGV tower is faster mid-loop than at rest: the parts left the view (the tower is beside the scene, most of it off screen
+at the default framing), so fewer fragments are shaded. Machinery of Life: +10 to +15 % while out (the instance grid is
+no longer culled, every cell is drawn), the same cost the first version had (+5-8 %) plus a few sin/exp per vertex.
+Screenshots (start phase 0.2, mid 0.5, end 0.85), `shots-rework/{6cgv,meso}-{tower,vortex,gravity}-{start,mid,end}.png`.
+
+### Decisions on the camera and the clip
+
+The camera is not moved: the tower stands beside the scene sphere on the gravity floor, at its real size, so for 6CGV
+(60 copies of 21 chains, a tower ~12 x the capsid's width) most of it is outside the default view; Machinery of Life's
+shows its large parts in a column at the right. Near/far come from the camera's focus; no part was clipped in the six
+mid-loop screenshots at the default framing. Zooming out to see the whole tower is the user's; a "frame the loop" button
+would be a one-line follow-up (Ludo's call).
