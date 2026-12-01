@@ -148,3 +148,50 @@ the layout module took more than planned (two layouts, the bands) and the tests 
 Decisions above is superseded by `uOrderPivot.w` and the rank span in `uOrderRight.w`. What was learned: a material
 uniform is set once per material id (the objects of one representation share it); mesoscale spheres are all instanced
 LOD objects; equal bands made the many-shelf tower unreadable; do not write fixes and their tests in one commit.
+
+## Rework (Ludo's review, 2026-12-01)
+
+Ludo: "you scaled the object and its not doing what I have in mind. The idea is there is loop animation applied to all
+instance, its get distort by the audio reactive route. 1-the parts tower, things fly to a tower at scale. 2- fluid
+dynamics particle swirl in a vortex and back to their origin. 3-gravity fall and up. The rise event is a good idea keep
+it." (rule added to AGENTS.md)
+
+### Design (advisor-checked before the shader)
+
+- **Parts keep their real size**: `orderScale`, the matrix scale and the shrink-to-fit are gone. The tower is laid out at
+  true scale: slot = 2 x bounding radius x 1.15, tower width = sqrt(sum of the slot areas) (roughly square), shelves
+  stacked largest first. It may be many times the scene.
+- **Three loops**, one global kind (`Tower`, `Vortex`, `Gravity`), each a closed form of home position, rank and phase
+  `t` (0..1). Per part `u = clamp(t (1 + s) - s rank, 0, 1)` (s = 0.5, the shelf order staggers), so every part is home
+  at t = 0 and at t = 1. `e(u) = smoothstep(0, .35, u) (1 - smoothstep(.65, 1, u))`: out, hold, back.
+  - **Tower**: offset `(slot - home) e A` plus an arc toward the camera `sin(pi e A)`.
+  - **Vortex** (axis = the camera's up at departure through the scene centre): angle `2 pi 1.5 w(r) e A`, with a
+    Lamb-Oseen angular speed `w = (1 - exp(-x)) / x`, `x = (r / 0.35 R)^2` (solid core, 1/r^2 outside); radius grows by
+    0.5 e A, spiral lift up to 0.4 R. The part is rotated with the swirl and unwinds on the way back.
+  - **Gravity** (down = minus the same up): fall to a floor 1.2 R below the centre as `w^2` over the first 0.3,
+    a bounce (12 % of the drop) to 0.42, rest to 0.58, a smoothstep rise back.
+- **The routes act on top**: the loop is added to the matrix after tumble / symAxis / object motion, from the *home*
+  transform, so every route keeps shaking the parts while they fly and hold (a mix to a target would have erased them).
+- **Its own clock** (CPU, `MotionLoopClock`, O(1), allocation-free): `phase += dt (1 + 1 x d) / period`; when the tempo
+  is locked the period is the nearest whole number of bars (rate only, the phase never snaps). Amplitude
+  `A = clamp(strength + d, 0, 1)`. **Mapping of the route target `Motion loop` (was `order`)**: the drive `d` adds to the
+  phase speed (up to 2x) and to the amplitude (how far along the loop parts go). Clock **Continuous**: the phase runs
+  while A > 0.001 and rests at 0 (home) below it. Clock **On rise**: the phase rests at 0; the drive crossing 0.5
+  upward starts one run (0 to 1), re-armed below 0.2, a kick during a run is ignored. Parts tower / Parts vortex /
+  Parts gravity presets: On rise, strength 1, `Section (rise)` -> `Motion loop`.
+- Per-object uniforms, the culling relaxation and the LOD fix stay, driven by `A > 0.001` for all kinds. Complex /
+  baked objects stay put in all kinds. The redraw tracker now draws every frame while a loop runs (it has a time term).
+- **Camera**: untouched. The tower stands to the right of the scene's bounding sphere on its floor; at the default view
+  it may be mostly out of frame (far clip and fog follow the camera's focus, not the tower; reported below).
+- Old saved routes with `order` load as `motionLoop` (alias at parse time).
+
+### Tests
+
+`order-tower.spec.ts` (layout at scale, loop math per kind: home at 0 and 1, continuity, no scaling, amplitude;
+the GLSL carries the TS constants), `audio-motion-loop.spec.ts` (clock, rise kick, tempo lock, mapping, alias).
+
+### Ludo checks
+
+Pick each loop kind (Motion Targets card), play angine, load Parts tower / vortex / gravity (or raise Loop strength
+with a beat route on Motion loop): the parts run the loop at real size, the beat routes visibly distort it, a section
+rise kicks a run. Machinery of Life and 6CGV.
