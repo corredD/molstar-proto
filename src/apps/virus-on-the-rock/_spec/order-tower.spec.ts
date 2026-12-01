@@ -4,6 +4,7 @@
  * @author Ludovic Autin <autin@scripps.edu>
  */
 
+import type { MotionLoopKind } from '../../../mol-geo/geometry/motion-loop';
 import { LoopBounceEnd, LoopBounceHeight, LoopFallEnd, LoopFloor, LoopHoldIn, LoopHoldOut, LoopRest, LoopRestEnd, LoopStagger, LoopVortexCore, LoopVortexExpand, LoopVortexLift, LoopVortexTurns, LoopTowerArc, LoopTowerGap } from '../../../mol-geo/geometry/motion-loop';
 import type { OrderBasis } from '../../../mol-gl/renderer';
 import { common_animation } from '../../../mol-gl/shader/chunks/common-animation.glsl';
@@ -360,7 +361,7 @@ function fakeScene(groups: { count: number, radius: number, objects: number }[])
             parts.push({ values: makeValues(), instanceCount: g.count, group, pivot: Vec3.create(gi, 2 * gi, 3 * gi), radius: g.radius });
         }
     });
-    let drive = 0, phase = 0, frames = 0;
+    let drive = 0, phase = 0, frames = 0, kind: MotionLoopKind = 'cycle';
     const reach = Vec4();
     let walks = 0, cameraReads = 0, draws = 0, radius = 300;
     const basis: OrderBasis = { version: 0, origin: Vec3(), arc: 0, right: Vec3(), up: Vec3(), rankSpan: 1, center: Vec3(), radius: 1 };
@@ -372,6 +373,7 @@ function fakeScene(groups: { count: number, radius: number, objects: number }[])
         requestDraw: () => { draws++; },
         camera: () => { cameraReads++; return { position: Vec3.create(0, 0, 1000), target: Vec3(), up: Vec3.create(0, 1, 0), aspect: 1.5 }; },
         scene: () => ({ center: Vec3(), radius }),
+        kind: () => kind,
         setReach: (r: Vec4) => { Vec4.copy(reach, r); },
         frame: () => { frames++; },
         forEachPart: visit => {
@@ -379,7 +381,7 @@ function fakeScene(groups: { count: number, radius: number, objects: number }[])
             for (const p of parts) { Object.assign(scratch, p); visit(scratch); }
         },
     };
-    return { parts, ports, basis, setDrive: (d: number) => { drive = d; }, setPhase: (p: number) => { phase = p; }, setRadius: (r: number) => { radius = r; }, counts: () => ({ walks, cameraReads }), frames: () => frames, reach, draws: () => draws, makeValues };
+    return { parts, ports, basis, setDrive: (d: number) => { drive = d; }, setPhase: (p: number) => { phase = p; }, setRadius: (r: number) => { radius = r; }, setKind: (k: MotionLoopKind) => { kind = k; }, counts: () => ({ walks, cameraReads }), frames: () => frames, reach, draws: () => draws, makeValues };
 }
 
 describe('OrderTower, a scene that changes while the loop runs', () => {
@@ -624,6 +626,34 @@ describe('the sphere every loop can reach (the camera\'s clipping and fog)', () 
 });
 
 describe('OrderTower, the reach and the framing', () => {
+    it('a vortex or a gravity loop reaches only what it needs (no tower block in the sphere), Cycle and Tower the union', () => {
+        const reachOf = (kind: MotionLoopKind) => {
+            const scene = fakeScene([{ count: 200, radius: 40, objects: 1 }]);
+            scene.setKind(kind);
+            const tower = new OrderTower(scene.ports);
+            scene.setDrive(1);
+            tower.update();
+            return scene.reach[3];
+        };
+        const R = 300, rmax = 40;
+        expect(reachOf('vortex')).toBeLessThanOrEqual(Math.hypot(1.5 * R, 1.4 * R) + rmax + 1e-6);
+        expect(reachOf('gravity')).toBeLessThanOrEqual(Math.hypot(R, 1.2 * R) + rmax + 1e-6);
+        expect(reachOf('tower')).toBeGreaterThan(reachOf('vortex'));
+        expect(reachOf('cycle')).toBe(reachOf('tower'));
+    });
+
+    it('frames again when the scene is another one of about the same size', () => {
+        const scene = fakeScene([{ count: 8, radius: 30, objects: 1 }]);
+        const tower = new OrderTower(scene.ports);
+        scene.setDrive(1); scene.setPhase(0.2);
+        tower.update();
+        expect(scene.frames()).toBe(1);
+        scene.setRadius(310);
+        scene.setPhase(0.5); tower.update();
+        scene.setPhase(0.01); tower.update();
+        expect(scene.frames()).toBe(2);
+    });
+
     it('hands the camera the reach at the departure, frames once on it, frames again only when the reach has grown by a quarter, clears it at rest', () => {
         const scene = fakeScene([{ count: 8, radius: 30, objects: 1 }]);
         const tower = new OrderTower(scene.ports);

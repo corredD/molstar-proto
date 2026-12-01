@@ -10,15 +10,17 @@
  * - a part is one symmetry group of a structure (a chain kind and its copies); every representation of it (cartoon,
  *   surface, ...) shares one shelf and one pivot, so they move together;
  * - the tower is laid out at the parts' real size: a slot is the part's bounding diameter and a shelf is `columns`
- *   copies wide, the shelves stack from the bottom, largest first, in a tower about as wide as it is tall. It may be
- *   many times the scene; the camera is not moved to fit it;
- * - the tower stands beside the scene (right of the camera at departure), its foot on the floor of the gravity loop;
+ *   copies wide; shelves fill stacks (columns of shelves) from the bottom up, largest first, in a block as wide as the
+ *   view against its height (see `layoutOrderTower`). It may be many times the scene, so the camera is framed once on
+ *   the sphere every loop can reach (`loopReach`), which is also what its near/far and fog hold;
+ * - the block stands beside the scene (right of the camera at departure), centred on the scene's height;
  *   the same right and up are the vortex's axis and gravity's direction;
  * - the rank of a copy (shelf, then copy) staggers the loop: the first shelf leaves first.
  *
  * Objects that bake many units into one mesh (complex visuals, uAudioAffectInstances 0) cannot be told apart and stay.
  */
 
+import type { MotionLoopKind } from '../../mol-geo/geometry/motion-loop';
 import { LoopFloor, LoopRest, LoopTowerArc, LoopTowerGap, LoopVortexExpand, LoopVortexLift } from '../../mol-geo/geometry/motion-loop';
 import type { OrderBasis } from '../../mol-gl/renderer';
 import { Vec3 } from '../../mol-math/linear-algebra/3d/vec3';
@@ -42,7 +44,7 @@ export type OrderShelf = {
     columns: number,
     /** the width of a slot and the height of a row: the part's real size, padded */
     pitch: number,
-    /** where the shelf's first row starts, up from the tower's foot */
+    /** where the shelf's first row starts, up from the block's bottom */
     y0: number,
     /** the left edge of the shelf, right of the tower's left edge: shelves wrap into stacks side by side */
     x0: number,
@@ -118,7 +120,7 @@ function pack(inputs: ReadonlyArray<OrderShelfInput>, order: number[], stackWidt
     return { width: x + widthOfStack, height };
 }
 
-/** the shader's slot of copy `instance` of a shelf, along the tower's right and up, from its foot */
+/** the shader's slot of copy `instance` of a shelf, along the tower's right and up, from the block's bottom-left corner */
 export function orderSlot(shelf: OrderShelf, instance: number, out: [number, number] = [0, 0]): [number, number] {
     const row = Math.floor((instance + 0.5) / shelf.columns);
     const col = instance - row * shelf.columns;
@@ -167,6 +169,8 @@ export interface OrderTowerPorts {
     phase(): number,
     camera(): OrderCamera,
     scene(): OrderScene,
+    /** the loop the user chose (Cycle: all three) */
+    kind(): MotionLoopKind,
     /** the render objects that can move, once each; allocates nothing */
     forEachPart(visit: (part: OrderPart) => void): void,
     /** asks for a draw: the layout is written after the frame, and a held amplitude would not draw again */
@@ -185,7 +189,7 @@ const tmpDir = Vec3();
 
 /**
  * The loop's basis for the camera `cam` and the scene `scene`, written into `basis`: right and up of the view, the
- * scene's centre and radius, the tower's foot on the gravity floor, to the right of the scene's sphere
+ * scene's centre and radius, the tower block's bottom-left corner beside the scene's sphere, centred on its height
  */
 export function placeOrderTower(cam: OrderCamera, scene: OrderScene, basis: OrderBasis, towerHeight = 0) {
     Vec3.sub(tmpDir, cam.target, cam.position);
@@ -235,18 +239,20 @@ const tmpTowerC = Vec3();
 
 /**
  * The one sphere that holds everything any loop can reach, for the camera's near/far and fog (computed when the layout is
- * made, not per frame): the scene's sphere, the tower block (`width` x `height` along right and up from its foot, with
+ * made, not per frame): the scene's sphere, the tower block (`width` x `height` along right and up from the block's bottom-left corner, with
  * the arc toward the camera), the vortex (a part at most R from the axis grows to 1.5 R and lifts 0.4 R) and gravity
  * (parts down to the floor 1.2 R below the centre), each grown by the largest part radius `rmax` (a part is its centre
  * and its extent). `out` = xyz, radius.
  */
-export function loopReach(basis: OrderBasis, scene: OrderScene, width: number, height: number, rmax: number, out: Vec4) {
+export function loopReach(basis: OrderBasis, scene: OrderScene, width: number, height: number, rmax: number, out: Vec4, kind: MotionLoopKind = 'cycle') {
     const R = Math.max(scene.radius, 1e-6);
     // vortex and gravity are about the scene's centre
     const vortex = Math.hypot((1 + LoopVortexExpand) * R, R + LoopVortexLift * R) + rmax;
     const gravity = Math.hypot(R, LoopFloor * R) + rmax;
-    const around = Math.max(R, vortex, gravity);
-    if (!(width > 0 && height > 0)) return Vec4.set(out, scene.center[0], scene.center[1], scene.center[2], around);
+    // only what the chosen loop reaches (Cycle and Off: all three)
+    const all = kind === 'cycle' || kind === 'off' || kind === 'tower';
+    const around = Math.max(R, kind === 'vortex' || all ? vortex : 0, kind === 'gravity' || all ? gravity : 0);
+    if (!(width > 0 && height > 0) || !(kind === 'tower' || kind === 'cycle' || kind === 'off')) return Vec4.set(out, scene.center[0], scene.center[1], scene.center[2], around);
     Vec3.scaleAndAdd(tmpTowerC, basis.origin, basis.right, width / 2);
     Vec3.scaleAndAdd(tmpTowerC, tmpTowerC, basis.up, height / 2);
     return mergeSpheres(out, scene.center, around, tmpTowerC, Math.hypot(width / 2, height / 2) + basis.arc + rmax);
@@ -269,6 +275,8 @@ export class OrderTower {
     private readonly reach = Vec4();
     /** the radius of the sphere the camera was last framed on: it is framed again only when the reach has grown by a quarter */
     private framedRadius = 0;
+    private sceneRadius = 0;
+    private readonly sceneCenter = Vec3();
     private aspect = 1.5;
     private size = { width: 0, height: 0, rmax: 0 };
     private readonly visitStale = (part: OrderPart) => {
@@ -335,6 +343,12 @@ export class OrderTower {
         if (this.stale) this.shelve(true);
     }
 
+    /** the reach of the loop that was chosen, for the camera's clipping and fog */
+    private reachNow(scene: OrderScene) {
+        loopReach(this.ports.basis, scene, this.size.width, this.size.height, this.size.rmax, this.reach, this.ports.kind());
+        this.ports.setReach(this.reach);
+    }
+
     /** the loop for the camera and the scene as they are now: where it stands, then every part's slot */
     private depart() {
         const camera = this.ports.camera(), scene = this.ports.scene();
@@ -344,8 +358,13 @@ export class OrderTower {
         this.departing = false;
         placeOrderTower(camera, scene, this.ports.basis, this.size.height);
         // the camera's near/far and fog hold one sphere for every loop, so they do not change during a round
-        loopReach(this.ports.basis, scene, this.size.width, this.size.height, this.size.rmax, this.reach);
-        this.ports.setReach(this.reach);
+        this.reachNow(scene);
+        // the scene changed (another structure): the camera and the controls were reset with it, frame again
+        if (Math.abs(scene.radius - this.sceneRadius) > 0.01 * this.sceneRadius || Vec3.distance(scene.center, this.sceneCenter) > 0.01 * this.sceneRadius) {
+            this.framedRadius = 0;
+            this.sceneRadius = scene.radius;
+            Vec3.copy(this.sceneCenter, scene.center);
+        }
         // the parts keep their size, so the tower and the vortex can be several times the scene: frame the camera on what the
         // loop reaches when parts first appear and when the reach has grown by a quarter (a bigger scene), never otherwise
         if (this.size.width > 0 && this.reach[3] > this.framedRadius * 1.25) {
@@ -377,6 +396,7 @@ export class OrderTower {
         if (readAgain && span !== this.ports.basis.rankSpan) this.ports.basis.version++;
         this.ports.basis.rankSpan = span;
         this.ports.forEachPart(this.visitWrite);
+        if (readAgain) this.reachNow(this.ports.scene());
         // the groups hold units and models: not between departures
         this.shelfOfGroup.clear();
         this.ports.requestDraw();

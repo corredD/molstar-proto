@@ -23,6 +23,7 @@ export function createOrderTowerPorts(plugin: PluginContext): OrderTowerPorts {
     const part: OrderPart = { values: undefined as unknown as OrderPart['values'], instanceCount: 0, group: undefined as unknown as object, pivot: Vec3(), radius: 0 };
     const camera: { -readonly [K in keyof OrderCamera]: OrderCamera[K] } = { position: Vec3(), target: Vec3(), up: Vec3(), aspect: 1 };
     const scene: { -readonly [K in keyof OrderScene]: OrderScene[K] } = { center: Vec3(), radius: 1 };
+    let savedMaxDistance: number | undefined;
     return {
         drive: () => audio.loopClock.amplitude,
         phase: () => audio.loopClock.phase,
@@ -41,10 +42,16 @@ export function createOrderTowerPorts(plugin: PluginContext): OrderTowerPorts {
             scene.radius = sphere.radius;
             return scene;
         },
+        kind: () => audio.state.motionLoop.value.kind,
         setReach: reach => {
             const c = plugin.canvas3d?.camera;
             if (!c) return;
             Vec4.copy(c.clipSphere, reach);
+            // the loop is off: the controls' distance limit goes back to what the camera reset set
+            if (!(reach[3] > 0) && savedMaxDistance !== undefined) {
+                plugin.canvas3d!.setProps({ trackball: { maxDistance: savedMaxDistance } });
+                savedMaxDistance = undefined;
+            }
         },
         frame: (center, radius) => {
             // the whole sphere in view, in both directions of the viewport, from where the camera looks now
@@ -58,7 +65,10 @@ export function createOrderTowerPorts(plugin: PluginContext): OrderTowerPorts {
             Vec3.setMagnitude(dir, dir, distance);
             // the controls keep the camera within 10 x the scene's radius of it (a reset sets that): the tower may be farther
             const canvas3d = plugin.canvas3d!;
-            if (canvas3d.props.trackball.maxDistance < 1.1 * distance) canvas3d.setProps({ trackball: { maxDistance: 1.1 * distance } });
+            if (canvas3d.props.trackball.maxDistance < 1.1 * distance) {
+                savedMaxDistance ??= canvas3d.props.trackball.maxDistance;
+                canvas3d.setProps({ trackball: { maxDistance: 1.1 * distance } });
+            }
             cam.setState({ target: Vec3.clone(center), position: Vec3.add(Vec3(), center, dir), radius }, 600);
         },
         requestDraw: () => plugin.canvas3d?.requestDraw(),

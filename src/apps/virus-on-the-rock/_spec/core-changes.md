@@ -77,7 +77,7 @@ manager has no audio and no Who.
 - **`camera.ts` `clipSphere`** (motion loop, 2026-12-01; own commit): a fixed sphere (xyz, radius; radius 0 = none) that `updateClip`
   keeps inside the clipping radius, the far plane and the fog: `radius` and `radiusMax` are raised to `|target - center| + radius`.
   The VotR app sets it once per layout to the sphere every loop can reach (scene, tower block, vortex, gravity floor), so
-  near, far and fog depend on the camera only, never on the loop's phase, and nothing is clipped at any phase. *votr only*.
+  near, far and fog depend on the camera only, never on the loop's phase, and nothing is clipped at any phase. With a sphere set, near is at least `far x 1e-4` (a camera inside the sphere would get 0 and an uninvertible projection); close-up atoms nearer than that are clipped while a loop runs. *votr only*.
 - **Motion loop** (order-tower rework, 2026-12-01; commits `core: the motion loop ...`, no app hunks; app side in
   `order-tower.ts`, `order-tower-ports.ts`, the Motion loop controls in `ui/cards/motion-targets.tsx`). A closed loop on
   every instance (tower, vortex, gravity) that the other routes distort; the first version (a mix to a scaled tower)
