@@ -125,6 +125,7 @@ or text). CPU channels run in the app after each draw, so they exist only in Vot
 | Whole object | Slow rotation and drift of the object; Spectral scales X/Y/Z by bass/mids/treble | Partial | to be rigid about the structure's centre (D10); today each instance turns about its own centre |
 | Illumination | Emissive glow, 0.35 per unit of drive | Partial | no cap (drive 40 = 14 × the colour); not in lines and points; missing from traced light and bloom (read in code, not run) |
 | Colors: spectrum | Hue turns up to one turn (saturates at drive 4), varied per 20 Å cell | Partial | cells fixed in world space flicker as geometry moves; volumes one hue per ray |
+| Colors: theme (on events) | Cycle: the next theme of a list on each rising edge of the route (0.5 after under 0.25); Pick: the level picks the theme (0.15-step margin); at least 3 s apart (0.5-10 s), none while one applies; the original comes back when the route or the sound stops | Tested | `theme-cycle.ts`, `app.tsx › applyColorTheme`, `_spec/theme-cycle.spec.ts`; swap in chunks of 16 representations, 0.2-0.6 s in all, a 50-120 ms frame gap on Machinery of Life; 15-30 ms on 6CGV), 15-40 ms on 6CGV |
 | Opacity (fade) | alpha = max(0.15, 1 − 0.4 × drive) | Built | `cpu-channels.ts › opacityFactor`, `CpuChannels.updateOpacity` |
 | Camera zoom | FOV narrows 8 % per unit, at most 30 % | Built | `cpu-channels.ts › cameraZoomFov`, `CpuChannels.updateCameraZoom` |
 | Camera spin | 0.5 rad/s per unit about the view's up axis | Built | |

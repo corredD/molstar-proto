@@ -218,7 +218,7 @@ const ShortSources: Record<string, string> = {
 const ShortTargets: Partial<Record<AudioRouteTarget, string>> = {
     symAxis: 'Axes', wiggle: 'Atoms', illumination: 'Light', instanceWave: 'Wave',
     instanceRandom: 'Instances', instanceAxis: 'Axis', instanceNormal: 'Normal', object: 'Object',
-    colorSpectrum: 'Hue', cameraZoom: 'Zoom', cameraSpin: 'Spin', cameraRock: 'Rock',
+    colorSpectrum: 'Hue', colorTheme: 'Theme', cameraZoom: 'Zoom', cameraSpin: 'Spin', cameraRock: 'Rock',
 };
 
 export function shortSourceLabel(source: string): string {

@@ -1,0 +1,35 @@
+import { createRequire } from 'module';
+const { chromium } = createRequire(import.meta.url)('/Users/ludovicautin/meso-dev-lanes/planar-lens/node_modules/.pnpm/playwright@1.63.0/node_modules/playwright/index.js');
+const browser = await chromium.launch({ headless: true, args: ['--use-angle=metal', '--autoplay-policy=no-user-gesture-required', '--disable-renderer-backgrounding', '--disable-background-timer-throttling'] });
+const page = await browser.newPage({ viewport: { width: 1600, height: 1000 } });
+page.on('pageerror', e => console.log('PAGEERROR', e.message));
+page.on('console', m => { if (m.type() === 'error') console.log('CONSOLE', m.text().slice(0, 200)); });
+await page.goto(`http://localhost:${process.argv[2]}/build/virus-on-the-rock/`);
+await page.waitForFunction(() => !!window.__vorProbe, null, { timeout: 90000 });
+await page.waitForFunction(() => (window.__vorProbe.viewer.plugin.canvas3d?.getRenderObjects().length ?? 0) > 10, null, { timeout: 180000 });
+await page.waitForTimeout(8000);
+const mode = process.argv[3] || 'cycle'; const src = process.argv[4] || 'amplitude', rmode = process.argv[5] || (mode === 'cycle' ? 'onset' : 'level'), gain = parseFloat(process.argv[6] || (mode === 'cycle' ? '6' : '1.5')), rel = parseFloat(process.argv[7] || '150'), minMs = parseFloat(process.argv[8] || '2000');
+const names = () => page.evaluate(() => { const s = new Set(); window.__vorProbe.viewer.plugin.state.data.cells.forEach(c => { const n = c.transform.params?.colorTheme?.name; if (n && c.transform.transformer.id.includes('representation-3d')) s.add(n); }); return [...s].join('+'); });
+console.log('start theme', await names());
+await page.evaluate(async ({ mode, src, rmode, gain, rel, minMs }) => {
+  const a = window.__vorProbe, m = a.viewer.plugin.managers.audioReactive;
+  window.__applied = []; const orig = a.applyColorTheme.bind(a); a.applyColorTheme = async (t) => { window.__applied.push(`${(performance.now()/1000).toFixed(1)} ${t} drive ${m.drives.colorTheme.toFixed(2)}`); return orig(t); };
+  a.setThemeRoute({ mode, minIntervalMs: minMs });
+  m.setRoutes([{ ...m.state.routes.value[0], id: 9001, enabled: true, source: src, mode: rmode, curve: 'linear', target: 'colorTheme', gain, floor: 0, releaseMs: rel, attackMs: 0, threshold: 0, standIn: false, affect: { level: 'all' } }]);
+  await a.loadAudioUrl('examples/angine.mp3', 'angine'); await m.play();
+}, { mode, src, rmode, gain, rel, minMs });
+const t0 = Date.now(); let last = ''; const log = [];
+await page.evaluate(() => { window.__gaps = []; let l = performance.now(); const f = () => { const t = performance.now(); window.__gaps.push(t - l); l = t; requestAnimationFrame(f); }; requestAnimationFrame(f); });
+while (Date.now() - t0 < 45000) { const n = await names(); if (n !== last) { log.push(`${((Date.now() - t0) / 1000).toFixed(1)}s ${n}`); last = n; } await page.waitForTimeout(150); }
+console.log(log.join('\n')); console.log('applied:', (await page.evaluate(() => window.__applied)).join(' | '));
+console.log(await page.evaluate(() => { const g = window.__gaps.slice().sort((a, b) => a - b); return `rAF gaps: n ${g.length} p50 ${g[g.length >> 1].toFixed(1)} p95 ${g[Math.floor(g.length * .95)].toFixed(1)} max ${g[g.length - 1].toFixed(0)}`; }));
+// not reverted by representation mode + clip changes
+await page.evaluate(async () => { const a = window.__vorProbe; await a.setClipPlane({ enabled: true }); });
+console.log('after clip change', await names());
+await page.evaluate(async () => { const a = window.__vorProbe; await a.setRepresentationMode('blob-surface'); await a.setRepresentationMode('spacefill'); });
+console.log('after mode swap', await names());
+// pause -> restore
+await page.evaluate(async () => { await window.__vorProbe.viewer.plugin.managers.audioReactive.pause(); });
+await page.waitForTimeout(3000);
+console.log('after pause', await names());
+await browser.close();

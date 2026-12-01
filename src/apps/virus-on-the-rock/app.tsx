@@ -43,6 +43,9 @@ import { createOrderTowerPorts } from './order-tower-ports';
 import { createCanvas3DChannelTarget } from './canvas3d-channel-target';
 import { patchIfChanged } from './state-patch';
 import { AudioUrlPresets, DefaultAudioFallbackLabel, DefaultAudioFallbackUrl, DefaultAudioLabel, DefaultAudioSync, DefaultAudioUrl, DefaultEffectKnobs, DefaultPdbId, DefaultPresetName, DefaultRoutingDrafts, DefaultRoutingName, FrameRadiusPadding, LargeStructureElementThreshold, LargeStructureLodLevels, MesoscaleExample, MesoscaleExamples, NearClipAfterCameraReset, RepresentationMode, getBlobSurfaceTypeParams, getDefaultMultiScaleOcclusionProps, getPetworldGroups, getSpacefillTypeParams } from './catalog';
+import { ThemeCycle, type ThemeRouteSettings } from './theme-cycle';
+import { commitInChunks, StructureSyncGate, ThemeSwapChunk } from './theme-commit';
+import { createStructureColorThemeParams } from '../../mol-plugin-state/helpers/structure-representation-params';
 import { getClipPlaneProps, sameClip, type ClipPlane } from './clip-plane';
 import { AxisCycleTarget, LoadedEntry, VirusOnTheRockState, createInitialState, getAssemblyOrderFromCycleTarget, getAxisAnimationPatch, getAxisOptions, getDefaultCycleTargets, getEnabledCycleOptions, getLocalAxisFromCycleTarget, getMotionTargetState, getPresetAnimationPatch, isLocalCycleTarget, sanitizeCycleTargets } from './state';
 import { createRouteMotionsFollower } from './route-motions';
@@ -90,6 +93,8 @@ async function resolveAudioUrl(url: string) {
     throw new Error('Playlist did not contain a playable audio URL.');
 }
 
+type ThemeJob = { ref: string, colorTheme: unknown };
+
 export class VirusOnTheRockApp {
     readonly state: BehaviorSubject<VirusOnTheRockState>;
 
@@ -106,6 +111,14 @@ export class VirusOnTheRockApp {
     private beatCycleIndex = 0;
     /** the channels run on the CPU after each draw */
     private readonly channels: CpuChannels;
+    /** the colour theme route: changes the theme on the rising edge of its drive */
+    private readonly themeCycle: ThemeCycle;
+    /** whether an enabled route targets the colour theme */
+    private themeRouteOn = false;
+    /** the structure sync on a hierarchy change, held during a theme swap (its commits change no structure) */
+    private readonly syncGate: StructureSyncGate;
+    /** each representation's colour theme before the route first changed it, to give back when it stops */
+    private readonly themeBaseline = new Map<string, unknown>();
     private lastRandomPdbId: string | undefined;
     private songFeedMs = 0;
 
@@ -127,6 +140,19 @@ export class VirusOnTheRockApp {
             target: channelTarget,
             bars: () => audioReactive.tempoValues.bars,
         });
+        this.syncGate = new StructureSyncGate(
+            () => this.viewer.plugin.managers.structure.hierarchy.current.structures.map(s => `${s.cell.transform.ref}:${s.cell.transform.version}:${s.components.map(c => c.representations.length).join('.')}`).join(),
+            () => { void this.syncSelectedStructure(); });
+        this.themeCycle = new ThemeCycle({
+            active: () => this.themeRouteOn && !!audioReactive.state.status.value?.heardPlaying,
+            drive: () => audioReactive.drives.colorTheme,
+            mode: () => this.state.value.themeRoute.mode,
+            themes: () => this.state.value.themeRoute.themes,
+            minIntervalMs: () => this.state.value.themeRoute.minIntervalMs,
+            now: () => performance.now(),
+            apply: theme => this.applyColorTheme(theme),
+            restore: () => this.restoreColorTheme(),
+        });
 
         this.viewer.plugin.managers.dragAndDrop.addHandler('virus-on-the-rock', async (files) => {
             const audioFiles = files.filter(isAudioFile);
@@ -143,7 +169,7 @@ export class VirusOnTheRockApp {
         });
 
         this.subscriptions.add(this.viewer.plugin.managers.structure.hierarchy.behaviors.selection.subscribe(() => {
-            if (!this.syncSuspended) void this.syncSelectedStructure();
+            if (!this.syncSuspended) this.syncGate.request();
         }));
         this.subscriptions.add(this.viewer.plugin.managers.audioReactive.state.status.subscribe(status => {
             void this.updateAxisCycle(status);
@@ -160,6 +186,8 @@ export class VirusOnTheRockApp {
                     audioPlaying: status.playing,
                 });
             }
+            // a paused scene draws nothing, so the theme route learns of a stop here
+            this.themeCycle.update();
         }));
         // a route that needs a motion that is off turns it on, when the route is added, enabled or retargeted
         const routeAudio = this.viewer.plugin.managers.audioReactive;
@@ -171,7 +199,11 @@ export class VirusOnTheRockApp {
                 });
             },
         });
-        this.subscriptions.add(routeAudio.state.routes.subscribe(routes => followRoutes(routes)));
+        this.subscriptions.add(routeAudio.state.routes.subscribe(routes => {
+            followRoutes(routes);
+            this.themeRouteOn = routes.some(r => r.enabled && r.target === 'colorTheme');
+            this.themeCycle.update();
+        }));
         this.subscriptions.add(this.viewer.plugin.managers.audioReactive.state.params.subscribe(values => {
             this.patchState({
                 wiggleEffectScale: values.wiggleEffectScale,
@@ -187,6 +219,7 @@ export class VirusOnTheRockApp {
         this.subscriptions.add(
             this.viewer.plugin.canvas3d!.didDraw.subscribe(() => {
                 this.channels.update();
+                this.themeCycle.update();
                 orderTower.update();
             })
         );
@@ -545,6 +578,8 @@ export class VirusOnTheRockApp {
         }
         await update.commit();
         this.styledStructureVersions.set(ref, version);
+        // the preset gave this structure its own theme: the route's theme goes on it at the next tick
+        this.themeCycle.invalidate();
     }
 
     // Applies the current animation options to every representation cell in the scene
@@ -1114,6 +1149,94 @@ export class VirusOnTheRockApp {
             });
         }
         await update.commit();
+    }
+
+    /** the colour theme route's settings (mode, themes, interval) */
+    setThemeRoute(patch: Partial<ThemeRouteSettings>) {
+        this.patchState({ themeRoute: { ...this.state.value.themeRoute, ...patch } });
+    }
+
+    /**
+     * Every representation's colour theme to `theme`, in one commit (no undo step: a song makes hundreds). Not the
+     * component manager's updateRepresentationsTheme, which commits with canUndo; the same theme params builder.
+     * Nothing else writes colorTheme (the manager's updateReprParams writes type params only), so the next
+     * setRepresentationMode keeps it
+     */
+    private async applyColorTheme(theme: string): Promise<boolean> {
+        if (this.themeBusy()) return false;
+        const plugin = this.viewer.plugin;
+        const jobs: ThemeJob[] = [];
+        for (const structure of plugin.managers.structure.hierarchy.current.structures) {
+            for (const component of structure.components) {
+                for (const repr of component.representations) {
+                    const ref = repr.cell.transform.ref;
+                    const params = repr.cell.transform.params as any;
+                    if (!params?.colorTheme) continue;
+                    if (!this.themeBaseline.has(ref)) this.themeBaseline.set(ref, params.colorTheme);
+                    if (params.colorTheme.name === theme) continue;
+                    jobs.push({ ref, colorTheme: createStructureColorThemeParams(plugin, structure.cell.obj?.data, params.type?.name, theme) });
+                }
+            }
+        }
+        return this.commitColorThemes(jobs);
+    }
+
+    /** every representation the route changed back to the theme it had (the route stopped, or the song did) */
+    private async restoreColorTheme(): Promise<boolean> {
+        if (this.themeBusy()) return false;
+        const plugin = this.viewer.plugin;
+        const jobs: ThemeJob[] = [];
+        /** the refs that are restored once the commit lands, gone, or already as they were; a representation not ok stays */
+        const settled: string[] = [];
+        for (const [ref, colorTheme] of this.themeBaseline) {
+            const cell = plugin.state.data.cells.get(ref);
+            if (!cell) { settled.push(ref); continue; } // the representation is gone
+            if (cell.status !== 'ok') continue; // kept, restored once it is
+            settled.push(ref);
+            if ((cell.transform.params as any)?.colorTheme?.name === (colorTheme as any).name) continue;
+            jobs.push({ ref, colorTheme });
+        }
+        const done = await this.commitColorThemes(jobs);
+        if (done) for (const ref of settled) this.themeBaseline.delete(ref);
+        return done;
+    }
+
+    /**
+     * Not while a load runs, nor while another commit does: the builder reads the tree as it is now, and a commit queued behind
+     * an older one would write that older tree back over the other's edits (a clip change lost)
+     */
+    private themeBusy() {
+        return this.syncSuspended || this.viewer.plugin.state.data.behaviors.isUpdating.value;
+    }
+
+    /**
+     * The colour themes in commits of ThemeSwapChunk representations, a frame apart (`commitInChunks`), the structure sync held
+     * meanwhile: each commit fires the hierarchy event, and 14 full syncs a swap (representation mode, symmetry, scene sphere)
+     * were what made chunks no shorter than one commit (progress file, 2026-12-01). Returns false if a chunk failed
+     */
+    private async commitColorThemes(jobs: ThemeJob[]): Promise<boolean> {
+        if (jobs.length === 0) return true;
+        const plugin = this.viewer.plugin;
+        const release = this.syncGate.hold();
+        try {
+            return await commitInChunks(jobs, ThemeSwapChunk, {
+                commit: async chunk => {
+                    const update = plugin.state.data.build();
+                    let any = false;
+                    // a representation removed since the jobs were made (a load, the Mol* panel) is not there to change
+                    for (const job of chunk) if (plugin.state.data.cells.has(job.ref)) { update.to(job.ref).update((old: any) => { old.colorTheme = job.colorTheme; }); any = true; }
+                    if (any) await update.commit();
+                },
+                // a hidden tab never calls requestAnimationFrame back: the timer lets the swap finish
+                nextFrame: () => new Promise<void>(resolve => { const t = setTimeout(resolve, 100); requestAnimationFrame(() => { clearTimeout(t); resolve(); }); }),
+                busy: () => this.themeBusy(),
+            });
+        } catch (error) {
+            plugin.log.error(`Failed to change the colour theme: ${error}`);
+            return false;
+        } finally {
+            release();
+        }
     }
 
     /** the scene's bounding sphere from the structures themselves (the canvas's can lag a load by a frame) */

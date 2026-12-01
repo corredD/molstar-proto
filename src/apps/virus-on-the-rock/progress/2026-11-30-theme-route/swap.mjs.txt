@@ -1,0 +1,34 @@
+// theme swap timing. usage: node swap.mjs <port>
+import { createRequire } from 'module';
+const { chromium } = createRequire(import.meta.url)('/Users/ludovicautin/meso-dev-lanes/planar-lens/node_modules/.pnpm/playwright@1.63.0/node_modules/playwright/index.js');
+const browser = await chromium.launch({ headless: true, args: ['--use-angle=metal', '--autoplay-policy=no-user-gesture-required', '--disable-renderer-backgrounding', '--disable-background-timer-throttling'] });
+const page = await browser.newPage({ viewport: { width: 1600, height: 1000 } });
+page.on('pageerror', e => console.log('PAGEERROR', e.message));
+await page.goto(`http://localhost:${process.argv[2]}/build/virus-on-the-rock/`);
+await page.waitForFunction(() => !!window.__vorProbe, null, { timeout: 90000 });
+await page.waitForFunction(() => (window.__vorProbe.viewer.plugin.canvas3d?.getRenderObjects().length ?? 0) > 10, null, { timeout: 180000 });
+await page.waitForTimeout(8000);
+const swaps = (label, themes) => page.evaluate(async ({ label, themes }) => {
+  const app = window.__vorProbe, c = app.viewer.plugin.canvas3d;
+  const out = [];
+  for (const theme of themes) {
+    await new Promise(r => setTimeout(r, 1500));
+    const iv = []; let last = performance.now(), run = true;
+    const raf = () => { const t = performance.now(); iv.push(t - last); last = t; if (run) requestAnimationFrame(raf); }; requestAnimationFrame(raf);
+    let drawn = 0; const t0 = performance.now(); let tDraw = 0; let tCommit = 0;
+    const sub = c.didDraw.subscribe(() => { if (!drawn && tCommit) { drawn = 1; tDraw = performance.now(); } });
+    await app.applyColorTheme(theme); tCommit = performance.now();
+    await new Promise(r => setTimeout(r, 800)); run = false; sub.unsubscribe();
+    const worst = Math.max(...iv);
+    out.push(`${theme}: call->commit ${(tCommit - t0).toFixed(0)} ms, ->next draw ${(tDraw ? tDraw - t0 : -1).toFixed(0)} ms, worst rAF gap ${worst.toFixed(0)} ms`);
+  }
+  return `${label} (${c.getRenderObjects().length} render objects)\n  ` + out.join('\n  ');
+}, { label, themes });
+const seq = ['chain-id', 'entity-id', 'chain-id', 'entity-id', 'hydrophobicity', 'illustrative', 'secondary-structure', 'sequence-id', 'model-index'];
+if (process.argv[3] !== 'pdb') { console.log(await swaps('Machinery of Life, paused', seq.slice(0,2))); await browser.close(); process.exit(0); }
+await page.evaluate(async () => { await window.__vorProbe.loadPdb('6cgv', true); });
+await page.waitForFunction(() => window.__vorProbe.viewer.plugin.managers.structure.hierarchy.current.structures.some(s => s.components.length > 0), null, { timeout: 60000 });
+await page.waitForTimeout(4000);
+console.log(await page.evaluate(() => { const p = window.__vorProbe.viewer.plugin; const h = p.managers.structure.hierarchy.current; return JSON.stringify({ structures: h.structures.length, comps: h.structures.map(s => s.components.map(c => c.representations.map(r => [r.cell.transform.params?.colorTheme?.name, r.cell.status, r.cell.transform.params?.type?.name]))), sync: window.__vorProbe.syncSuspended }); }));
+console.log(await swaps('6CGV, paused', seq));
+await browser.close();

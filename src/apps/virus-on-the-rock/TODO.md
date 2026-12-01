@@ -9,11 +9,6 @@ itself is still open there: Ludo reorders this list).
 
 <!-- - **Title** (Dn): what I want to see. Check: what I do in the app and what I expect. -->
 
-- **Colour theme route** (Ludo, 2026-11-30): beside the hue spectrum, a route that changes the Mol\* colour theme:
-  cycle through themes, or pick the theme from the audio level. Theme changes are a colour rebuild, so they fire on
-  events (a hit, a section rise, every N bars), rate limited, never per frame. v1: a discrete swap; measure one swap
-  first (6CGV, the Machinery of Life scene). v2 (later): two themes preloaded, the new one sweeps across the structure
-  like the instance wave. Check: pick the route, play a song, the theme changes on the hits or the sections, no stall.
 
 ### Overnight 2026-11-27
 
