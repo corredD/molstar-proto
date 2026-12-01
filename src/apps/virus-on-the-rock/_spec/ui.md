@@ -96,6 +96,8 @@ clips; they stay in the shared list). **Mismatch**: Stem Drift's description say
 - Beat Threshold 0–2, 0.01, 1.1. **Mismatch**: the manager's range is 0.5–4, and the beat cycle no longer reads it.
 - Atom Wiggle 0–16 (1), Instance Beat 0–200 (1), Whole Object 0–32 (1), Axis Amplitude 0–200 (15).
 
+- **Motion Targets, Motion loop** (2026-12-01): chips Off / Tower / Vortex / Gravity; with a loop: chips Continuous / On rise, sliders Loop period (s, 2-30) and Loop strength (0-1), a note that a locked tempo rounds the period to bars. The route target `Motion loop` drives it.
+
 **Clip Reactivity.** Off / On, Scale 0–4 (1). Nothing to act on until a clip object exists and a route targets it; the
 app cannot add one.
 
@@ -118,5 +120,3 @@ Structure ("ENTRYID | label"), Audio, Playback (Playing / Stopped), Preset, Axis
 - Two stacked JSDoc blocks above `MesoscaleExample`; misplaced ones above `chooseRepresentationMode` and
   `RepresentationMode`; `ensureSpacefillRepresentation` applies the mesoscale preset.
 
-
-- **Motion Targets, Motion loop** (2026-12-01): chips Off / Tower / Vortex / Gravity; with a loop: chips Continuous / On rise, sliders Loop period (s, 2-30) and Loop strength (0-1), a note that a locked tempo rounds the period to bars. The route target `Motion loop` drives it.

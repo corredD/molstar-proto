@@ -242,14 +242,16 @@ describe('the motion loop (the shader\'s math, mirrored)', () => {
     });
 
     it('is added to what the other routes did, not instead of it: a shake of the transform survives the flight', () => {
-        for (const kind of [1, 3] as const) {
+        for (const kind of [1, 2, 3] as const) {
             const w = world(kind);
             const h = home();
             const shaken = clone(h);
             Vec3.add(shaken.p, shaken.p, Vec3.create(3, -2, 5));
             const phase = 0.5 / (1 + LoopStagger);
             const a = applyLoop(w, h, h, phase, 0).p, b = applyLoop(w, shaken, h, phase, 0).p;
-            expect(Vec3.distance(b, Vec3.add(Vec3(), a, Vec3.create(3, -2, 5)))).toBeLessThan(1e-9);
+            // the tower and the fall carry the shake as it is, the vortex swirls it with the part: never lost, never scaled
+            if (kind === 2) expect(Vec3.distance(b, a)).toBeCloseTo(Vec3.magnitude(Vec3.create(3, -2, 5)), 9);
+            else expect(Vec3.distance(b, Vec3.add(Vec3(), a, Vec3.create(3, -2, 5)))).toBeLessThan(1e-9);
         }
     });
 
@@ -261,6 +263,15 @@ describe('the motion loop (the shader\'s math, mirrored)', () => {
         expect(common_animation).toContain('return applyLoop(applyObjectTransform(applyTumble(transform, instanceIndex, uObjectId), instanceIndex, uObjectId), transform, instanceIndex);');
         // an object with no slot is untouched, and so is every object at rest
         expect(common_animation).toMatch(/if \(uOrderDrive <= LoopRest \|\| uOrderLayout\.x <= 0\.0\) return transform;/);
+        // the rotation about the axis, column by column (Rodrigues, column-major mat3): a transposed matrix turns the other way
+        expect(common_animation).toContain('cs + k.x * k.x * (1.0 - cs), k.y * k.x * (1.0 - cs) + k.z * sn, k.z * k.x * (1.0 - cs) - k.y * sn,');
+        expect(common_animation).toContain('k.x * k.y * (1.0 - cs) - k.z * sn, cs + k.y * k.y * (1.0 - cs), k.z * k.y * (1.0 - cs) + k.x * sn,');
+        expect(common_animation).toContain('k.x * k.z * (1.0 - cs) + k.y * sn, k.y * k.z * (1.0 - cs) - k.x * sn, cs + k.z * k.z * (1.0 - cs)');
+        // the part's pivot is part of the home position
+        expect(common_animation).toContain('home[3].xyz + mat3(home) * uOrderPivot.xyz');
+        // every constant is a float literal (GLSL ES does not convert an int)
+        for (const m of common_animation.matchAll(/#define Loop\w+ (\S+)/g)) expect(m[1]).toMatch(/^\d*\.?\d+(e-?\d+)?$/);
+        expect(common_animation).not.toMatch(/#define Loop\w+ \d+\n/);
         // no scaling: no scale of the matrix columns by a factor, no impostor radius factor
         expect(common_animation).not.toMatch(/\[[012]\]\.xyz \*= k;/);
         expect(common_animation).not.toContain('orderScale');
@@ -293,6 +304,20 @@ describe('order tower placement', () => {
         expect(Array.from(a.origin)).toEqual(Array.from(c.origin));
     });
 
+    it('a degenerate camera (up along the view, or standing on its target) still gives a unit, square basis', () => {
+        for (const cam of [
+            { position: Vec3.create(10, 0, 0), target: Vec3(), up: Vec3.create(1, 0, 0) },
+            { position: Vec3(), target: Vec3(), up: Vec3.create(0, 1, 0) },
+            { position: Vec3.create(0, 5, 0), target: Vec3(), up: Vec3.create(0, 1, 0) },
+        ]) {
+            const b = basis();
+            placeOrderTower(cam, scene(), b);
+            expect(Vec3.magnitude(b.right)).toBeCloseTo(1);
+            expect(Vec3.magnitude(b.up)).toBeCloseTo(1);
+            expect(Vec3.dot(b.right, b.up)).toBeCloseTo(0);
+        }
+    });
+
     it('follows a camera that has turned: right is its right whichever way it looks', () => {
         const cam = { ...camera(), position: Vec3.create(1000, 0, 0), up: Vec3.create(0, 1, 0) };
         const b = basis();
@@ -314,12 +339,13 @@ function fakeScene(groups: { count: number, radius: number, objects: number }[])
             parts.push({ values: makeValues(), instanceCount: g.count, group, pivot: Vec3.create(gi, 2 * gi, 3 * gi), radius: g.radius });
         }
     });
-    let drive = 0;
+    let drive = 0, phase = 0;
     let walks = 0, cameraReads = 0, draws = 0, radius = 300;
     const basis: OrderBasis = { version: 0, origin: Vec3(), arc: 0, right: Vec3(), up: Vec3(), rankSpan: 1, center: Vec3(), radius: 1 };
     const scratch: OrderPart = { values: undefined as any, instanceCount: 0, group: {}, pivot: Vec3(), radius: 0 };
     const ports: OrderTowerPorts = {
         drive: () => drive,
+        phase: () => phase,
         basis,
         requestDraw: () => { draws++; },
         camera: () => { cameraReads++; return { position: Vec3.create(0, 0, 1000), target: Vec3(), up: Vec3.create(0, 1, 0) }; },
@@ -329,8 +355,26 @@ function fakeScene(groups: { count: number, radius: number, objects: number }[])
             for (const p of parts) { Object.assign(scratch, p); visit(scratch); }
         },
     };
-    return { parts, ports, basis, setDrive: (d: number) => { drive = d; }, setRadius: (r: number) => { radius = r; }, counts: () => ({ walks, cameraReads }), draws: () => draws, makeValues };
+    return { parts, ports, basis, setDrive: (d: number) => { drive = d; }, setPhase: (p: number) => { phase = p; }, setRadius: (r: number) => { radius = r; }, counts: () => ({ walks, cameraReads }), draws: () => draws, makeValues };
 }
+
+describe('OrderTower, while the loop stays out', () => {
+    it('stands the loop again where it wraps (every part is home), from the scene and camera of that moment, and not before', () => {
+        const scene = fakeScene([{ count: 8, radius: 30, objects: 1 }]);
+        const tower = new OrderTower(scene.ports);
+        scene.setDrive(0.5);
+        scene.setPhase(0.1);
+        tower.update();
+        scene.setRadius(2000);
+        for (const p of [0.3, 0.6, 0.9]) { scene.setPhase(p); tower.update(); }
+        expect(scene.counts().cameraReads).toBe(1);
+        expect(scene.basis.radius).toBe(300);
+        scene.setPhase(0.02);
+        tower.update();
+        expect(scene.counts().cameraReads).toBe(2);
+        expect(scene.basis.radius).toBe(2000);
+    });
+});
 
 describe('OrderTower', () => {
     it('does nothing at rest: no walk, no camera read', () => {

@@ -24,6 +24,7 @@ export function createOrderTowerPorts(plugin: PluginContext): OrderTowerPorts {
     const scene: { -readonly [K in keyof OrderScene]: OrderScene[K] } = { center: Vec3(), radius: 1 };
     return {
         drive: () => audio.loopClock.amplitude,
+        phase: () => audio.loopClock.phase,
         basis: audio.orderBasis,
         camera: () => {
             const { state } = plugin.canvas3d!.camera;

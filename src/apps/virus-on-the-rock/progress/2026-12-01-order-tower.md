@@ -217,3 +217,8 @@ The camera is not moved: the tower stands beside the scene sphere on the gravity
 shows its large parts in a column at the right. Near/far come from the camera's focus; no part was clipped in the six
 mid-loop screenshots at the default framing. Zooming out to see the whole tower is the user's; a "frame the loop" button
 would be a one-line follow-up (Ludo's call).
+
+### Review (rework)
+
+`lane-reviewer` (Opus): 1 must-fix, 3 should-fix, 7 nits; `lane-skeptic`: must-fix down to a nit (trackball keeps up orthogonal; reachable only by a hand-set camera), N1 new (basis stale while a continuous loop stays out), loop settings not saved with routes up to should; strength-slider pop refuted. Fixed (one commit): degenerate camera basis (test), GLSL rotation columns and pivot pinned plus vortex "routes on top" (tests), clock switch mid-loop no longer snaps home (test), basis placed again where the phase wraps (test), `#define` constants as float literals (test), ui.md entry moved to Motion Targets.
+Left open: a kind swap mid-loop jumps parts (no crossfade); loop settings (kind, clock, strength) are not saved with a route list, so an old Parts tower list loads under the current loop settings (Ludo: save them with the list?); the LoopRest pop (about 1 px); a continuous loop with strength > 0 redraws every frame even where nothing is laid out; names `uOrderDrive` / `driveOrder` still carry the amplitude.

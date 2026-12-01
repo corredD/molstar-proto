@@ -7,6 +7,9 @@
 
 import { LoopBounceEnd, LoopBounceHeight, LoopFallEnd, LoopFloor, LoopHoldIn, LoopHoldOut, LoopRest, LoopRestEnd, LoopStagger, LoopVortexCore, LoopVortexExpand, LoopVortexLift, LoopVortexTurns } from '../../../mol-geo/geometry/motion-loop';
 
+/** a GLSL ES float literal: a whole number needs its point */
+const f = (v: number) => Number.isInteger(v) ? v.toFixed(1) : String(v);
+
 export const common_animation = `
 uniform float uWiggleSpeed;
 uniform bool uAtomWiggleEnabled;
@@ -404,19 +407,19 @@ vec2 audioScopedLight(float instanceIndex, float groupId) {
 // size, and a part is home at phase 0 and at phase 1. The tower's slot comes from the instance index, the object's layout
 // and the tower's basis, so no instance data is uploaded. Under LoopRest the object is not touched. The constants are
 // motion-loop.ts's, so the TypeScript mirror (the tests) and this cannot drift
-#define LoopRest ${LoopRest}
-#define LoopStagger ${LoopStagger}
-#define LoopHoldIn ${LoopHoldIn}
-#define LoopHoldOut ${LoopHoldOut}
-#define LoopVortexTurns ${LoopVortexTurns}
-#define LoopVortexCore ${LoopVortexCore}
-#define LoopVortexExpand ${LoopVortexExpand}
-#define LoopVortexLift ${LoopVortexLift}
-#define LoopFloor ${LoopFloor}
-#define LoopFallEnd ${LoopFallEnd}
-#define LoopBounceEnd ${LoopBounceEnd}
-#define LoopRestEnd ${LoopRestEnd}
-#define LoopBounceHeight ${LoopBounceHeight}
+#define LoopRest ${f(LoopRest)}
+#define LoopStagger ${f(LoopStagger)}
+#define LoopHoldIn ${f(LoopHoldIn)}
+#define LoopHoldOut ${f(LoopHoldOut)}
+#define LoopVortexTurns ${f(LoopVortexTurns)}
+#define LoopVortexCore ${f(LoopVortexCore)}
+#define LoopVortexExpand ${f(LoopVortexExpand)}
+#define LoopVortexLift ${f(LoopVortexLift)}
+#define LoopFloor ${f(LoopFloor)}
+#define LoopFallEnd ${f(LoopFallEnd)}
+#define LoopBounceEnd ${f(LoopBounceEnd)}
+#define LoopRestEnd ${f(LoopRestEnd)}
+#define LoopBounceHeight ${f(LoopBounceHeight)}
 
 // the part's progress through the loop, 0 at home before it leaves and after it is back
 float loopProgress(float instanceIndex) {

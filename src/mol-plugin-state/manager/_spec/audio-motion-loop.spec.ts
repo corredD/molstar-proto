@@ -166,6 +166,18 @@ describe('the motion loop clock', () => {
         expect(clock.running).toBe(true);
     });
 
+    it('switching to On rise mid-loop finishes the round instead of snapping home', () => {
+        const clock = new MotionLoopClock();
+        let t = run(clock, settings({ strength: 1, periodS: 4 }), 0, 1.5);
+        expect(clock.phase).toBeGreaterThan(0.3);
+        const before = clock.amplitude;
+        t = run(clock, settings({ clock: 'rise', strength: 1, periodS: 4 }), 0, 1 / 60, t);
+        expect(clock.amplitude).toBe(before);
+        run(clock, settings({ clock: 'rise', strength: 1, periodS: 4 }), 0, 4, t);
+        expect(clock.phase).toBe(0);
+        expect(clock.amplitude).toBe(0);
+    });
+
     it('holds a phase for measurements, at the amplitude the settings and the drive give', () => {
         const clock = new MotionLoopClock();
         clock.hold = 0.4;

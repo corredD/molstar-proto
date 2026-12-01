@@ -127,6 +127,8 @@ export interface OrderScene {
 export interface OrderTowerPorts {
     /** the loop's amplitude now, 0-1 (0 at rest) */
     drive(): number,
+    /** the loop's phase, 0-1: it wraps back to 0 with every part home, where the tower may be placed again */
+    phase(): number,
     camera(): OrderCamera,
     scene(): OrderScene,
     /** the render objects that can move, once each; allocates nothing */
@@ -147,10 +149,17 @@ const tmpDir = Vec3();
  */
 export function placeOrderTower(cam: OrderCamera, scene: OrderScene, basis: OrderBasis) {
     Vec3.sub(tmpDir, cam.target, cam.position);
+    if (Vec3.magnitude(tmpDir) < 1e-9) Vec3.set(tmpDir, 0, 0, -1);
     Vec3.normalize(tmpDir, tmpDir);
     // right = direction x up, up = right x direction: a basis that is square whatever the camera's up is
     Vec3.cross(tmpRight, tmpDir, cam.up);
-    if (Vec3.magnitude(tmpRight) < 1e-9) Vec3.set(tmpRight, 1, 0, 0);
+    if (Vec3.magnitude(tmpRight) < 1e-9) {
+        // no view direction, or up along it: any axis that is not along the direction
+        const ax = Math.abs(tmpDir[0]), ay = Math.abs(tmpDir[1]), az = Math.abs(tmpDir[2]);
+        if (ax <= ay && ax <= az) Vec3.set(tmpUp, 1, 0, 0); else if (ay <= az) Vec3.set(tmpUp, 0, 1, 0); else Vec3.set(tmpUp, 0, 0, 1);
+        Vec3.cross(tmpRight, tmpDir, tmpUp);
+        if (Vec3.magnitude(tmpRight) < 1e-9) Vec3.set(tmpRight, 1, 0, 0);
+    }
     Vec3.normalize(tmpRight, tmpRight);
     Vec3.cross(tmpUp, tmpRight, tmpDir);
     Vec3.normalize(tmpUp, tmpUp);
@@ -176,6 +185,7 @@ export class OrderTower {
     /** the instance count each render object was laid out for */
     private readonly laidOut = new WeakMap<object, number>();
     private stale = false;
+    private lastPhase = 0;
     private readonly inputs: OrderShelfInput[] = [];
     private readonly shelfOfGroup = new Map<object, number>();
     private readonly shelves: OrderShelf[] = [];
@@ -216,6 +226,15 @@ export class OrderTower {
         }
         if (!this.out) {
             this.out = true;
+            this.lastPhase = this.ports.phase();
+            this.depart();
+            return;
+        }
+        // the loop came back round (every part is home): the scene or the camera may have changed, stand the loop again
+        const phase = this.ports.phase();
+        const wrapped = phase < this.lastPhase;
+        this.lastPhase = phase;
+        if (wrapped) {
             this.depart();
             return;
         }

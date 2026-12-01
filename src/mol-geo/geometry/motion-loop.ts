@@ -121,7 +121,8 @@ export class MotionLoopClock {
             }
             return;
         }
-        // on rise: one run per upward crossing of the drive
+        // on rise: one run per upward crossing of the drive; a loop switched to it mid-phase finishes its round (no snap home)
+        if (!this.running && this.phase > 0) this.running = true;
         if (!this.running) {
             if (drive < LoopRiseOff) this.armed = true;
             else if (this.armed && drive >= LoopRiseOn) { this.running = true; this.armed = false; this.phase = 0; }
