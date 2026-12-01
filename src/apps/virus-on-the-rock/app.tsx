@@ -1030,7 +1030,10 @@ export class VirusOnTheRockApp {
      */
     async applyAudioPreset(name: AudioReactivePresetName, routes: 'replace' | 'keep' = 'replace') {
         const preset = getAudioReactivePreset(name);
-        if (routes === 'replace') this.viewer.plugin.managers.audioReactive.setRoutes(getPresetRoutes(preset));
+        if (routes === 'replace') {
+            this.viewer.plugin.managers.audioReactive.setRoutes(getPresetRoutes(preset));
+            if (preset.loop) this.viewer.plugin.managers.audioReactive.setMotionLoop(preset.loop);
+        }
         const current = this.state.value;
         this.viewer.plugin.managers.audioReactive.setParams({
             ...preset.analysis,

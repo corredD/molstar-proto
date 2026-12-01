@@ -125,6 +125,8 @@ export const FeaturedPresetNames: readonly AudioReactivePresetName[] = [
     'club-pump',
     'phrase-tour',
     'parts-tower',
+    'parts-vortex',
+    'parts-gravity',
     'soft-focus',
     'spectral-garden',
     'full-spectrum',
