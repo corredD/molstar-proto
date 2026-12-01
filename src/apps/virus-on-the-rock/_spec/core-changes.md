@@ -288,3 +288,13 @@ Each its own commit, no app hunks; measurements in [progress/2026-11-30-perf-rev
 ## clip-plane (2026-11-30)
 
 - **`mol-gl/webgl/resources.ts`**: the program cache's delete callback receives the wrapped program, but the pending set held the unwrapped one, so a program destroyed before it finished compiling stayed pending, and `finalizePrograms` waited on it for every later frame: no frame was drawn again. The pending set now holds the wrapped program. Seen as 0 draws a second on Machinery of Life after a clip define changed, about 30 after the fix (headless Chromium, Metal); the GL jest suites are skipped here, so the evidence is that probe, not a red test. *Upstream bug as well* (same code in molstar master).
+
+## attract (2026-12-01)
+
+Each its own commit, no app hunks; see [progress/2026-12-01-attract.md](../progress/2026-12-01-attract.md). *votr only*.
+
+- **`mol-geo/geometry/motion-loop.ts`**: kind `attract` (shader id 4, fourth of Cycle), its constants, `round` on `MotionLoopClock`.
+- **`mol-geo/geometry/animation.ts`, `mol-gl/renderable/schema.ts`, `shader/chunks/common-animation.glsl.ts`**: per-object `uAttractBase`, global `uAttractDim`, global texture `tAttractState` (a sampler in every renderable's schema, a 1x1 placeholder while off), the shader branch that adds the part's offset.
+- **`mol-geo/geometry/attract.ts`, `mol-gl/attract-sim.ts`, `shader/attract.frag.ts`**: the reference step, the one-pass simulation over all parts (RGBA32F ping-pong, needs `colorBufferFloat`, else Attract is Off).
+- **`mol-gl/renderer.ts`, `mol-canvas3d/canvas3d.ts`, `mol-plugin/animation-loop.ts`**: `setAttractState`, one `AttractSim.update` per render, frame fields `loopRound`, `loopSpeed`, `attractWanted`.
+- **`mol-plugin-state/helpers/audio-reactive-presets.ts`**: Parts attract; Cycle description.

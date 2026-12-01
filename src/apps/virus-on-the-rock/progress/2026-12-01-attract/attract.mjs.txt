@@ -1,0 +1,40 @@
+// usage: node attract.mjs <port> <scene: meso|6cgv> <outdir|-> <kinds comma list, e.g. off,attract>
+// Frame times (headless Chromium, Metal, uncapped rAF with a camera nudge per frame, 5 s) and, with an outdir, screenshots
+// at several phases of one Attract round, captured live by the clock's phase (the sim cannot hold a phase).
+import { createRequire } from 'module';
+const pw = '/Users/ludovicautin/meso-dev-lanes/planar-lens/node_modules/.pnpm/playwright@1.63.0/node_modules/playwright/index.js';
+const { chromium } = createRequire(pw)(pw);
+const [port, scene, outdir, kindsArg] = process.argv.slice(2);
+const kinds = (kindsArg || 'off,attract').split(',');
+const browser = await chromium.launch({ headless: true, args: ['--use-angle=metal', '--autoplay-policy=no-user-gesture-required', '--disable-renderer-backgrounding', '--disable-background-timer-throttling', '--disable-gpu-vsync', '--disable-frame-rate-limit'] });
+const page = await browser.newPage({ viewport: { width: 1400, height: 900 } });
+page.on('console', m => { if (/error|warn.*shader|link|attract/i.test(m.text())) console.log('[page]', m.text().slice(0, 400)); });
+page.on('pageerror', e => console.log('[pageerror]', String(e).slice(0, 300)));
+await page.goto(`http://localhost:${port}/build/virus-on-the-rock/`);
+await page.waitForFunction(() => !!window.__vorProbe, null, { timeout: 90000 });
+await page.waitForFunction(() => (window.__vorProbe.viewer.plugin.canvas3d?.getRenderObjects().length ?? 0) > 10, null, { timeout: 240000 });
+if (scene === '6cgv') { await page.evaluate(async () => { await window.__vorProbe.loadPdb('6cgv', true); }); await page.waitForTimeout(8000); }
+await page.waitForTimeout(8000);
+const setLoop = kind => page.evaluate(kind => { const a = window.__vorProbe.viewer.plugin.managers.audioReactive; a.setRoutes([]); a.setMotionLoop({ kind, periodS: 8 }); }, kind);
+const frameStats = () => page.evaluate(async () => {
+  const c = window.__vorProbe.viewer.plugin.canvas3d; let draws = 0; const sub = c.didDraw.subscribe(() => draws++);
+  const iv = []; let last = performance.now(), run = true, k = 0; const raf = () => { const t = performance.now(); iv.push(t - last); last = t; const p = c.camera.state.position; c.camera.setState({ position: [p[0] + ((k++ & 1) ? 1e-3 : -1e-3), p[1], p[2]] }); if (run) requestAnimationFrame(raf); }; requestAnimationFrame(raf);
+  await new Promise(r => setTimeout(r, 5000)); run = false; sub.unsubscribe(); iv.sort((a, b) => a - b);
+  const q = p => iv[Math.min(iv.length - 1, Math.floor(p * iv.length))]; const mean = iv.reduce((a, b) => a + b, 0) / iv.length;
+  return `draws/s ${(draws / 5).toFixed(1)} mean ${mean.toFixed(2)}ms p50 ${q(.5).toFixed(2)} p95 ${q(.95).toFixed(2)}`;
+});
+for (const kind of kinds) {
+  await setLoop(kind);
+  if (kind !== 'off') await page.waitForFunction(k => window.__vorProbe.viewer.plugin.managers.audioReactive.loopClock.active === k, kind, { timeout: 30000 }).catch(() => console.log('wait failed', kind));
+  await page.waitForTimeout(1500);
+  console.log(`[${scene}] ${kind}: ${await frameStats()}`);
+  if (kind === 'attract' && outdir !== '-') {
+    for (const ph of [0.05, 0.15, 0.3, 0.5, 0.62, 0.72, 0.9]) {
+      await page.waitForFunction(p => { const c = window.__vorProbe.viewer.plugin.managers.audioReactive.loopClock; return c.active === 'attract' && c.phase >= p && c.phase < p + 0.1; }, ph, { timeout: 60000, polling: 20 }).catch(() => console.log('wait phase failed', ph));
+      await page.screenshot({ path: `${outdir}/${scene}-attract-${String(Math.round(ph * 100)).padStart(2, '0')}.png` });
+      const info = await page.evaluate(() => { const c = window.__vorProbe.viewer.plugin.managers.audioReactive.loopClock; return `round ${c.round} phase ${c.phase.toFixed(3)}`; });
+      console.log(`  shot ${ph}: ${info}`);
+    }
+  }
+}
+await browser.close();
