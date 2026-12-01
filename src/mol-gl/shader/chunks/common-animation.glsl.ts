@@ -464,7 +464,7 @@ mat4 applyLoop(mat4 transform, mat4 home, float instanceIndex) {
         float row = floor((instanceIndex + 0.5) / uOrderLayout.x);
         float col = instanceIndex - row * uOrderLayout.x;
         vec3 slot = uOrderOrigin.xyz
-            + uOrderRight.xyz * ((col + 0.5) * uOrderLayout.y)
+            + uOrderRight.xyz * (uOrderLayout.w + (col + 0.5) * uOrderLayout.y)
             + uOrderUp * (uOrderLayout.z + (row + 0.5) * uOrderLayout.y);
         vec3 toward = cross(uOrderRight.xyz, uOrderUp);
         transform[3].xyz += (slot - from) * e + toward * (uOrderOrigin.w * sin(3.14159265 * e));

@@ -71,6 +71,13 @@ export class Camera implements ICamera {
     fogFar = 10000;
     zoom = 1;
 
+    /**
+     * A fixed sphere (center xyz, radius w; w = 0: none) that the clipping planes and the fog must always contain,
+     * whatever the clipping radius: set once by whoever knows what can move out of the scene (the VotR motion loop),
+     * so near and far stay constant while it moves and nothing in it is clipped
+     */
+    readonly clipSphere = Vec4();
+
     forceFull = false;
     scale = 1;
     minTargetDistance = 0;
@@ -518,6 +525,13 @@ function updateClip(camera: Camera) {
     radius *= scale;
     if (forceFull) radius = radiusMax;
 
+    const reach = camera.clipSphere;
+    if (reach[3] > 0) {
+        const need = (Math.hypot(camera.state.target[0] - reach[0], camera.state.target[1] - reach[1], camera.state.target[2] - reach[2]) + reach[3]) * scale;
+        if (need > radius) radius = need;
+        if (need > radiusMax) radiusMax = need;
+    }
+
     const minRadius = 0.01 * scale;
     if (radius < minRadius) radius = minRadius;
 
@@ -538,6 +552,9 @@ function updateClip(camera: Camera) {
         near = Math.max(Math.min(radiusMax, minNear), near);
         far = Math.max(minNear, far);
     }
+
+    // a camera inside the clip sphere would get near <= 0, a projection that cannot be inverted (the view then freezes)
+    if (reach[3] > 0 && near < far * 1e-4) near = far * 1e-4;
 
     if (near === far) {
         // make sure near and far are not identical to avoid Infinity in the projection matrix

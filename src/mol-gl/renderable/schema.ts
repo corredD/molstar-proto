@@ -498,7 +498,7 @@ export const AnimationSchema = {
     uAudioAffectRanges: UniformSpec('v4[]', 'material'),
     /**
      * The ordering animation's slots of this object (order-tower): columns (0: no slot, the object stays), pitch, first
-     * row's y (the tower's slots; a part keeps its size). Not 'material': the objects of one representation share a material id, and each has
+     * row's y, x of the shelf's column in the tower block (the tower's slots; a part keeps its size). Not 'material': the objects of one representation share a material id, and each has
      * its own shelf
      */
     uOrderLayout: UniformSpec('v4'),
