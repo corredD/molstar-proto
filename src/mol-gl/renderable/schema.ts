@@ -211,6 +211,12 @@ export const GlobalUniformSchema = {
     uAudioDriveInstanceWave: UniformSpec('f'),
     uAudioDriveWiggle: UniformSpec('f'),
     uAudioDriveObject: UniformSpec('f'),
+    /** the ordering animation: 0 the assembly, 1 every part on its slot of the tower (audio target `order`) */
+    uOrderDrive: UniformSpec('f'),
+    /** the tower's corner (xyz) and how far a flying part arcs toward the camera (w); right and up are unit vectors */
+    uOrderOrigin: UniformSpec('v4'),
+    uOrderRight: UniformSpec('v3'),
+    uOrderUp: UniformSpec('v3'),
     /** narrowed routes: how many, which channel (audio-routing.ts AudioScopeKinds), and that route's drive */
     uAudioScopeCount: UniformSpec('i'),
     uAudioScopeKind: UniformSpec('i[]'),
@@ -484,6 +490,12 @@ export const AnimationSchema = {
     uAudioAffectCount: UniformSpec('i', 'material'),
     uAudioAffectInstances: UniformSpec('i', 'material'),
     uAudioAffectRanges: UniformSpec('v4[]', 'material'),
+    /** the ordering animation's slots of this object (order-tower): columns (0: no slot, the object stays), pitch, row pitch, first row's y */
+    uOrderLayout: UniformSpec('v4', 'material'),
+    /** scale of a part in the tower, rank of its shelf's first copy, the shelf's rank span */
+    uOrderRank: UniformSpec('v4', 'material'),
+    /** the pivot a part flies by, in its own space, one for every representation of the same part */
+    uOrderPivot: UniformSpec('v3', 'material'),
 } as const;
 export type AnimationSchema = typeof AnimationSchema
 export type AnimationValues = Values<AnimationSchema>

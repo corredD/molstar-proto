@@ -60,6 +60,7 @@ export const AudioRouteTargets = [
     ['instanceWave', 'Instances: position wave'],
     ['wiggle', 'Atoms: wiggle'],
     ['object', 'Whole object'],
+    ['order', 'Parts: fly to the tower'],
     ['illumination', 'Illumination'],
     ['cameraZoom', 'Camera zoom'],
     ['cameraSpin', 'Camera spin'],
@@ -140,7 +141,7 @@ export function getAudioRouteTargetLabel(target: AudioRouteTarget) {
 
 export function createZeroDrives(): AudioRouteDrives {
     return {
-        symAxis: 0, instanceRandom: 0, instanceAxis: 0, instanceNormal: 0, instanceWave: 0, wiggle: 0, object: 0,
+        symAxis: 0, instanceRandom: 0, instanceAxis: 0, instanceNormal: 0, instanceWave: 0, wiggle: 0, object: 0, order: 0,
         illumination: 0, cameraZoom: 0, cameraSpin: 0, cameraRock: 0, colorSpectrum: 0, opacity: 0, clipPosition: 0, clipSize: 0,
         background: 0, cameraStep: 0, duck: 0, cameraStepEach: 0,
     };
@@ -381,7 +382,7 @@ export class AudioRouter {
             if (!route.enabled) continue;
             const value = this.values.get(route.id) ?? 0;
             // the key itself is never ducked: a kick ducking the rest still hits at full strength
-            const scaled = route.target === 'duck' || route.target === 'cameraStep' || route.target === 'cameraStepEach' || duckSources.has(this.states.get(route.id)?.source ?? route.source) ? value : value * duck;
+            const scaled = route.target === 'duck' || route.target === 'order' || route.target === 'cameraStep' || route.target === 'cameraStepEach' || duckSources.has(this.states.get(route.id)?.source ?? route.source) ? value : value * duck;
             if (route.affect && route.affect.level !== 'all' && routeHasScope(route.target)) {
                 // a narrowed route never falls into the global drive: with the slots full it adds nothing (D3)
                 if (this.scopes.length < AudioScopeSlotCount) {

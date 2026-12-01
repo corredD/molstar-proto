@@ -104,6 +104,8 @@ export class PluginAnimationLoop {
             driveInstanceWave: drives.instanceWave,
             driveWiggle: drives.wiggle,
             driveObject: drives.object,
+            driveOrder: Math.min(1, drives.order),
+            order: this.plugin.managers.audioReactive.orderBasis,
             illumination: drives.illumination * IlluminationGlow,
             hue: Math.min(1, drives.colorSpectrum * HueTurnPerDrive),
             scopeCount: this.plugin.managers.audioReactive.scopeCount,

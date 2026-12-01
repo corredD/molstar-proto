@@ -63,6 +63,13 @@ uniform float uAudioDriveInstanceNormal;
 uniform float uAudioDriveInstanceWave;
 uniform float uAudioDriveWiggle;
 uniform float uAudioDriveObject;
+uniform float uOrderDrive;
+uniform vec4 uOrderOrigin;
+uniform vec3 uOrderRight;
+uniform vec3 uOrderUp;
+uniform vec4 uOrderLayout;
+uniform vec4 uOrderRank;
+uniform vec3 uOrderPivot;
 uniform int uAudioScopeCount;
 uniform int uAudioScopeKind[8];
 uniform float uAudioScopeDrive[8];
@@ -387,7 +394,50 @@ vec2 audioScopedLight(float instanceIndex, float groupId) {
     return vec2(scopedDrive(8, instanceIndex, groupId, false), scopedDrive(9, instanceIndex, groupId, false));
 }
 
+
+// the ordering animation (order-tower): each part of an object flies to its slot of the tower and back. The slot comes
+// from the instance index, the object's layout and the tower's basis, so no instance data is uploaded. Staggered by the
+// part's rank: p = clamp(drive * (1 + OrderStagger) - rank * OrderStagger, 0, 1), eased, and a part is on its slot
+// exactly at p = 1. Under OrderRest the object is not touched
+#define OrderRest 0.001
+#define OrderStagger 0.5
+float orderProgress(float instanceIndex) {
+    float rank = uOrderRank.y + uOrderRank.z * (instanceIndex / max(float(uInstanceCount) - 1.0, 1.0));
+    float p = clamp(uOrderDrive * (1.0 + OrderStagger) - rank * OrderStagger, 0.0, 1.0);
+    return p * p * (3.0 - 2.0 * p);
+}
+
+// how much a part has shrunk (1 in the assembly): the sphere and cylinder impostors scale their radius by it
+float orderScale(float instanceIndex) {
+    if (uOrderDrive <= OrderRest || uOrderLayout.x <= 0.0) return 1.0;
+    return mix(1.0, uOrderRank.x, orderProgress(instanceIndex));
+}
+
+mat4 applyOrder(mat4 transform, float instanceIndex) {
+    if (uOrderDrive <= OrderRest || uOrderLayout.x <= 0.0) return transform;
+    float p = orderProgress(instanceIndex);
+    if (p <= 0.0) return transform;
+
+    // the part's pivot now, and its slot: (instance mod columns, instance / columns) along right and up
+    vec3 from = transform[3].xyz + mat3(transform) * uOrderPivot;
+    float row = floor((instanceIndex + 0.5) / uOrderLayout.x);
+    float col = instanceIndex - row * uOrderLayout.x;
+    vec3 slot = uOrderOrigin.xyz
+        + uOrderRight * ((col + 0.5) * uOrderLayout.y)
+        + uOrderUp * (uOrderLayout.w + (row + 0.5) * uOrderLayout.z);
+    vec3 toward = cross(uOrderRight, uOrderUp);
+    vec3 to = mix(from, slot, p) + toward * (uOrderOrigin.w * sin(3.14159265 * p));
+
+    float k = mix(1.0, uOrderRank.x, p);
+    mat4 result = transform;
+    result[0].xyz *= k;
+    result[1].xyz *= k;
+    result[2].xyz *= k;
+    result[3].xyz = to - mat3(result) * uOrderPivot;
+    return result;
+}
+
 mat4 applyTransformAnimation(mat4 transform, float instanceIndex, float uObjectId) {
-    return applyObjectTransform(applyTumble(transform, instanceIndex, uObjectId), instanceIndex, uObjectId);
+    return applyOrder(applyObjectTransform(applyTumble(transform, instanceIndex, uObjectId), instanceIndex, uObjectId), instanceIndex);
 }
 `;

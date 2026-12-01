@@ -15,6 +15,7 @@ export interface AudioRedrawFrame {
     readonly driveInstanceNormal?: number
     readonly driveWiggle?: number
     readonly driveObject?: number
+    readonly driveOrder?: number
     readonly scopeCount: number
     readonly scopeKind: ArrayLike<number>
     readonly scopeDrive: ArrayLike<number>
@@ -37,6 +38,7 @@ export class AudioRedrawTracker {
     private prevIllumination = 0;
     private prevHue = 0;
     private prevMotion = 0;
+    private prevOrder = 0;
     private prevCount = 0;
     private readonly prevKind = new Float32Array(MaxScopes);
     private readonly prevDrive = new Float32Array(MaxScopes);
@@ -51,6 +53,11 @@ export class AudioRedrawTracker {
         this.prevIllumination = frame.illumination;
         this.prevHue = frame.hue;
         this.prevMotion = motion;
+        // the ordering animation has no time term: a held tower or assembly is the same picture, only a change draws
+        let order = frame.driveOrder ?? 0;
+        if (!(order > RestDrive)) order = 0;
+        if (order !== this.prevOrder) render = true;
+        this.prevOrder = order;
 
         const count = Math.min(frame.scopeCount, MaxScopes);
         const n = Math.max(count, this.prevCount);

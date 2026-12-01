@@ -128,7 +128,7 @@ void main(void){
     #include assign_clipping_varying
     #include assign_size
 
-    vRadius = size * uModelScale;
+    vRadius = size * uModelScale * orderScale(aInstance);
 
     vec4 position4 = vec4(position, 1.0);
     vModelPosition = (uModel * transform * position4).xyz; // for clipping in frag shader

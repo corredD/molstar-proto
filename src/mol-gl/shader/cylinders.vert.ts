@@ -55,7 +55,7 @@ void main() {
     vTransform = modelTransform;
     vStart = (modelTransform * vec4(wigStart, 1.0)).xyz;
     vEnd = (modelTransform * vec4(wigEnd, 1.0)).xyz;
-    vSize = size * aScale * uModelScale;
+    vSize = size * aScale * uModelScale * orderScale(aInstance);
     vCap = aCap;
 
     vModelPosition = (vStart + vEnd) * 0.5;

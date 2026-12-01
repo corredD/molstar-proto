@@ -608,6 +608,20 @@ export const AudioReactivePresetDefinitions: readonly AudioReactivePresetDefinit
         ],
     },
     {
+        name: 'parts-tower',
+        label: 'Parts tower',
+        description: 'At each section rise (the last 1.5 s louder than the last 12 s: a build or a drop) the parts of the scene fly out, in order, to a tower on the right, one shelf per kind of part with the copies side by side, and fly back as the section settles; between, the kick bursts the symmetry axes and the mids and treble shimmer the atoms.',
+        analysis: BurstAnalysis,
+        animation: BurstMotion,
+        routes: () => [
+            /** the tower follows the section: a rise sends the parts out over ~0.7 s, they stay while the loudness holds and come back over ~6 s as it settles (Section (rise) is a pulse, it fades as the long average catches up) */
+            createAudioRoute({ enabled: true, source: 'sectionRise', mode: 'level', target: 'order', gain: 3, floor: 0, releaseMs: 6000, attackMs: 700 }),
+            ...hitRoutes('symAxis', 3.5, 250),
+            createAudioRoute({ enabled: true, source: 'midsTreble', mode: 'level', curve: 'log', target: 'wiggle', gain: 1, floor: 0.1, releaseMs: 400 }),
+            createAudioRoute({ enabled: true, source: 'mids', mode: 'level', curve: 'log', target: 'cameraZoom', gain: 0.5, floor: 0, releaseMs: 500 }),
+        ],
+    },
+    {
         name: 'soft-focus',
         label: 'Soft Focus',
         description: 'For music with no hard hits (ambient, classical, speech): everything follows the music slowly (it swells in over a few tenths of a second, never snaps): the treble and mids sway the atoms, glow the surface and run a wave over the copies, the mids drift the whole object and rock the camera. Hard hits only touch the symmetry axes lightly.',
