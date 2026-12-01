@@ -49,6 +49,8 @@ export type AnimationData = {
     /** order-tower: the object's slots in the tower; uOrderLayout[0] = 0 leaves the object where it is */
     uOrderLayout: ValueCell<Vec4>,
     uOrderPivot: ValueCell<Vec4>,
+    /** attract: the index of the object's first part in the simulation's texture, -1 = not in it (set by the sim) */
+    uAttractBase: ValueCell<number>,
 }
 
 /** room for this many symmetry axes per object (the shader's uAudioAssemblyAxes[32]) */
@@ -255,6 +257,7 @@ export function createAnimationValues(props: AnimationProps) {
         })()),
         uOrderLayout: ValueCell.create(Vec4.zero()),
         uOrderPivot: ValueCell.create(Vec4.zero()),
+        uAttractBase: ValueCell.create(-1),
     };
 }
 

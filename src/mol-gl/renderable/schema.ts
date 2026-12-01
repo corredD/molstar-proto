@@ -223,6 +223,8 @@ export const GlobalUniformSchema = {
     uOrderOrigin: UniformSpec('v4'),
     uOrderRight: UniformSpec('v4'),
     uOrderUp: UniformSpec('v3'),
+    /** the attract simulation's state texture's size in texels (twice the parts' width, the height) */
+    uAttractDim: UniformSpec('v2'),
     /** narrowed routes: how many, which channel (audio-routing.ts AudioScopeKinds), and that route's drive */
     uAudioScopeCount: UniformSpec('i'),
     uAudioScopeKind: UniformSpec('i[]'),
@@ -236,6 +238,8 @@ export type GlobalUniformValues = Values<GlobalUniformSchema>
 
 export const GlobalTextureSchema = {
     tDepth: TextureSpec('texture', 'depth', 'ushort', 'nearest'),
+    /** the attract loop's state: texel 2k the offset of part k from home, 2k+1 its velocity (a 1x1 while the loop is not running) */
+    tAttractState: TextureSpec('texture', 'rgba', 'float', 'nearest'),
 
     // dpoit
     tDpoitDepth: TextureSpec('texture', 'rg', 'float', 'nearest'),
@@ -504,6 +508,8 @@ export const AnimationSchema = {
     uOrderLayout: UniformSpec('v4'),
     /** the pivot a part flies by, in its own space, one for every representation of the same part (xyz), and the rank of its shelf's first copy (w) */
     uOrderPivot: UniformSpec('v4'),
+    /** attract: the index of the object's first part in the simulation's state texture; -1 = not in it (the object stays home). Not 'material': each object has its own */
+    uAttractBase: UniformSpec('f'),
 } as const;
 export type AnimationSchema = typeof AnimationSchema
 export type AnimationValues = Values<AnimationSchema>
