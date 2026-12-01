@@ -666,7 +666,7 @@ export const AudioReactivePresetDefinitions: readonly AudioReactivePresetDefinit
         analysis: BurstAnalysis,
         animation: BurstMotion,
         routes: () => [
-            /** a structural change for a section, filters and hits for the notes (Dzwonczyk 2024, §3.1 and §4); the section marked by a move and a colour (Temple 2020). The threshold 0.6 rescales the rise (gain 1.3 reaches the tower at 0.93 of a full rise: only a big build or drop fills it); the floor stays 0, any order drive above 1e-3 opens the culling of every part */
+            /** a structural change for a section, filters and hits for the notes (Dzwonczyk 2024, §3.1 and §4); the section marked by a move and a colour (Temple 2020). The threshold 0.6 rescales the rise (gain 1.3 reaches the tower at 0.91 of a full rise: it takes about a doubling of the loudness, a x1.5 swell does nothing); the floor stays 0, any order drive above 1e-3 opens the culling of every part */
             createAudioRoute({ enabled: true, source: 'sectionRise', mode: 'level', target: 'order', gain: 1.3, floor: 0, releaseMs: 3000, attackMs: 1200, threshold: 0.6 }),
             createAudioRoute({ enabled: true, source: 'sectionRise', mode: 'level', target: 'colorSpectrum', gain: 1, floor: 0, releaseMs: 5000, attackMs: 600 }),
             ...hitRoutes('symAxis', 4.5, 240),
@@ -678,7 +678,7 @@ export const AudioReactivePresetDefinitions: readonly AudioReactivePresetDefinit
     {
         name: 'section-palette',
         label: 'Section Palette',
-        description: 'The colours change with the sections: the Mol* colour theme steps to the next one at each build and each break (the loudness over the last 1.5 s against the last 12 s rises or falls), never on a beat, at most every 3 s (a swap rebuilds the colours: a short hitch); the pitch of the melody turns the hues, the mids, treble and voice glow the surface and the sway keeps a floor; the beat bursts the symmetry axes lightly. Needs the colour theme route in Cycle (the default) and a song with sections: steady music keeps its first theme.',
+        description: 'The colours change with the sections: the Mol* colour theme steps to the next one at each build and each break (the loudness over the last 1.5 s against the last 12 s rises or falls), never on a beat, at most every 3 s (a swap rebuilds the colours: a short hitch); the pitch of the melody turns the hues, the mids and treble (and the voice, with Stem Separation on) glow the surface and the sway keeps a floor; the beat bursts the symmetry axes lightly. Needs the colour theme route in Cycle (the default) and a song with sections: steady music keeps its first theme.',
         analysis: BurstAnalysis,
         animation: BurstMotion,
         routes: () => [
@@ -696,13 +696,13 @@ export const AudioReactivePresetDefinitions: readonly AudioReactivePresetDefinit
     {
         name: 'steady-hits',
         label: 'Steady & Hits',
-        description: 'Works with Stem Separation off: a steady layer that never stops (the sway, the glow and a slow wave over the copies follow the music, with a floor), and over it only the strong hits: the strongest onsets of the music (the kick and bass-note events with Stem Separation on) burst the capsid along its symmetry axes, the biggest motion, about a fifth of the time; the voice and the loud passages spin the camera. The stems, when on, replace the band stand-ins of the sway, the wave and the glow.',
+        description: 'Works with Stem Separation off: a steady layer (the sway and the glow follow the music, with a floor; the camera turns slowly with the loudness) with a wave over the copies on the note onsets of the melody, and over it only the strong hits: the strongest onsets of the music (the kick and bass-note events with Stem Separation on) burst the capsid along its symmetry axes, the biggest motion, about a quarter of the time with Stem Separation off. The stems, when on, replace the band stand-ins of the sway, the wave, the glow and the camera.',
         analysis: BurstAnalysis,
         animation: BurstMotion,
         routes: () => [
             /** rarer events, bigger effect (Temple 2020, Table 3) over a steady reactive base (Correia 2012, §2.1); Ludo's viruspump split: hits to the symmetry axes, other to the sway, voice to the glow and the camera. A Hit threshold on a Level of the flux (0.7) lets only the strongest onsets through (on an Onset-mode route the peak-normalized rise reads 1 on most beats, whatever the threshold: measured, progress/2026-12-01-routes-night.md); with a model the kick and bass-note events take over and the flux stand-in rests */
             createAudioRoute({ enabled: true, source: 'stemKick', mode: 'level', target: 'symAxis', gain: 16, floor: 0, releaseMs: 260, threshold: 0.5 }),
-            createAudioRoute({ enabled: true, source: 'stemBassNote', mode: 'level', target: 'symAxis', gain: 10, floor: 0, releaseMs: 220, threshold: 0.5 }),
+            createAudioRoute({ enabled: true, source: 'stemBassNote', mode: 'level', target: 'symAxis', gain: 4, floor: 0, releaseMs: 220, threshold: 0.5 }),
             createAudioRoute({ enabled: true, source: 'onsetFlux', mode: 'level', target: 'symAxis', gain: 18, floor: 0, releaseMs: 260, threshold: 0.7, standIn: true }),
             createAudioRoute({ enabled: true, source: 'stemOther', mode: 'level', target: 'wiggle', gain: 2, floor: 0.2, releaseMs: 350, noStemsSource: 'harmonic' }),
             createAudioRoute({ enabled: true, source: 'stemOther', mode: 'onset', target: 'instanceWave', gain: 4, floor: 0, releaseMs: 400, threshold: 0.5, noStemsSource: 'harmonic' }),
