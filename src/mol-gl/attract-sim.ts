@@ -60,6 +60,8 @@ export type AttractPartInput = {
     pivot: Vec3,
     /** the bounding radius of one instance */
     radius: number,
+    /** what the visuals of one part share (the shelf's rank base): they get one shell per instance and count once in the pile's volume; default: its own */
+    group?: number,
 };
 
 /** a deterministic hash of an index in [0, 1) */
@@ -86,26 +88,31 @@ const tmpHome = Vec3();
 /** packs the parts into one texture: O(parts), once per round (not per frame) */
 export function packAttractParts(parts: ReadonlyArray<AttractPartInput>, R: number, maxTextureSize: number): AttractPacked {
     let count = 0, volume = 0;
-    for (const p of parts) {
+    const seen = new Set<number>();
+    parts.forEach((p, i) => {
         count += p.instanceCount;
+        const g = p.group ?? -1 - i;
+        if (seen.has(g)) return;
+        seen.add(g);
         volume += p.instanceCount * (4 / 3) * Math.PI * p.radius * p.radius * p.radius;
-    }
+    });
     const maxWidth = Math.max(1, maxTextureSize >> 1);
     const width = Math.max(1, Math.min(maxWidth, Math.ceil(Math.sqrt(count))));
     const height = Math.max(1, Math.ceil(count / width));
     const data = new Float32Array(width * height * 4);
     const base: number[] = [];
     let k = 0;
-    for (const p of parts) {
+    parts.forEach((p, pi) => {
+        const key = Math.imul(Math.round((p.group ?? -1 - pi) * 1e6), 7919);
         base.push(k);
         for (let i = 0; i < p.instanceCount; i++, k++) {
             attractHomes(tmpHome, p.transforms, i, p.pivot);
             data[k * 4] = tmpHome[0];
             data[k * 4 + 1] = tmpHome[1];
             data[k * 4 + 2] = tmpHome[2];
-            data[k * 4 + 3] = attractStandoff(hash01(k), volume, p.radius, R);
+            data[k * 4 + 3] = attractStandoff(hash01(key + i), volume, p.radius, R);
         }
-    }
+    });
     return { base, count, width, height, data };
 }
 
@@ -158,6 +165,7 @@ export class AttractSim {
     private width = 0;
     private height = 0;
     private count = 0;
+    private retry = 0;
     private lastRound = -1;
     private lastPhase = 0;
     private needsReset = true;
@@ -189,16 +197,18 @@ export class AttractSim {
         const newRound = frame.round !== this.lastRound;
         // a render object that has a slot and no part yet (it was not there at the round's start): it joins at the next round, so
         // none of this walks the objects but at a round's start and while nothing was packed (the layout may come a frame late)
-        if (newRound || this.count === 0) {
-            if (this.collect(renderables) || !this.targets) this.build(frame);
+        if (newRound || (this.count === 0 && ++this.retry % 16 === 0)) {
+            const changed = this.collect(renderables);
+            // nothing has a slot yet (the layout comes a frame late, or the scene has none): look again in a few frames
+            if (this.eligible.length > 0 && (changed || !this.targets)) this.build(frame);
             this.needsReset = true;
         }
         if (!this.targets || this.count === 0) return;
         const dt = newRound || this.needsReset ? 0 : Math.max(0, frame.phase - this.lastPhase);
         this.lastRound = frame.round;
         // the same phase again (a second pass of one frame, a held phase): nothing to integrate, nothing to draw
-        if (dt === 0 && !this.needsReset) return;
         this.lastPhase = frame.phase;
+        if (dt === 0 && !this.needsReset) return;
         this.step(frame, dt);
     }
 
@@ -229,7 +239,7 @@ export class AttractSim {
             const v = e.values;
             const pivot = v.uOrderPivot.ref.value;
             const inv = v.uInvariantBoundingSphere?.ref.value;
-            parts.push({ transforms: v.aTransform.ref.value, instanceCount: v.uInstanceCount.ref.value, pivot: Vec3.create(pivot[0], pivot[1], pivot[2]), radius: inv ? inv[3] : 1 });
+            parts.push({ group: pivot[3], transforms: v.aTransform.ref.value, instanceCount: v.uInstanceCount.ref.value, pivot: Vec3.create(pivot[0], pivot[1], pivot[2]), radius: inv ? inv[3] : 1 });
         }
         const packed = packAttractParts(parts, frame.radius, webgl.maxTextureSize);
         // objects that were in and are not now stay home

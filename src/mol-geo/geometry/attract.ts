@@ -4,7 +4,7 @@
  * @author Ludovic Autin <autin@scripps.edu>
  *
  * The reference of the Attract loop's simulation (Ludo, 2026-12-01): the step the GPU pass runs for every part
- * (attract-sim.ts, the fragment shader in common-attract.glsl.ts), written once in TypeScript so the tests can check the
+ * (attract-sim.ts, the fragment shader in attract.frag.ts), written once in TypeScript so the tests can check the
  * integration, the return to home and the containment. All lengths are in the scene's radius `R`, time in rounds.
  */
 

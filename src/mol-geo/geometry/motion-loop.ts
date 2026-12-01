@@ -26,6 +26,11 @@ export function attractTexturesWanted(kind: MotionLoopKind) {
     return kind === 'attract' || kind === 'cycle';
 }
 
+/** the state is kept while the chosen loop includes Attract, and while an Attract round still runs (a new choice takes effect at the wrap) */
+export function attractStateKept(chosen: MotionLoopKind, active: MotionLoopKind) {
+    return attractTexturesWanted(chosen) || active === 'attract';
+}
+
 /** the shader's `uLoopKind` */
 export function motionLoopKindId(kind: MotionLoopKind): number {
     switch (kind) {
@@ -70,7 +75,7 @@ export const LoopBounceHeight = 0.12;
  * Lissajous path pulls every part, which accelerates, drags, caps its speed and piles up in a shell around it; the pull lets
  * go, a spring brings every part home, and the display blends to exactly home at the end of the round. Lengths in shares of the
  * scene's radius R, time in rounds (a round is phase 0 to 1), so the loop's speed scales the whole motion. The step is attract.ts's
- * `attractStep`, mirrored in the shader (common-attract.glsl.ts) from these constants.
+ * `attractStep`, mirrored in the shader (attract.frag.ts) from these constants.
  */
 export const AttractPull = 60;
 export const AttractDrag = 3;

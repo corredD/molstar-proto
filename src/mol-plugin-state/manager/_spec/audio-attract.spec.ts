@@ -8,10 +8,12 @@ import {
     attractBlend, attractBurstEnvelope, attractorAt, attractPullEnvelope, attractStandoff, attractStep, AttractWorld
 } from '../../../mol-geo/geometry/attract';
 import {
-    AttractDrag, AttractMaxDt, AttractMaxSpeed, AttractPath, AttractPull, AttractReach, MotionLoopClock, MotionLoopCycle, motionLoopKindId,
+    AttractBurst, AttractDrag, AttractMaxDt, AttractMaxSpeed, AttractPath, AttractPull, AttractReach, MotionLoopClock, MotionLoopCycle, motionLoopKindId,
     MotionLoopKindOptions, MotionLoopSettings
 } from '../../../mol-geo/geometry/motion-loop';
-import { attractHomes, attractRuns, attractTexturesWanted, packAttractParts } from '../../../mol-gl/attract-sim';
+import { attract_frag } from '../../../mol-gl/shader/attract.frag';
+import { attractStateKept } from '../../../mol-geo/geometry/motion-loop';
+import { AttractFrame, AttractSim, attractHomes, attractRuns, attractTexturesWanted, packAttractParts } from '../../../mol-gl/attract-sim';
 import { common_animation } from '../../../mol-gl/shader/chunks/common-animation.glsl';
 import { Vec3 } from '../../../mol-math/linear-algebra/3d/vec3';
 
@@ -237,6 +239,15 @@ describe('attract: the pile and the texture', () => {
         expect(packAttractParts([], R, 16384).count).toBe(0);
     });
 
+    it('two visuals of one part (same group) get the same shells and count once in the pile', () => {
+        const t = new Float32Array(16 * 3);
+        for (let i = 0; i < 3; i++) t.set([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, i, 0, 0, 1], i * 16);
+        const vis = { transforms: t, instanceCount: 3, pivot: Vec3(), radius: 3, group: 0.25 };
+        const one = packAttractParts([vis], R, 4096), two = packAttractParts([vis, vis], R, 4096);
+        for (let k = 0; k < 3; k++) expect(two.data[(3 + k) * 4 + 3]).toBe(two.data[k * 4 + 3]);
+        for (let k = 0; k < 3; k++) expect(two.data[k * 4 + 3]).toBe(one.data[k * 4 + 3]);
+    });
+
     it('the homes of an object are the pivot through each instance matrix (the shader\'s `from`)', () => {
         const t = new Float32Array(16);
         // rotated 90 degrees about z, translated by (5, 6, 7)
@@ -263,5 +274,66 @@ describe('attract: no work unless it is Attract', () => {
         expect(attractRuns('attract', 1)).toBe(true);
         // at rest (amplitude 0) nothing runs either
         expect(attractRuns('attract', 0)).toBe(false);
+    });
+});
+
+describe('attract: the simulation object (a stub context)', () => {
+    const tex = () => ({ define() { }, load() { }, destroy() { }, getWidth: () => 1, getByteCount: () => 0 });
+    const stub: any = { isWebGL2: true, extensions: { colorBufferFloat: {} }, maxTextureSize: 4096, resources: { texture: tex } };
+    const frame = (over: Partial<AttractFrame>): AttractFrame => ({ wanted: true, active: 'attract', amplitude: 1, phase: 0.1, round: 1, gain: 1, center: Vec3(), radius: 100, right: Vec3.create(1, 0, 0), up: Vec3.create(0, 1, 0), ...over });
+    const renderable = (slot: number) => ({
+        state: { disposed: false, visible: true },
+        values: {
+            uOrderLayout: { ref: { value: [slot, 1, 0, 0], version: 0 } }, uOrderPivot: { ref: { value: Vec3.zero() } }, uAttractBase: { ref: { value: -1, version: 0 } },
+            aTransform: { ref: { value: new Float32Array(16), version: 0 } }, uInstanceCount: { ref: { value: 1 } },
+        },
+    }) as any;
+
+    function make() {
+        const sim = new AttractSim(stub);
+        const calls = { build: 0, step: 0, free: 0 };
+        const a = sim as any;
+        a.build = function () { calls.build++; this.targets = [{}, {}]; this.count = 1; };
+        a.step = () => { calls.step++; a.needsReset = false; };
+        const free = a.free.bind(a);
+        a.free = () => { calls.free++; free(); };
+        a.targets = null;
+        return { sim, calls };
+    }
+
+    it('runs only while the active motion is Attract, builds once a round, and frees when the chosen loop drops it and no round runs', () => {
+        const { sim, calls } = make();
+        const objs = [renderable(1)];
+        sim.update(frame({ active: 'tower', wanted: true }), objs);
+        expect(calls).toEqual({ build: 0, step: 0, free: 0 });
+        sim.update(frame({ round: 1, phase: 0.01 }), objs);
+        expect(calls.build).toBe(1);
+        sim.update(frame({ round: 1, phase: 0.05 }), objs);
+        sim.update(frame({ round: 1, phase: 0.05 }), objs);
+        expect(calls.step).toBeGreaterThanOrEqual(2);
+        const steps = calls.step;
+        // a held (same) phase draws nothing
+        sim.update(frame({ round: 1, phase: 0.05 }), objs);
+        expect(calls.step).toBe(steps);
+        // the user chose Tower mid-round: the animation loop still says the state is kept
+        expect(attractStateKept('tower', 'attract')).toBe(true);
+        expect(attractStateKept('tower', 'gravity')).toBe(false);
+        expect(attractStateKept('cycle', 'gravity')).toBe(true);
+        sim.update(frame({ wanted: false, active: 'tower' }), objs);
+        expect(calls.free).toBe(1);
+    });
+
+    it('with nothing eligible it neither builds nor walks the objects every frame', () => {
+        const { sim, calls } = make();
+        const objs = [renderable(0)];
+        for (let i = 0; i < 40; i++) sim.update(frame({ round: 1, phase: 0.01 * i }), objs);
+        expect(calls.build).toBe(0);
+        expect(calls.step).toBe(0);
+    });
+});
+
+describe('attract: the shader step is built from the constants', () => {
+    it('carries the constants of the reference', () => {
+        for (const v of [AttractPull, AttractMaxSpeed, AttractReach, AttractBurst]) expect(attract_frag).toContain(String(Number.isInteger(v) ? v.toFixed(1) : v));
     });
 });
