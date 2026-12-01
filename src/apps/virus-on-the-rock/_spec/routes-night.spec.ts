@@ -5,7 +5,8 @@
  */
 
 import { AudioReactivePresetDefinitions, getAudioReactivePreset, getPresetRoutes, type AudioReactivePresetName } from '../../../mol-plugin-state/helpers/audio-reactive-presets';
-import { AudioRouteSources, AudioRouteTargets, draftsFromRoutes, routesFromDrafts, type AudioRoute } from '../../../mol-plugin-state/manager/audio-routing';
+import { AudioRouter, AudioRouteSources, AudioRouteTargets, NoStemEvents, draftsFromRoutes, parseAudioRouting, routesFromDrafts, serializeAudioRouting, type AudioRoute } from '../../../mol-plugin-state/manager/audio-routing';
+import { createEmptyAudioReactiveFrame, DefaultAudioBandDefinitions } from '../../../mol-plugin-state/manager/audio-reactor';
 import { FeaturedPresetNames } from '../catalog';
 
 const Names: AudioReactivePresetName[] = ['tower-rise', 'section-palette', 'steady-hits'];
@@ -40,6 +41,9 @@ describe('routes-night presets', () => {
             }
             const drafts = draftsFromRoutes(routes);
             expect(draftsFromRoutes(routesFromDrafts(drafts))).toEqual(drafts);
+            // the real save path
+            const loaded = parseAudioRouting(serializeAudioRouting([{ version: 1, name, routes: drafts }]));
+            expect(loaded?.[0].routes).toEqual(drafts);
         }
     });
 
@@ -105,6 +109,49 @@ describe('routes-night presets', () => {
         expect(FeaturedPresetNames).toContain('steady-hits');
         expect(FeaturedPresetNames).toContain('section-palette');
         expect(FeaturedPresetNames).not.toContain('tower-rise');
+    });
+
+    it('Steady & Hits keeps its stand-ins through a save (noStemsSource is in the file)', () => {
+        const drafts = draftsFromRoutes(routesOf('steady-hits'));
+        expect(drafts.filter(d => d.noStemsSource).length).toBeGreaterThanOrEqual(4);
+        const loaded = parseAudioRouting(serializeAudioRouting([{ version: 1, name: 'x', routes: drafts }]))![0].routes;
+        expect(loaded.filter(d => d.noStemsSource).map(d => d.noStemsSource)).toEqual(drafts.filter(d => d.noStemsSource).map(d => d.noStemsSource));
+    });
+
+    describe('behaviour in the router (a loudness step, 16 ms frames)', () => {
+        const E: any = createEmptyAudioReactiveFrame(DefaultAudioBandDefinitions as any);
+        const stems = { drums: 0, bass: 0, other: 0, vocals: 0 };
+        /** quiet for 20 s, then a step of the loudness by k: the max of a drive, and how many times it passes 0.5 after falling under 0.25 (the Cycle edge) */
+        function run(name: AudioReactivePresetName, target: 'order' | 'colorTheme', k: number, from = 0.03, to = 0.03 * k) {
+            const rs = routesOf(name), r = new AudioRouter();
+            let max = 0, edges = 0, armed = true;
+            for (let t = 0; t < 60000; t += 16) {
+                r.update(rs, { ...E, amplitude: t < 20000 ? from : to }, stems, 16, true, NoStemEvents);
+                const d = r.drives[target]; max = Math.max(max, d);
+                if (armed && d >= 0.5) { edges++; armed = false; } else if (!armed && d <= 0.25) armed = true;
+            }
+            return { max, edges };
+        }
+        it('Tower Rise: a doubling of the loudness fills the tower, a x1.5 swell does nothing', () => {
+            expect(run('tower-rise', 'order', 2).max).toBeGreaterThanOrEqual(1);
+            expect(run('tower-rise', 'order', 1.5).max).toBe(0);
+            expect(run('tower-rise', 'order', 1).max).toBe(0);
+        });
+        it('Section Palette: steady loudness changes no theme, a doubling steps once, a break steps once', () => {
+            expect(run('section-palette', 'colorTheme', 1).edges).toBe(0);
+            expect(run('section-palette', 'colorTheme', 2).edges).toBe(1);
+            expect(run('section-palette', 'colorTheme', 1, 0.06, 0.02).edges).toBe(1);
+        });
+        it('Steady & Hits with stems off: the flux hit drives the axes, the kick events read 0; with live events the flux rests', () => {
+            const rs = routesOf('steady-hits');
+            const sym = (events: { kick: number, snare: number, bassNote: number, live: boolean }, model: boolean) => {
+                const r = new AudioRouter();
+                for (let i = 0; i < 20; i++) r.update(rs, { ...E, onsetFlux: 1 }, stems, 16, true, events, undefined, undefined, undefined, model);
+                return r.drives.symAxis;
+            };
+            expect(sym(NoStemEvents, false)).toBeGreaterThan(10);
+            expect(sym({ kick: 0, snare: 0, bassNote: 0, live: true }, true)).toBe(0);
+        });
     });
 
     it('the featured chips are all defined presets, once each', () => {

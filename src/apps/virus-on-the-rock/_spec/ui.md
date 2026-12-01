@@ -89,7 +89,7 @@ are no such controls.
 
 **Representation.** Spacefill / Blob Surface (default).
 
-**Audio Presets.** Drums & Bass Burst (default; the page opens on its motions), Heartbeat, Club Pump, Phrase Tour, Soft Focus, Spectral Garden, Full
+**Audio Presets.** Drums & Bass Burst (default; the page opens on its motions), Lpump, Viruspump, Heartbeat, Club Pump, Phrase Tour, Parts tower, Soft Focus, Spectral Garden, Steady & Hits, Section Palette, Full
 Spectrum. Replace the routes. The routes the page opens on are the saved routing pump2, not this preset's. Each chip's tooltip says what moves on what. Subtle Drift, Stem Drift, Bass + Spectrum,
 Bass Groove Strong and Ambient Pulse left the chips (lane presets, 2026-11-28: scored, they saturate or go dead on some
 clips; they stay in the shared list). **Mismatch**: Stem Drift's description says it is picked when separation goes on.
