@@ -213,9 +213,9 @@ export const GlobalUniformSchema = {
     uAudioDriveObject: UniformSpec('f'),
     /** the ordering animation: 0 the assembly, 1 every part on its slot of the tower (audio target `order`) */
     uOrderDrive: UniformSpec('f'),
-    /** the tower's corner (xyz) and how far a flying part arcs toward the camera (w); right and up are unit vectors */
+    /** the tower's corner (xyz) and how far a flying part arcs toward the camera (w); right and up are unit vectors, right's w the rank span of one shelf */
     uOrderOrigin: UniformSpec('v4'),
-    uOrderRight: UniformSpec('v3'),
+    uOrderRight: UniformSpec('v4'),
     uOrderUp: UniformSpec('v3'),
     /** narrowed routes: how many, which channel (audio-routing.ts AudioScopeKinds), and that route's drive */
     uAudioScopeCount: UniformSpec('i'),
@@ -490,12 +490,14 @@ export const AnimationSchema = {
     uAudioAffectCount: UniformSpec('i', 'material'),
     uAudioAffectInstances: UniformSpec('i', 'material'),
     uAudioAffectRanges: UniformSpec('v4[]', 'material'),
-    /** the ordering animation's slots of this object (order-tower): columns (0: no slot, the object stays), pitch, row pitch, first row's y */
-    uOrderLayout: UniformSpec('v4', 'material'),
-    /** scale of a part in the tower, rank of its shelf's first copy, the shelf's rank span */
-    uOrderRank: UniformSpec('v4', 'material'),
-    /** the pivot a part flies by, in its own space, one for every representation of the same part */
-    uOrderPivot: UniformSpec('v3', 'material'),
+    /**
+     * The ordering animation's slots of this object (order-tower): columns (0: no slot, the object stays), pitch, first
+     * row's y, scale in the tower. Not 'material': the objects of one representation share a material id, and each has
+     * its own shelf
+     */
+    uOrderLayout: UniformSpec('v4'),
+    /** the pivot a part flies by, in its own space, one for every representation of the same part (xyz), and the rank of its shelf's first copy (w) */
+    uOrderPivot: UniformSpec('v4'),
 } as const;
 export type AnimationSchema = typeof AnimationSchema
 export type AnimationValues = Values<AnimationSchema>

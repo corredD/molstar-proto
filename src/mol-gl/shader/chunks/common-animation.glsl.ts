@@ -65,11 +65,10 @@ uniform float uAudioDriveWiggle;
 uniform float uAudioDriveObject;
 uniform float uOrderDrive;
 uniform vec4 uOrderOrigin;
-uniform vec3 uOrderRight;
+uniform vec4 uOrderRight;
 uniform vec3 uOrderUp;
 uniform vec4 uOrderLayout;
-uniform vec4 uOrderRank;
-uniform vec3 uOrderPivot;
+uniform vec4 uOrderPivot;
 uniform int uAudioScopeCount;
 uniform int uAudioScopeKind[8];
 uniform float uAudioScopeDrive[8];
@@ -402,7 +401,7 @@ vec2 audioScopedLight(float instanceIndex, float groupId) {
 #define OrderRest 0.001
 #define OrderStagger 0.5
 float orderProgress(float instanceIndex) {
-    float rank = uOrderRank.y + uOrderRank.z * (instanceIndex / max(float(uInstanceCount) - 1.0, 1.0));
+    float rank = uOrderPivot.w + uOrderRight.w * (instanceIndex / max(float(uInstanceCount) - 1.0, 1.0));
     float p = clamp(uOrderDrive * (1.0 + OrderStagger) - rank * OrderStagger, 0.0, 1.0);
     return p * p * (3.0 - 2.0 * p);
 }
@@ -410,7 +409,7 @@ float orderProgress(float instanceIndex) {
 // how much a part has shrunk (1 in the assembly): the sphere and cylinder impostors scale their radius by it
 float orderScale(float instanceIndex) {
     if (uOrderDrive <= OrderRest || uOrderLayout.x <= 0.0) return 1.0;
-    return mix(1.0, uOrderRank.x, orderProgress(instanceIndex));
+    return mix(1.0, uOrderLayout.w, orderProgress(instanceIndex));
 }
 
 mat4 applyOrder(mat4 transform, float instanceIndex) {
@@ -419,21 +418,21 @@ mat4 applyOrder(mat4 transform, float instanceIndex) {
     if (p <= 0.0) return transform;
 
     // the part's pivot now, and its slot: (instance mod columns, instance / columns) along right and up
-    vec3 from = transform[3].xyz + mat3(transform) * uOrderPivot;
+    vec3 from = transform[3].xyz + mat3(transform) * uOrderPivot.xyz;
     float row = floor((instanceIndex + 0.5) / uOrderLayout.x);
     float col = instanceIndex - row * uOrderLayout.x;
     vec3 slot = uOrderOrigin.xyz
-        + uOrderRight * ((col + 0.5) * uOrderLayout.y)
-        + uOrderUp * (uOrderLayout.w + (row + 0.5) * uOrderLayout.z);
-    vec3 toward = cross(uOrderRight, uOrderUp);
+        + uOrderRight.xyz * ((col + 0.5) * uOrderLayout.y)
+        + uOrderUp * (uOrderLayout.z + (row + 0.5) * uOrderLayout.y);
+    vec3 toward = cross(uOrderRight.xyz, uOrderUp);
     vec3 to = mix(from, slot, p) + toward * (uOrderOrigin.w * sin(3.14159265 * p));
 
-    float k = mix(1.0, uOrderRank.x, p);
+    float k = mix(1.0, uOrderLayout.w, p);
     mat4 result = transform;
     result[0].xyz *= k;
     result[1].xyz *= k;
     result[2].xyz *= k;
-    result[3].xyz = to - mat3(result) * uOrderPivot;
+    result[3].xyz = to - mat3(result) * uOrderPivot.xyz;
     return result;
 }
 

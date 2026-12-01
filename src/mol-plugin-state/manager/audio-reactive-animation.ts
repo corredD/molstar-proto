@@ -468,7 +468,7 @@ export class AudioReactiveAnimationManager {
      * Where the ordering animation's tower stands: written by whoever lays the tower out (the app, from the camera
      * when the parts leave), read by the animation loop every frame; the renderer takes it again when `version` changes
      */
-    readonly orderBasis: OrderBasis = { version: 0, origin: Vec3(), arc: 0, right: Vec3.create(1, 0, 0), up: Vec3.create(0, 1, 0) };
+    readonly orderBasis: OrderBasis = { version: 0, origin: Vec3(), arc: 0, right: Vec3.create(1, 0, 0), up: Vec3.create(0, 1, 0), rankSpan: 1 };
 
     /** each visual channel's drive as heard now, from the routes on All */
     get drives(): Readonly<AudioRouteDrives> {

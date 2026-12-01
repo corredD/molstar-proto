@@ -48,8 +48,7 @@ export type AnimationData = {
     uAudioAffectRanges: ValueCell<number[]>,
     /** order-tower: the object's slots in the tower; uOrderLayout[0] = 0 leaves the object where it is */
     uOrderLayout: ValueCell<Vec4>,
-    uOrderRank: ValueCell<Vec4>,
-    uOrderPivot: ValueCell<Vec3>,
+    uOrderPivot: ValueCell<Vec4>,
 }
 
 /** room for this many symmetry axes per object (the shader's uAudioAssemblyAxes[32]) */
@@ -255,8 +254,7 @@ export function createAnimationValues(props: AnimationProps) {
             return ranges;
         })()),
         uOrderLayout: ValueCell.create(Vec4.zero()),
-        uOrderRank: ValueCell.create(Vec4.create(1, 0, 1, 0)),
-        uOrderPivot: ValueCell.create(Vec3.zero()),
+        uOrderPivot: ValueCell.create(Vec4.zero()),
     };
 }
 

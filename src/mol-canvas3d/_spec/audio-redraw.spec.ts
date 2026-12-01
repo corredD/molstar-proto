@@ -74,6 +74,13 @@ describe('AudioRedrawTracker', () => {
         }
     });
 
+    it('the order drive renders on change only: a tower held out, or the assembly at rest, is the same picture', () => {
+        const t = new AudioRedrawTracker();
+        expect(run(t, [0, 0.4, 0.8, 1, 1, 1, 0.5, 0, 0].map(d => ({ ...frame(), driveOrder: d })))).toEqual([false, true, true, true, false, false, true, true, false]);
+        const w = new AudioRedrawTracker();
+        expect(run(w, [0.5, 1e-7, 4e-323].map(d => ({ ...frame(), driveOrder: d })))).toEqual([true, true, false]);
+    });
+
     it('a drive decaying below 1e-6 (a denormal tail) counts as rest', () => {
         const t = new AudioRedrawTracker();
         expect(run(t, [0.5, 1e-7, 4e-323, 1e-9].map(d => ({ ...frame(), driveWiggle: d })))).toEqual([true, true, false, false]);

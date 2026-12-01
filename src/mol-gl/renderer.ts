@@ -103,6 +103,8 @@ export type OrderBasis = {
     arc: number,
     right: Vec3,
     up: Vec3,
+    /** the share of the ranks one shelf covers (1 / shelves) */
+    rankSpan: number,
 };
 
 /** the ordering drive under which no part is moved and no culling is relaxed (the shader's OrderRest) */
@@ -380,7 +382,7 @@ namespace Renderer {
             uAudioDriveObject: ValueCell.create(0),
             uOrderDrive: ValueCell.create(0),
             uOrderOrigin: ValueCell.create(Vec4()),
-            uOrderRight: ValueCell.create(Vec3.create(1, 0, 0)),
+            uOrderRight: ValueCell.create(Vec4.create(1, 0, 0, 1)),
             uOrderUp: ValueCell.create(Vec3.create(0, 1, 0)),
             uAudioIllumination: ValueCell.create(0),
             uAudioHue: ValueCell.create(0),
@@ -1025,7 +1027,7 @@ namespace Renderer {
                     orderVersion = frame.order.version;
                     const o = frame.order;
                     ValueCell.update(globalUniforms.uOrderOrigin, Vec4.set(globalUniforms.uOrderOrigin.ref.value, o.origin[0], o.origin[1], o.origin[2], o.arc));
-                    ValueCell.update(globalUniforms.uOrderRight, Vec3.copy(globalUniforms.uOrderRight.ref.value, o.right));
+                    ValueCell.update(globalUniforms.uOrderRight, Vec4.set(globalUniforms.uOrderRight.ref.value, o.right[0], o.right[1], o.right[2], o.rankSpan));
                     ValueCell.update(globalUniforms.uOrderUp, Vec3.copy(globalUniforms.uOrderUp.ref.value, o.up));
                 }
                 ValueCell.updateIfChanged(globalUniforms.uAudioIllumination, frame.illumination);
