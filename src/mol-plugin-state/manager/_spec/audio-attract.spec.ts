@@ -293,7 +293,7 @@ describe('attract: the simulation object (a stub context)', () => {
         const sim = new AttractSim(stub);
         const calls = { build: 0, step: 0, free: 0 };
         const a = sim as any;
-        a.build = function () { calls.build++; this.targets = [{}, {}]; this.count = 1; };
+        a.build = function () { calls.build++; this.targets = [{ destroy() { } }, { destroy() { } }]; this.count = 1; };
         a.step = () => { calls.step++; a.needsReset = false; };
         const free = a.free.bind(a);
         a.free = () => { calls.free++; free(); };
