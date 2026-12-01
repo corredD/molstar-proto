@@ -14,11 +14,22 @@ export const MotionLoopKindOptions = [
     ['tower', 'Tower'],
     ['vortex', 'Vortex'],
     ['gravity', 'Gravity'],
+    ['attract', 'Attract'],
     ['cycle', 'Cycle'],
 ] as const;
 export type MotionLoopKind = typeof MotionLoopKindOptions[number][0];
 /** the motions Cycle runs through, one per round */
-export const MotionLoopCycle: readonly MotionLoopKind[] = ['tower', 'vortex', 'gravity'];
+export const MotionLoopCycle: readonly MotionLoopKind[] = ['tower', 'vortex', 'gravity', 'attract'];
+
+/** the attract simulation's textures exist while the chosen loop includes Attract (Attract, or Cycle which runs it) */
+export function attractTexturesWanted(kind: MotionLoopKind) {
+    return kind === 'attract' || kind === 'cycle';
+}
+
+/** the state is kept while the chosen loop includes Attract, and while an Attract round still runs (a new choice takes effect at the wrap) */
+export function attractStateKept(chosen: MotionLoopKind, active: MotionLoopKind) {
+    return attractTexturesWanted(chosen) || active === 'attract';
+}
 
 /** the shader's `uLoopKind` */
 export function motionLoopKindId(kind: MotionLoopKind): number {
@@ -27,6 +38,7 @@ export function motionLoopKindId(kind: MotionLoopKind): number {
         case 'tower': return 1;
         case 'vortex': return 2;
         case 'gravity': return 3;
+        case 'attract': return 4;
         case 'cycle': return 1;
     }
 }
@@ -58,6 +70,38 @@ export const LoopFallEnd = 0.3;
 export const LoopBounceEnd = 0.42;
 export const LoopRestEnd = 0.58;
 export const LoopBounceHeight = 0.12;
+/**
+ * attract (the WebGPU compute-physics showcase, as a stateful simulation in the shader): a point moving on a closed
+ * Lissajous path pulls every part, which accelerates, drags, caps its speed and piles up in a shell around it; the pull lets
+ * go, a spring brings every part home, and the display blends to exactly home at the end of the round. Lengths in shares of the
+ * scene's radius R, time in rounds (a round is phase 0 to 1), so the loop's speed scales the whole motion. The step is attract.ts's
+ * `attractStep`, mirrored in the shader (attract.frag.ts) from these constants.
+ */
+export const AttractPull = 60;
+export const AttractDrag = 3;
+export const AttractMaxSpeed = 9;
+/** the pull rises over 0 to AttractPullIn, holds, and lets go over AttractLetGoStart to AttractLetGoEnd */
+export const AttractPullIn = 0.08;
+export const AttractLetGoStart = 0.55;
+export const AttractLetGoEnd = 0.65;
+/** the outward kick when the pull lets go: the pile scatters */
+export const AttractBurst = 40;
+/** the spring home rises over AttractSpringStart to AttractSpringEnd to AttractSpring (1/round^2, critically damped) */
+export const AttractSpring = 400;
+export const AttractSpringStart = 0.55;
+export const AttractSpringEnd = 0.8;
+/** the display's share of the offset falls from 1 to 0 over AttractBlendStart to 1: every part is home at the round's end */
+export const AttractBlendStart = 0.8;
+/** the sim keeps every part within this many R of the scene's centre; also the reach of the loop */
+export const AttractReach = 1.5;
+/** the attractor's path: its amplitude (R) */
+export const AttractPath = 0.5;
+/** the pile's packing density, and its largest radius (R) */
+export const AttractPileDensity = 0.6;
+export const AttractPileMax = 0.9;
+/** one step is at most this many rounds long (a stalled frame must not blow the integration up) */
+export const AttractMaxDt = 0.02;
+
 /** the tower stands this many R right of the centre */
 export const LoopTowerGap = 1.25;
 /** how far a flying part arcs toward the camera, shares of R */
@@ -103,6 +147,8 @@ export class MotionLoopClock {
     amplitude = 0;
     speed = 1;
     active: MotionLoopKind = 'off';
+    /** counts the rounds (every wrap, and the start from rest): a stateful motion resets when it changes */
+    round = 0;
     private lastT = -1;
     /** a phase to hold instead of running (measurement and screenshots), or null */
     hold: number | null = null;
@@ -115,6 +161,7 @@ export class MotionLoopClock {
             // starting from rest: at home, so the motion may begin at once
             this.phase = 0;
             this.active = s.kind === 'off' ? 'off' : nextLoopKind(s.kind, MotionLoopCycle[MotionLoopCycle.length - 1]);
+            if (this.active !== 'off') this.round++;
         }
         if (this.hold !== null) {
             this.phase = this.hold;
@@ -131,6 +178,7 @@ export class MotionLoopClock {
             this.phase %= 1;
             this.active = nextLoopKind(s.kind, this.active);
             if (this.active === 'off') this.phase = 0;
+            else this.round++;
         }
         this.amplitude = this.active === 'off' ? 0 : 1;
     }

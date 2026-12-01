@@ -68,6 +68,8 @@ interface Renderer {
     update: (camera: ICamera, scene: Scene) => void
     setTime: (time: number) => void
     setAudioFrame: (frame: AudioReactiveFrame) => void
+    /** the attract loop's state texture and its size in texels (a 1x1 while it does not run), read by the vertex shaders */
+    setAttractState: (texture: Texture, dim: Vec2) => void
 
     renderPick: (group: Scene.Group, camera: ICamera, variant: 'pick' | 'depth', pickType: PickType) => void
     renderDepth: (group: Scene.Group, camera: ICamera) => void
@@ -149,6 +151,11 @@ export type AudioReactiveFrame = {
     /** the loop's clock, 0-1, and its kind (motion-loop.ts) */
     loopPhase?: number,
     loopKind?: number,
+    /** counts the loop's rounds (a stateful motion starts over with each) and the clock's speed (0.5-2, the attract pull's gain) */
+    loopRound?: number,
+    loopSpeed?: number,
+    /** the chosen loop includes Attract: the simulation's textures are kept while it does */
+    attractWanted?: boolean,
     /** where the tower stands, read when `version` changes (order-tower) */
     order?: OrderBasis,
     illumination: number,
@@ -259,7 +266,8 @@ namespace Renderer {
         emptyDepthTexture.define(1, 1);
         emptyDepthTexture.load({ array: new Uint8Array([255, 255, 255, 255]), width: 1, height: 1 });
         const sharedTexturesList: Textures = [
-            ['tDepth', emptyDepthTexture]
+            ['tDepth', emptyDepthTexture],
+            ['tAttractState', emptyDepthTexture]
         ];
 
         const model = Mat4();
@@ -394,6 +402,7 @@ namespace Renderer {
             uOrderOrigin: ValueCell.create(Vec4()),
             uOrderRight: ValueCell.create(Vec4.create(1, 0, 0, 1)),
             uOrderUp: ValueCell.create(Vec3.create(0, 1, 0)),
+            uAttractDim: ValueCell.create(Vec2.create(1, 1)),
             uAudioIllumination: ValueCell.create(0),
             uAudioHue: ValueCell.create(0),
             uAudioScopeCount: ValueCell.create(0),
@@ -1001,6 +1010,11 @@ namespace Renderer {
 
             setTime: (time: number) => {
                 ValueCell.updateIfChanged(globalUniforms.uTime, time);
+            },
+            setAttractState: (texture, dim) => {
+                arrayMapUpsert(sharedTexturesList, 'tAttractState', texture);
+                const d = globalUniforms.uAttractDim.ref.value;
+                if (d[0] !== dim[0] || d[1] !== dim[1]) ValueCell.update(globalUniforms.uAttractDim, Vec2.copy(d, dim));
             },
             setAudioFrame: frame => {
                 ValueCell.updateIfChanged(globalUniforms.uAudioAmplitude, frame.amplitude);

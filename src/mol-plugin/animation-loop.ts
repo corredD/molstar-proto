@@ -12,7 +12,7 @@ import { PluginAnimationManager } from '../mol-plugin-state/manager/animation';
 import { isTimingMode } from '../mol-util/debug';
 import { printTimerResults } from '../mol-gl/webgl/timer';
 import { Vec3 } from '../mol-math/linear-algebra';
-import { motionLoopKindId } from '../mol-geo/geometry/motion-loop';
+import { attractStateKept, motionLoopKindId } from '../mol-geo/geometry/motion-loop';
 import { syncAudioAffect } from '../mol-plugin-state/helpers/audio-affect';
 import { AudioScopeKinds } from '../mol-plugin-state/manager/audio-routing';
 import { syncStructureAssemblyAxes } from '../mol-plugin-state/helpers/assembly-symmetry-axis';
@@ -109,6 +109,10 @@ export class PluginAnimationLoop {
             driveOrder: loop.amplitude,
             loopPhase: loop.phase,
             loopKind: motionLoopKindId(loop.active),
+            loopRound: loop.round,
+            loopSpeed: loop.speed,
+            // while an Attract round runs its state stays, whatever was chosen since (the motion changes at the wrap)
+            attractWanted: attractStateKept(this.plugin.managers.audioReactive.state.motionLoop.value.kind, loop.active),
             order: this.plugin.managers.audioReactive.orderBasis,
             illumination: drives.illumination * IlluminationGlow,
             hue: Math.min(1, drives.colorSpectrum * HueTurnPerDrive),

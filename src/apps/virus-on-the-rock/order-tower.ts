@@ -21,7 +21,7 @@
  */
 
 import type { MotionLoopKind } from '../../mol-geo/geometry/motion-loop';
-import { LoopFloor, LoopRest, LoopTowerArc, LoopTowerGap, LoopVortexExpand, LoopVortexLift } from '../../mol-geo/geometry/motion-loop';
+import { AttractReach, LoopFloor, LoopRest, LoopTowerArc, LoopTowerGap, LoopVortexExpand, LoopVortexLift } from '../../mol-geo/geometry/motion-loop';
 import type { OrderBasis } from '../../mol-gl/renderer';
 import { Vec3 } from '../../mol-math/linear-algebra/3d/vec3';
 import { Vec4 } from '../../mol-math/linear-algebra/3d/vec4';
@@ -241,7 +241,7 @@ const tmpTowerC = Vec3();
  * The one sphere that holds everything any loop can reach, for the camera's near/far and fog (computed when the layout is
  * made, not per frame): the scene's sphere, the tower block (`width` x `height` along right and up from the block's bottom-left corner, with
  * the arc toward the camera), the vortex (a part at most R from the axis grows to 1.5 R and lifts 0.4 R) and gravity
- * (parts down to the floor 1.2 R below the centre), each grown by the largest part radius `rmax` (a part is its centre
+ * (parts down to the floor 1.2 R below the centre) and attract (within 1.5 R of the centre), each grown by the largest part radius `rmax` (a part is its centre
  * and its extent). `out` = xyz, radius.
  */
 export function loopReach(basis: OrderBasis, scene: OrderScene, width: number, height: number, rmax: number, out: Vec4, kind: MotionLoopKind = 'cycle') {
@@ -251,7 +251,9 @@ export function loopReach(basis: OrderBasis, scene: OrderScene, width: number, h
     const gravity = Math.hypot(R, LoopFloor * R) + rmax;
     // only what the chosen loop reaches (Cycle and Off: all three)
     const all = kind === 'cycle' || kind === 'off' || kind === 'tower';
-    const around = Math.max(R, kind === 'vortex' || all ? vortex : 0, kind === 'gravity' || all ? gravity : 0);
+    // attract: the simulation keeps every part within AttractReach x R of the centre, a part is its centre and its extent
+    const attract = AttractReach * R + rmax;
+    const around = Math.max(R, kind === 'vortex' || all ? vortex : 0, kind === 'gravity' || all ? gravity : 0, kind === 'attract' || kind === 'cycle' ? attract : 0);
     if (!(width > 0 && height > 0) || !(kind === 'tower' || kind === 'cycle' || kind === 'off')) return Vec4.set(out, scene.center[0], scene.center[1], scene.center[2], around);
     Vec3.scaleAndAdd(tmpTowerC, basis.origin, basis.right, width / 2);
     Vec3.scaleAndAdd(tmpTowerC, tmpTowerC, basis.up, height / 2);

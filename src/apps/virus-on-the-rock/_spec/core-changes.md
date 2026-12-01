@@ -304,3 +304,13 @@ Each its own commit, no app hunks; measurements in [progress/2026-11-30-perf-rev
   exist (gain, floor, curve, threshold, attack, release, noStemsSource); the Burst analysis and motions. No router, shader
   or schema change; the presets use the targets `order` (order-tower) and `colorTheme` (theme-route). Test:
   `_spec/routes-night.spec.ts`. *votr only*.
+
+## attract (2026-12-01)
+
+Each its own commit, no app hunks; see [progress/2026-12-01-attract.md](../progress/2026-12-01-attract.md). *votr only*.
+
+- **`mol-geo/geometry/motion-loop.ts`**: kind `attract` (shader id 4, fourth of Cycle), its constants, `round` on `MotionLoopClock`.
+- **`mol-geo/geometry/animation.ts`, `mol-gl/renderable/schema.ts`, `shader/chunks/common-animation.glsl.ts`**: per-object `uAttractBase`, global `uAttractDim`, global texture `tAttractState` (a sampler in every renderable's schema, a 1x1 placeholder while off), the shader branch that adds the part's offset.
+- **`mol-geo/geometry/attract.ts`, `mol-gl/attract-sim.ts`, `shader/attract.frag.ts`**: the reference step, the one-pass simulation over all parts (RGBA32F ping-pong, needs `colorBufferFloat`, else Attract is Off).
+- **`mol-gl/renderer.ts`, `mol-canvas3d/canvas3d.ts`, `mol-plugin/animation-loop.ts`**: `setAttractState`, one `AttractSim.update` per render, frame fields `loopRound`, `loopSpeed`, `attractWanted`.
+- **`mol-plugin-state/helpers/audio-reactive-presets.ts`**: Parts attract; Cycle description.

@@ -5,7 +5,7 @@
  */
 
 import type { MotionLoopKind } from '../../../mol-geo/geometry/motion-loop';
-import { LoopBounceEnd, LoopBounceHeight, LoopFallEnd, LoopFloor, LoopHoldIn, LoopHoldOut, LoopRest, LoopRestEnd, LoopStagger, LoopVortexCore, LoopVortexExpand, LoopVortexLift, LoopVortexTurns, LoopTowerArc, LoopTowerGap } from '../../../mol-geo/geometry/motion-loop';
+import { AttractReach, LoopBounceEnd, LoopBounceHeight, LoopFallEnd, LoopFloor, LoopHoldIn, LoopHoldOut, LoopRest, LoopRestEnd, LoopStagger, LoopVortexCore, LoopVortexExpand, LoopVortexLift, LoopVortexTurns, LoopTowerArc, LoopTowerGap } from '../../../mol-geo/geometry/motion-loop';
 import type { OrderBasis } from '../../../mol-gl/renderer';
 import { common_animation } from '../../../mol-gl/shader/chunks/common-animation.glsl';
 import { Vec3 } from '../../../mol-math/linear-algebra/3d/vec3';
@@ -581,6 +581,28 @@ describe('the sphere every loop can reach (the camera\'s clipping and fog)', () 
             }
         }
         expect(worst).toBeLessThanOrEqual(1e-6);
+    });
+
+    it.each(['attract', 'cycle'] as const)('%s: the reach holds every position the simulation allows (within 1.5 R of the centre) and the part\'s extent', (kind) => {
+        const { width, height } = lay(groups, 1.5);
+        const b: OrderBasis = { version: 0, origin: Vec3(), arc: 0, right: Vec3(), up: Vec3(), rankSpan: 1, center: Vec3(), radius: 1 };
+        placeOrderTower(cam, scene, b, height);
+        const rmax = Math.max(...groups.map(g => g.radius));
+        const reach = loopReach(b, scene, width, height, rmax, Vec4(), kind);
+        // the farthest a part can be drawn: on the sim's clamp sphere, in any direction, by its extent
+        for (let n = 0; n < 200; n++) {
+            const d = Vec3.create(rand() * 2 - 1, rand() * 2 - 1, rand() * 2 - 1);
+            Vec3.setMagnitude(d, d, AttractReach * scene.radius);
+            const p = Vec3.add(Vec3(), scene.center, d);
+            expect(Vec3.distance(p, Vec3.create(reach[0], reach[1], reach[2])) + rmax).toBeLessThanOrEqual(reach[3] + 1e-6);
+        }
+    });
+
+    it('with Attract alone the reach is the sim\'s sphere about the scene: no tower is counted', () => {
+        const b: OrderBasis = { version: 0, origin: Vec3(), arc: 0, right: Vec3(1, 0, 0), up: Vec3.create(0, 1, 0), rankSpan: 1, center: Vec3(), radius: 1 };
+        const r = loopReach(b, scene, 3000, 3000, 10, Vec4(), 'attract');
+        expect(r[3]).toBeCloseTo(AttractReach * scene.radius + 10, 6);
+        expect(Array.from(r).slice(0, 3)).toEqual(Array.from(scene.center));
     });
 
     it('is the scene\'s sphere when there is no tower, and merges spheres tightly (a sphere inside another changes nothing)', () => {

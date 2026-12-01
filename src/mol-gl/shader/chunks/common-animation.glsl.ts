@@ -5,7 +5,7 @@
  * @author Ludovic Autin <autin@scripps.edu>
  */
 
-import { LoopBounceEnd, LoopBounceHeight, LoopFallEnd, LoopFloor, LoopHoldIn, LoopHoldOut, LoopRest, LoopRestEnd, LoopStagger, LoopVortexCore, LoopVortexExpand, LoopVortexLift, LoopVortexTurns } from '../../../mol-geo/geometry/motion-loop';
+import { AttractBlendStart, LoopBounceEnd, LoopBounceHeight, LoopFallEnd, LoopFloor, LoopHoldIn, LoopHoldOut, LoopRest, LoopRestEnd, LoopStagger, LoopVortexCore, LoopVortexExpand, LoopVortexLift, LoopVortexTurns } from '../../../mol-geo/geometry/motion-loop';
 
 /** a GLSL ES float literal: a whole number needs its point */
 const f = (v: number) => Number.isInteger(v) ? v.toFixed(1) : String(v);
@@ -77,6 +77,9 @@ uniform vec4 uOrderRight;
 uniform vec3 uOrderUp;
 uniform vec4 uOrderLayout;
 uniform vec4 uOrderPivot;
+uniform float uAttractBase;
+uniform vec2 uAttractDim;
+uniform sampler2D tAttractState;
 uniform int uAudioScopeCount;
 uniform int uAudioScopeKind[8];
 uniform float uAudioScopeDrive[8];
@@ -420,6 +423,7 @@ vec2 audioScopedLight(float instanceIndex, float groupId) {
 #define LoopBounceEnd ${f(LoopBounceEnd)}
 #define LoopRestEnd ${f(LoopRestEnd)}
 #define LoopBounceHeight ${f(LoopBounceHeight)}
+#define AttractBlendStart ${f(AttractBlendStart)}
 
 // the part's progress through the loop, 0 at home before it leaves and after it is back
 float loopProgress(float instanceIndex) {
@@ -450,6 +454,14 @@ float loopHop(float u) {
 
 mat4 applyLoop(mat4 transform, mat4 home, float instanceIndex) {
     if (uOrderDrive <= LoopRest || uOrderLayout.x <= 0.0) return transform;
+    if (uLoopKind > 3.5) {
+        // attract: the part's offset from home is the simulation's (attract.frag.ts), not a function of the phase; a part
+        // that is not in it (base < 0) stays home, and the display blends to exactly home at the round's end
+        if (uAttractBase < 0.0) return transform;
+        vec3 offset = readFromTexture(tAttractState, 2.0 * (uAttractBase + instanceIndex), uAttractDim).xyz;
+        transform[3].xyz += offset * (1.0 - smoothstep(AttractBlendStart, 1.0, uLoopPhase));
+        return transform;
+    }
     float u = loopProgress(instanceIndex);
     if (u <= 0.0 || u >= 1.0) return transform;
 

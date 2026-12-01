@@ -10,6 +10,8 @@
  */
 
 import { AudioRedrawTracker } from './audio-redraw';
+import { AttractFrame, AttractSim } from '../mol-gl/attract-sim';
+import { motionLoopKindId } from '../mol-geo/geometry/motion-loop';
 import { BehaviorSubject, Subject, Subscription, debounceTime, merge } from 'rxjs';
 import { now } from '../mol-util/now';
 import { Vec3, Vec2 } from '../mol-math/linear-algebra';
@@ -469,6 +471,26 @@ namespace Canvas3D {
 
         let forceNextRender = false;
         const audioRedraw = new AudioRedrawTracker();
+        // the Attract loop's simulation: one pass a frame while it runs (mol-gl/attract-sim.ts)
+        const attractSim = new AttractSim(webgl);
+        const attractFrame: AttractFrame = { wanted: false, active: 'off', amplitude: 0, phase: 0, round: 0, gain: 1, center: Vec3(), radius: 1, right: Vec3(), up: Vec3() };
+        let lastAudioFrame: AudioReactiveFrame | undefined;
+        function stepAttract() {
+            const f = lastAudioFrame;
+            if (!f || !f.order) return;
+            attractFrame.wanted = f.attractWanted === true;
+            attractFrame.active = f.loopKind === motionLoopKindId('attract') ? 'attract' : 'off';
+            attractFrame.amplitude = f.driveOrder ?? 0;
+            attractFrame.phase = f.loopPhase ?? 0;
+            attractFrame.round = f.loopRound ?? 0;
+            attractFrame.gain = f.loopSpeed ?? 1;
+            Vec3.copy(attractFrame.center, f.order.center);
+            attractFrame.radius = f.order.radius;
+            Vec3.copy(attractFrame.right, f.order.right);
+            Vec3.copy(attractFrame.up, f.order.up);
+            attractSim.update(attractFrame, scene.renderables);
+            renderer.setAttractState(attractSim.state.texture, attractSim.state.dim);
+        }
         let currentTime = 0;
 
         syncCanvasBackground(canvas!, p);
@@ -701,6 +723,7 @@ namespace Canvas3D {
             const activeAnimation = renderer.props.enableAnimation && scene.hasAnimation;
             const shouldRender = force || cameraChanged || resized || forceNextRender || xrChanged || activeAnimation;
             forceNextRender = false;
+            if (shouldRender) stepAttract();
 
             if (passes.illumination.supported && p.illumination.enabled && !xrFrame) {
                 if (shouldRender || markingUpdated) {
@@ -1268,6 +1291,7 @@ namespace Canvas3D {
             animate,
             resetTime,
             setAudioFrame: frame => {
+                lastAudioFrame = frame;
                 renderer.setAudioFrame(frame);
                 if (audioRedraw.next(frame)) forceNextRender = true;
             },
@@ -1461,6 +1485,7 @@ namespace Canvas3D {
                 renderer.dispose();
                 interactionHelper.dispose();
                 hiZ.dispose();
+                attractSim.dispose();
                 pickHelper.dispose();
                 rayHelper.dispose();
                 xrManager.dispose();
