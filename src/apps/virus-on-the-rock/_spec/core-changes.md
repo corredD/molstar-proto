@@ -79,7 +79,7 @@ manager has no audio and no Who.
   every instance (tower, vortex, gravity) that the other routes distort; the first version (a mix to a scaled tower)
   was rejected by Ludo. Audio target `motionLoop` (was `order`; `parseAudioRouting` maps the old name). New
   `mol-geo/geometry/motion-loop.ts`: kinds, the constants (the GLSL is built from them), `MotionLoopSettings`,
-  `MotionLoopClock` (its own clock, continuous or one run per rise, tempo-locked period; O(1), no allocation).
+  `MotionLoopClock` (its own clock, always on, the drive sets the speed 0.5x-2x with smoothing, Cycle and kind changes at the wrap, tempo-locked period; O(1), no allocation). The core default is Off; the app turns it on.
   `AudioReactiveAnimationManager`: `state.motionLoop`, `setMotionLoop`, `stepMotionLoop(t)` (called by `animation-loop.ts`
   after the routes), `orderBasis`. No per-instance attribute: the shader computes the tower slot from `aInstance` and
   two per-object vec4 uniforms (`uOrderLayout` = columns, pitch, first row's y; `uOrderPivot` = the pivot in the part's
@@ -97,9 +97,9 @@ manager has no audio and no Who.
   scene's bounding sphere is not grown (that would reset the camera and change `lodMotionScale`); the camera's near/far
   come from its focus, not the scene sphere, so a tower or vortex far from the focus can be clipped or fogged (reported
   in the lane's progress file). `spheres.vert` takes the instance-LOD fade's distance from the home position while the
-  loop is out. `audio-redraw.ts` renders every frame while the amplitude is up (the loop has a time term) and once when
-  it falls to rest. The presets Parts tower, Parts vortex, Parts gravity carry a `loop` (kind, clock, strength) that
-  `applyAudioPreset` sets on `replace`. *votr only*.
+  loop is out. `audio-redraw.ts` renders every frame while the amplitude is up (the loop has a time term; with the loop always
+  on, a scene is never idle) and once when it falls to rest. The presets Parts tower, vortex, gravity and cycle carry a
+  `loop` (kind) that `applyAudioPreset` sets on `replace`. *votr only*.
 - **Motion toggles** (`atomWiggleEnabled`, `instanceTumbleEnabled`) and their `scene.ts` guards. *candidate*.
 - **Dead GLSL**: `getAudioSource`, `getSoftAudioDrive`, `hasResolvedAssemblyTumbleAxis`, `getAssemblyAxisDrive`.
 - **Duplicate constant**: `AnimationAssemblyAxisMaxCount` and `AudioReactiveAssemblyAxisMaxCount` (both 32).

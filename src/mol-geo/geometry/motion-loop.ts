@@ -14,8 +14,11 @@ export const MotionLoopKindOptions = [
     ['tower', 'Tower'],
     ['vortex', 'Vortex'],
     ['gravity', 'Gravity'],
+    ['cycle', 'Cycle'],
 ] as const;
 export type MotionLoopKind = typeof MotionLoopKindOptions[number][0];
+/** the motions Cycle runs through, one per round */
+export const MotionLoopCycle: readonly MotionLoopKind[] = ['tower', 'vortex', 'gravity'];
 
 /** the shader's `uLoopKind` */
 export function motionLoopKindId(kind: MotionLoopKind): number {
@@ -24,24 +27,18 @@ export function motionLoopKindId(kind: MotionLoopKind): number {
         case 'tower': return 1;
         case 'vortex': return 2;
         case 'gravity': return 3;
+        case 'cycle': return 1;
     }
 }
 
-export const MotionLoopClockOptions = [
-    ['continuous', 'Continuous'],
-    ['rise', 'On rise'],
-] as const;
-export type MotionLoopClockName = typeof MotionLoopClockOptions[number][0];
-
 export type MotionLoopSettings = {
+    /** what runs: always, at full amplitude, from the moment it is chosen (Off: nothing); Cycle runs the three in turn */
     kind: MotionLoopKind,
-    clock: MotionLoopClockName,
-    /** seconds for one loop; with a locked tempo the nearest whole number of bars */
+    /** seconds for one loop at normal speed; with a locked tempo the nearest whole number of bars */
     periodS: number,
-    /** the amplitude with no route driving the loop (0-1) */
-    strength: number,
 };
-export const DefaultMotionLoop: Readonly<MotionLoopSettings> = { kind: 'tower', clock: 'continuous', periodS: 8, strength: 0 };
+/** off in the core (no other Mol* app draws every frame for it); the Virus on the Rock app turns it on */
+export const DefaultMotionLoop: Readonly<MotionLoopSettings> = { kind: 'off', periodS: 8 };
 
 /** below this amplitude no part is moved and no culling is relaxed (the shader's LoopRest) */
 export const LoopRest = 1e-3;
@@ -66,17 +63,19 @@ export const LoopTowerGap = 1.25;
 /** how far a flying part arcs toward the camera, shares of R */
 export const LoopTowerArc = 0.3;
 
-/** the route drive d (0-1) speeds the phase up by 1 + LoopSpeedGain d */
-export const LoopSpeedGain = 1;
-/** On rise: the drive crossing RiseOn upward starts a run, it re-arms below RiseOff */
-export const LoopRiseOn = 0.5;
-export const LoopRiseOff = 0.2;
-const MaxStepS = 0.25;
-
-/** the amplitude: how far along the loop parts go */
-export function loopAmplitude(strength: number, drive: number) {
-    return Math.min(1, Math.max(0, strength + Math.min(1, Math.max(0, drive))));
+/**
+ * The route's drive d (0-1) sets the speed of the loop, both ways, never a stop or a reverse:
+ * `2^(2 (d - 0.5))`, so d = 0 runs at 0.5x, d = 0.5 at normal speed and d = 1 at 2x. The clock follows it with
+ * LoopSpeedTauS so the phase never jumps.
+ */
+export const LoopSpeedMin = 0.5;
+export const LoopSpeedMax = 2;
+export const LoopSpeedTauS = 0.3;
+export function loopSpeed(drive: number) {
+    const d = Math.min(1, Math.max(0, drive));
+    return Math.min(LoopSpeedMax, Math.max(LoopSpeedMin, Math.pow(2, 2 * (d - 0.5))));
 }
+const MaxStepS = 0.25;
 
 /** the loop's period in seconds: `periodS`, or with a locked tempo the nearest whole number of bars of 4 beats */
 export function loopPeriodS(periodS: number, bpm: number, locked: boolean) {
@@ -86,12 +85,24 @@ export function loopPeriodS(periodS: number, bpm: number, locked: boolean) {
     return Math.max(1, Math.round(p / bar)) * bar;
 }
 
-/** the loop's clock: its phase (0-1), whether a run is on, the amplitude it asks of the shader (0 at rest) */
+/** what comes after a round of `active` when the user asks for `kind`: Cycle goes on to the next motion, anything else is what was asked */
+export function nextLoopKind(kind: MotionLoopKind, active: MotionLoopKind): MotionLoopKind {
+    if (kind !== 'cycle') return kind;
+    const i = MotionLoopCycle.indexOf(active);
+    return MotionLoopCycle[(i + 1) % MotionLoopCycle.length];
+}
+
+/**
+ * The loop's clock: its phase (0-1), the motion that runs now (`active`) and the amplitude it asks of the shader (1
+ * while a motion runs, 0 for Off). The loop is always on: the phase advances every frame, with or without sound, at
+ * `loopSpeed(drive) / period`. The motion changes (a new kind chosen, the next one of Cycle, Off) only where the phase
+ * wraps, when every part is home, so nothing jumps.
+ */
 export class MotionLoopClock {
     phase = 0;
     amplitude = 0;
-    running = false;
-    private armed = true;
+    speed = 1;
+    active: MotionLoopKind = 'off';
     private lastT = -1;
     /** a phase to hold instead of running (measurement and screenshots), or null */
     hold: number | null = null;
@@ -100,37 +111,28 @@ export class MotionLoopClock {
     step(tMs: number, s: Readonly<MotionLoopSettings>, drive: number, bpm: number, locked: boolean) {
         const dt = this.lastT < 0 ? 0 : Math.min(MaxStepS, Math.max(0, (tMs - this.lastT) / 1000));
         this.lastT = tMs;
-        const d = Math.min(1, Math.max(0, drive));
-        if (s.kind === 'off') {
-            this.phase = 0; this.amplitude = 0; this.running = false; this.armed = true;
-            return;
+        if (this.active === 'off') {
+            // starting from rest: at home, so the motion may begin at once
+            this.phase = 0;
+            this.active = s.kind === 'off' ? 'off' : nextLoopKind(s.kind, MotionLoopCycle[MotionLoopCycle.length - 1]);
         }
-        const amp = loopAmplitude(s.strength, d);
         if (this.hold !== null) {
-            this.phase = this.hold; this.amplitude = amp > LoopRest ? amp : 0;
+            this.phase = this.hold;
+            if (this.active === 'off') this.active = s.kind === 'cycle' ? 'tower' : s.kind;
+            this.amplitude = this.active === 'off' ? 0 : 1;
             return;
         }
-        const advance = dt * (1 + LoopSpeedGain * d) / loopPeriodS(s.periodS, bpm, locked);
-        if (s.clock === 'continuous') {
-            this.running = false;
-            if (amp > LoopRest) {
-                this.phase = (this.phase + advance) % 1;
-                this.amplitude = amp;
-            } else {
-                this.phase = 0; this.amplitude = 0;
-            }
+        if (this.active === 'off') {
+            this.amplitude = 0;
             return;
         }
-        // on rise: one run per upward crossing of the drive; a loop switched to it mid-phase finishes its round (no snap home)
-        if (!this.running && this.phase > 0) this.running = true;
-        if (!this.running) {
-            if (drive < LoopRiseOff) this.armed = true;
-            else if (this.armed && drive >= LoopRiseOn) { this.running = true; this.armed = false; this.phase = 0; }
-        } else {
-            this.phase += advance;
-            if (this.phase >= 1) { this.running = false; this.phase = 0; }
+        this.speed += (loopSpeed(drive) - this.speed) * (1 - Math.exp(-dt / LoopSpeedTauS));
+        this.phase += dt * this.speed / loopPeriodS(s.periodS, bpm, locked);
+        if (this.phase >= 1) {
+            this.phase %= 1;
+            this.active = nextLoopKind(s.kind, this.active);
+            if (this.active === 'off') this.phase = 0;
         }
-        if (drive < LoopRiseOff && !this.running) this.armed = true;
-        this.amplitude = this.running && amp > LoopRest ? amp : 0;
+        this.amplitude = this.active === 'off' ? 0 : 1;
     }
 }

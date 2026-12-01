@@ -108,7 +108,7 @@ export class PluginAnimationLoop {
             driveObject: drives.object,
             driveOrder: loop.amplitude,
             loopPhase: loop.phase,
-            loopKind: motionLoopKindId(this.plugin.managers.audioReactive.state.motionLoop.value.kind),
+            loopKind: motionLoopKindId(loop.active),
             order: this.plugin.managers.audioReactive.orderBasis,
             illumination: drives.illumination * IlluminationGlow,
             hue: Math.min(1, drives.colorSpectrum * HueTurnPerDrive),

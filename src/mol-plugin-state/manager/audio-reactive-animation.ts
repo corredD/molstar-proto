@@ -480,7 +480,7 @@ export class AudioReactiveAnimationManager {
     setMotionLoop(patch: Partial<MotionLoopSettings>) {
         const cur = this.state.motionLoop.value;
         const next = { ...cur, ...patch };
-        if (next.kind === cur.kind && next.clock === cur.clock && next.periodS === cur.periodS && next.strength === cur.strength) return;
+        if (next.kind === cur.kind && next.periodS === cur.periodS) return;
         this.state.motionLoop.next(next);
     }
 

@@ -283,6 +283,8 @@ export class VirusOnTheRockApp {
     }
 
     private async initializeDefaults() {
+        // the motion loop is always on in this app (Ludo, 2026-12-01); the core default is Off
+        this.viewer.plugin.managers.audioReactive.setMotionLoop({ kind: 'cycle' });
         // first, before any await: the delay lines are made from this (HTDemucs, 25 s, lookahead on), and a song
         // loaded or played while the structure loads finds that sync
         this.viewer.plugin.managers.audioReactive.setParams(DefaultAudioSync);

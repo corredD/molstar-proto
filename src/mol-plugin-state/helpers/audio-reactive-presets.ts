@@ -27,6 +27,7 @@ export type AudioReactivePresetName =
     | 'parts-tower'
     | 'parts-vortex'
     | 'parts-gravity'
+    | 'parts-cycle'
     | 'soft-focus'
     | 'spectral-garden'
     | 'lpump'
@@ -616,13 +617,14 @@ export const AudioReactivePresetDefinitions: readonly AudioReactivePresetDefinit
     {
         name: 'parts-tower',
         label: 'Parts tower',
-        description: 'At each section rise (the last 1.5 s louder than the last 12 s: a build or a drop) every part of the scene flies, at its real size, to a tower beside it, one shelf per kind of part, holds, and flies back; the kick bursts the symmetry axes and the mids and treble shimmer the atoms on top of the flight.',
+        description: 'Every part of the scene flies, at its real size, to a tower beside it, holds, and flies back, round and round; the loudness sets its pace (slower in quiet, up to twice as fast in loud passages), a section rise kicks it up; the kick bursts the symmetry axes and the mids and treble shimmer the atoms on top of the loop.',
         analysis: BurstAnalysis,
         animation: BurstMotion,
-        loop: { kind: 'tower', clock: 'rise', strength: 1 },
+        loop: { kind: 'tower' },
         routes: () => [
-            /** each section rise kicks one run of the loop (a rise is a pulse: its drive crosses 0.5 once, the long release re-arms it); while it runs the drive also speeds it up */
-            createAudioRoute({ enabled: true, source: 'sectionRise', mode: 'level', target: 'motionLoop', gain: 3, floor: 0, releaseMs: 6000, attackMs: 700 }),
+            /** the loop always runs; its drive sets the speed both ways (0.5x quiet, 2x loud): the loudness sets the pace, a section rise (a build or a drop) kicks it up for a few seconds */
+            createAudioRoute({ enabled: true, source: 'amplitude', mode: 'level', target: 'motionLoop', gain: 1.5, floor: 0.2, releaseMs: 800, attackMs: 200 }),
+            createAudioRoute({ enabled: true, source: 'sectionRise', mode: 'level', target: 'motionLoop', gain: 3, floor: 0, releaseMs: 3000, attackMs: 300 }),
             ...hitRoutes('symAxis', 3.5, 250),
             createAudioRoute({ enabled: true, source: 'midsTreble', mode: 'level', curve: 'log', target: 'wiggle', gain: 1, floor: 0.1, releaseMs: 400 }),
             createAudioRoute({ enabled: true, source: 'mids', mode: 'level', curve: 'log', target: 'cameraZoom', gain: 0.5, floor: 0, releaseMs: 500 }),
@@ -631,13 +633,14 @@ export const AudioReactivePresetDefinitions: readonly AudioReactivePresetDefinit
     {
         name: 'parts-vortex',
         label: 'Parts vortex',
-        description: 'At each section rise the parts swirl round an axis through the scene like particles in a vortex (fast in the core, slower outside), spiral out and up, and unwind back to where they were; the kick bursts the symmetry axes and the mids and treble shimmer the atoms on top of the swirl.',
+        description: 'Every part swirls round an axis through the scene like a particle in a vortex (fast in the core, slower outside), spirals out and up, and unwinds back, round and round; the loudness sets its pace (slower in quiet, up to twice as fast in loud passages), a section rise kicks it up; the kick bursts the symmetry axes and the mids and treble shimmer the atoms on top of the loop.',
         analysis: BurstAnalysis,
         animation: BurstMotion,
-        loop: { kind: 'vortex', clock: 'rise', strength: 1 },
+        loop: { kind: 'vortex' },
         routes: () => [
-            /** each section rise kicks one run of the loop (a rise is a pulse: its drive crosses 0.5 once, the long release re-arms it); while it runs the drive also speeds it up */
-            createAudioRoute({ enabled: true, source: 'sectionRise', mode: 'level', target: 'motionLoop', gain: 3, floor: 0, releaseMs: 6000, attackMs: 700 }),
+            /** the loop always runs; its drive sets the speed both ways (0.5x quiet, 2x loud): the loudness sets the pace, a section rise (a build or a drop) kicks it up for a few seconds */
+            createAudioRoute({ enabled: true, source: 'amplitude', mode: 'level', target: 'motionLoop', gain: 1.5, floor: 0.2, releaseMs: 800, attackMs: 200 }),
+            createAudioRoute({ enabled: true, source: 'sectionRise', mode: 'level', target: 'motionLoop', gain: 3, floor: 0, releaseMs: 3000, attackMs: 300 }),
             ...hitRoutes('symAxis', 3.5, 250),
             createAudioRoute({ enabled: true, source: 'midsTreble', mode: 'level', curve: 'log', target: 'wiggle', gain: 1, floor: 0.1, releaseMs: 400 }),
             createAudioRoute({ enabled: true, source: 'mids', mode: 'level', curve: 'log', target: 'cameraZoom', gain: 0.5, floor: 0, releaseMs: 500 }),
@@ -646,13 +649,30 @@ export const AudioReactivePresetDefinitions: readonly AudioReactivePresetDefinit
     {
         name: 'parts-gravity',
         label: 'Parts gravity',
-        description: 'At each section rise the parts fall to a floor below the scene, one shelf after another, bounce, and rise back up; the kick bursts the symmetry axes and the mids and treble shimmer the atoms on top of the fall.',
+        description: 'Every part falls to a floor below the scene, one shelf after another, bounces, and rises back up, round and round; the loudness sets its pace (slower in quiet, up to twice as fast in loud passages), a section rise kicks it up; the kick bursts the symmetry axes and the mids and treble shimmer the atoms on top of the loop.',
         analysis: BurstAnalysis,
         animation: BurstMotion,
-        loop: { kind: 'gravity', clock: 'rise', strength: 1 },
+        loop: { kind: 'gravity' },
         routes: () => [
-            /** each section rise kicks one run of the loop (a rise is a pulse: its drive crosses 0.5 once, the long release re-arms it); while it runs the drive also speeds it up */
-            createAudioRoute({ enabled: true, source: 'sectionRise', mode: 'level', target: 'motionLoop', gain: 3, floor: 0, releaseMs: 6000, attackMs: 700 }),
+            /** the loop always runs; its drive sets the speed both ways (0.5x quiet, 2x loud): the loudness sets the pace, a section rise (a build or a drop) kicks it up for a few seconds */
+            createAudioRoute({ enabled: true, source: 'amplitude', mode: 'level', target: 'motionLoop', gain: 1.5, floor: 0.2, releaseMs: 800, attackMs: 200 }),
+            createAudioRoute({ enabled: true, source: 'sectionRise', mode: 'level', target: 'motionLoop', gain: 3, floor: 0, releaseMs: 3000, attackMs: 300 }),
+            ...hitRoutes('symAxis', 3.5, 250),
+            createAudioRoute({ enabled: true, source: 'midsTreble', mode: 'level', curve: 'log', target: 'wiggle', gain: 1, floor: 0.1, releaseMs: 400 }),
+            createAudioRoute({ enabled: true, source: 'mids', mode: 'level', curve: 'log', target: 'cameraZoom', gain: 0.5, floor: 0, releaseMs: 500 }),
+        ],
+    },
+    {
+        name: 'parts-cycle',
+        label: 'Parts cycle',
+        description: 'Every part runs the tower, the vortex and the fall in turn, one round each, switching where all are home; the loudness sets its pace (slower in quiet, up to twice as fast in loud passages), a section rise kicks it up; the kick bursts the symmetry axes and the mids and treble shimmer the atoms on top of the loop.',
+        analysis: BurstAnalysis,
+        animation: BurstMotion,
+        loop: { kind: 'cycle' },
+        routes: () => [
+            /** the loop always runs; its drive sets the speed both ways (0.5x quiet, 2x loud): the loudness sets the pace, a section rise (a build or a drop) kicks it up for a few seconds */
+            createAudioRoute({ enabled: true, source: 'amplitude', mode: 'level', target: 'motionLoop', gain: 1.5, floor: 0.2, releaseMs: 800, attackMs: 200 }),
+            createAudioRoute({ enabled: true, source: 'sectionRise', mode: 'level', target: 'motionLoop', gain: 3, floor: 0, releaseMs: 3000, attackMs: 300 }),
             ...hitRoutes('symAxis', 3.5, 250),
             createAudioRoute({ enabled: true, source: 'midsTreble', mode: 'level', curve: 'log', target: 'wiggle', gain: 1, floor: 0.1, releaseMs: 400 }),
             createAudioRoute({ enabled: true, source: 'mids', mode: 'level', curve: 'log', target: 'cameraZoom', gain: 0.5, floor: 0, releaseMs: 500 }),
