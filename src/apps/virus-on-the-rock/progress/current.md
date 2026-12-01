@@ -6,7 +6,6 @@ queue ([TODO.md](../TODO.md)).
 
 ## In flight
 
-, Steady & Hits; stacked on #90 + #91 (carries their conflict resolution). Waits on Ludo.
 
 ## Waiting on Ludo
 
