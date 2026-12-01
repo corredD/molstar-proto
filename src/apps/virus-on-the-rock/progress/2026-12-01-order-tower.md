@@ -58,4 +58,63 @@ measuring and the checks: scripts; review gate: Opus agents.
 
 ## Decided
 
-(filled in as the lane goes)
+- **Advisor (before shaders):** keep the slot-from-`aInstance` design; do not grow the scene bounding sphere (camera
+  reset on a bounds jump, `lodMotionScale` divides by its radius, the tower would drift right on every departure);
+  one pivot per shelf, not `uInvariantBoundingSphere` (cartoon and surface have different ones and would split);
+  check every vertex path calls `applyTransformAnimation` and that impostor radii follow the scale; check the meso
+  objects have a `units` binding; `Section (rise)` is a pulse; exempt `order` from the duck; relayout when a render
+  object is rebuilt; integer-safe `floor((i + 0.5) / K)`. All taken; the answers below.
+- **Slots from `aInstance`, no attribute** (me, brief). 21 shelves x 60 copies on 6CGV, 608 render objects on the Machinery
+  of Life scene: nothing uploaded per instance, layout O(shelves).
+- **Not the scene sphere** (advisor): near/far come from the camera's focus (`camera.ts updateClip`), not the scene
+  sphere, so a tower inside the view needs no grown bounds. Culling is relaxed per object instead (`renderer.ts`).
+- **The tower is placed in the view, not beside the scene** (me): on the camera's right at the target's depth, 62 % of
+  the half width wide, 85 % of the half height up and down, so it is on screen however the user framed the scene.
+  Ludo's "right is the camera's right when the parts leave": captured at departure (`placeOrderTower`).
+- **Per-object uniforms are not `'material'`** (found in the first run: all 21 shelves collapsed onto one row, since the
+  objects of one representation share a material id and a material uniform is set once per id).
+- **A shelf = (structure, symmetry group)**, sorted largest bounding radius first (bottom), ties in unit order; one band
+  per shelf, its height following the root of the area its copies take (equal bands made a hundred-shelf Machinery of
+  Life tower unreadable, the first try); each shelf scaled alone to its band; orientation kept; leave order = shelf order
+  (stagger 0.5 of the drive), return reversed by the same math.
+- **Impostor radius** scales with the part (`orderScale` in `spheres.vert`, `cylinders.vert`): the matrix scale does not
+  reach them. Lines (screen-space width), points, text, images and volumes: not moved (points and text do not call the
+  animation chunk).
+- **Complex visuals and baked meshes stay put** (`units` bindings only, `uAudioAffectInstances` 0 skipped).
+- **`Section (rise)` is a pulse**: the preset's route has a 0.7 s attack and a 6 s release, so the parts return as the
+  section settles, not on a fall event; a true "out until the next fall" needs a latch (open question for Ludo).
+- **Order is not ducked** (advisor): a state, like Camera step.
+- **Not a preset chip** (me): the Machinery of Life tower is a table of dots (hundreds of shelves, parts under a pixel); it
+  is in the shared list and Saved sets, not in `FeaturedPresetNames`. Ludo's call.
+
+## Built
+
+Core commits (`core: ...`, listed in `_spec/core-changes.md`): schema, shader chunk, renderer (global uniforms, relaxed
+culling), redraw tracker, route target, loop, manager's `orderBasis`, the preset. App: `order-tower.ts` (layout, placement,
+the state machine), `order-tower-ports.ts` (the plugin's parts), one subscription in `app.tsx` (a dozen lines). Tests:
+`_spec/order-tower.spec.ts` (17), `audio-order-route.spec.ts` (5), `audio-redraw.spec.ts` (+1).
+
+### Measured (headless Chromium, Metal, uncapped rAF with a camera nudge per frame, 6 s, `tower.mjs.txt`)
+
+| scene | build | drive | mean ms/frame | p95 |
+|---|---|---|---|---|
+| Machinery of Life (608 objects) | base | 0 | 8.2, 7.9 | 11.9, 10.5 |
+| | this lane | 0 | 8.2, 8.3 | 10.8, 11.3 |
+| | | 0.5 | 8.9, 8.4 | 10.8, 10.5 |
+| | | 1 | 8.8, 8.6 | 10.6, 10.5 |
+| 6CGV (24 objects) | base | 0 | 2.9, 2.9 | 5.3, 5.4 |
+| | this lane | 0 | 2.8 | 5.0 |
+| | | 0.5 | 3.0 | 5.5 |
+| | | 1 | 2.5 | 4.9 |
+
+No regression at drive 0 (the two extra per-object uniforms cost nothing measurable). At drive 1 the Machinery of Life
+scene costs +5-8 % (every instance-grid cell is drawn, none culled). A second 6CGV run overlapped with `tsc` and `jest`
+and is discarded. At rest nothing draws (0.2 draws/s with a held drive, redraw on change only).
+
+### Culling proof
+
+`meso-close-culling-relaxed.png` (the camera 0.3 of its distance from the tower): the tower is drawn.
+`meso-close-culling-off.png`, the same view with the relaxation off (`cull.mjs.txt` sets a global the renderer read
+temporarily): the instance grid culls the parts, the view is empty. `meso-tower.png`, `6cgv-tower.png`,
+`6cgv-flight.png` (drive 0.5, the stagger).
+
