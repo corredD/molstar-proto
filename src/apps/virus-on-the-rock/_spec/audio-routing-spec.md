@@ -72,18 +72,19 @@ audio element ─► analyser (band envelopes, beat) ─► stems ─► router 
   8. Sum per channel, capped at 40.
 
 - **The `motionLoop` target** (the motion loop, 2026-12-01; was `order`, a saved route with `order` loads as it). One
-  more drive, `Motion loop`, no Who. The loop (Tower, Vortex or Gravity, chosen in Motion Targets) runs on **its own
-  clock** (`MotionLoopClock`, `motion-loop.ts`): `phase += dt (1 + d) / period`, period in seconds, or with a locked tempo
-  the nearest whole number of bars (the rate follows the tempo, the phase never jumps); its amplitude, how far along the
-  loop parts go, is `A = clamp(strength + d, 0, 1)`, `d` the clamped sum of the routes. So **the drive adds to the phase
-  speed (up to 2x) and to the amplitude**; the loop rests (amplitude 0, phase 0, nothing drawn, no uniform branch taken)
-  while `A` is under 0.001. Clock *Continuous*: runs while `A` is up. Clock *On rise*: rests at home; `d` crossing 0.5
-  upward starts one run (phase 0 to 1), re-armed under 0.2, a kick during a run is ignored; the presets Parts tower,
-  Parts vortex, Parts gravity (On rise, strength 1) send `Section (rise)` to it with a 0.7 s attack and a 6 s release, so
-  a rise kicks one run. Every other route keeps acting on top: the shader adds the loop to the matrix the other routes
-  made. It is a state, not a hit: like Camera step and Duck it is **not ducked**. A running loop redraws every frame (it
-  has a time term), a resting one not at all (`AudioRedrawTracker`). The layout is the app's (`order-tower.ts`), made once
-  each time the loop leaves rest; the per-frame path is O(1) uniforms.
+  more drive, `Motion loop`, no Who. The loop (Tower, Vortex, Gravity, or Cycle through the three; chosen in Motion
+  Targets) **is always on**: it runs at full amplitude, with or without sound, from the moment a kind is chosen (the
+  Virus on the Rock app starts on Cycle; the core default is Off, so no other Mol* app draws every frame for it). It has
+  its own clock (`MotionLoopClock`, `motion-loop.ts`): `phase += dt speed / period`, the period in seconds, or with a
+  locked tempo the nearest whole number of bars. **The route sets the speed, both ways**: `speed = 2^(2 (d - 0.5))`
+  with `d` the clamped sum of the routes, so no drive runs at 0.5x, half a drive at normal speed, a full drive at 2x;
+  it never stops or reverses, and the clock follows it with a 0.3 s time constant so the phase never jumps. Every part
+  is home at phase 0 and 1; a new kind, the next motion of Cycle, or Off take effect only where the phase wraps. Every
+  other route keeps acting on top: the shader adds the loop to the matrix the other routes made. A section rise is a
+  speed kick (a route from `Section (rise)` to it, as in the Parts presets); it does not advance Cycle, which moves on
+  every round. It is a state, not a hit: like Camera step and Duck it is **not ducked**. A running loop redraws every
+  frame (it has a time term), so a scene with a loop on is never idle. The layout is the app's (`order-tower.ts`), made at
+  every wrap; the per-frame path is O(1) uniforms.
 
 ## Rules
 

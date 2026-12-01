@@ -358,6 +358,40 @@ function fakeScene(groups: { count: number, radius: number, objects: number }[])
     return { parts, ports, basis, setDrive: (d: number) => { drive = d; }, setPhase: (p: number) => { phase = p; }, setRadius: (r: number) => { radius = r; }, counts: () => ({ walks, cameraReads }), draws: () => draws, makeValues };
 }
 
+describe('OrderTower, a scene that changes while the loop runs', () => {
+    it('a group that appears mid-round stays home and joins at the next wrap; the parts in flight keep their slots and ranks', () => {
+        const scene = fakeScene([{ count: 8, radius: 30, objects: 1 }]);
+        const tower = new OrderTower(scene.ports);
+        scene.setDrive(1); scene.setPhase(0.05);
+        tower.update();
+        scene.setPhase(0.4);
+        const before = Array.from(scene.parts[0].values.uOrderLayout.ref.value).concat(Array.from(scene.parts[0].values.uOrderPivot.ref.value));
+        const late = { values: scene.makeValues(), instanceCount: 60, group: { late: 1 }, pivot: Vec3(), radius: 90 };
+        scene.parts.push(late);
+        tower.update();
+        expect(late.values.uOrderLayout.ref.value[0]).toBe(0);
+        expect(Array.from(scene.parts[0].values.uOrderLayout.ref.value).concat(Array.from(scene.parts[0].values.uOrderPivot.ref.value))).toEqual(before);
+        scene.setPhase(0.01);
+        tower.update();
+        expect(late.values.uOrderLayout.ref.value[0]).toBeGreaterThan(0);
+    });
+
+    it('a loop that started on an empty scene lays the parts out at the next wrap, not when they appear', () => {
+        const scene = fakeScene([]);
+        const tower = new OrderTower(scene.ports);
+        scene.setDrive(1); scene.setPhase(0.02);
+        tower.update();
+        scene.setPhase(0.5);
+        const part = { values: scene.makeValues(), instanceCount: 10, group: {}, pivot: Vec3(), radius: 30 };
+        scene.parts.push(part);
+        tower.update();
+        expect(part.values.uOrderLayout.ref.value[0]).toBe(0);
+        scene.setPhase(0.03);
+        tower.update();
+        expect(part.values.uOrderLayout.ref.value[0]).toBeGreaterThan(0);
+    });
+});
+
 describe('OrderTower, while the loop stays out', () => {
     it('stands the loop again where it wraps (every part is home), from the scene and camera of that moment, and not before', () => {
         const scene = fakeScene([{ count: 8, radius: 30, objects: 1 }]);

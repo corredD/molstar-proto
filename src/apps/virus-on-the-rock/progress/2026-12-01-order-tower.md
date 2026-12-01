@@ -222,3 +222,36 @@ would be a one-line follow-up (Ludo's call).
 
 `lane-reviewer` (Opus): 1 must-fix, 3 should-fix, 7 nits; `lane-skeptic`: must-fix down to a nit (trackball keeps up orthogonal; reachable only by a hand-set camera), N1 new (basis stale while a continuous loop stays out), loop settings not saved with routes up to should; strength-slider pop refuted. Fixed (one commit): degenerate camera basis (test), GLSL rotation columns and pivot pinned plus vortex "routes on top" (tests), clock switch mid-loop no longer snaps home (test), basis placed again where the phase wraps (test), `#define` constants as float literals (test), ui.md entry moved to Motion Targets.
 Left open: a kind swap mid-loop jumps parts (no crossfade); loop settings (kind, clock, strength) are not saved with a route list, so an old Parts tower list loads under the current loop settings (Ludo: save them with the list?); the LoopRest pop (about 1 px); a continuous loop with strength > 0 redraws every frame even where nothing is laid out; names `uOrderDrive` / `driveOrder` still carry the amplitude.
+
+## Always-on loop (Ludo on #92, 2026-12-01)
+
+Ludo: "the motion should always be on and looping. the motion accelerate it or slow it down. we could also have a
+cycle through the 3 motions."
+
+Built: the loop is always on at full amplitude whenever a kind is chosen (Tower, Vortex, Gravity, **Cycle**; the VotR app
+starts on Cycle, the core default is Off so no other Mol* app draws every frame). The strength and the Continuous / On rise
+switch are gone. **Speed** = `2^(2 (d - 0.5))` of the route drive d (0.5x at 0, 1x at 0.5, 2x at 1; never stops or
+reverses; a 0.3 s time constant keeps the phase continuous); period tempo-locked to whole bars. **Cycle** advances every
+round (tower, vortex, gravity), a new kind or Off takes effect at the wrap, when every part is home. **Rise**: a Section
+(rise) route to Motion loop is a speed kick; I chose not to make it advance Cycle (it moves on every round anyway).
+**Presets**: one featured chip, **Parts cycle**; Parts tower / vortex / gravity stay defined (not chips; the kind is also
+chosen in the card). All send the loudness (`amplitude`, gain 1.5, floor 0.2) and the section rise to the loop's speed.
+
+### Measured (always on, no sound, headless Metal, `--prd`; `shots-rework/loop2.mjs.txt`; machine busier than the first run, compare rows within this table only)
+
+| scene | off | Tower | Vortex | Gravity | Cycle |
+|---|---|---|---|---|---|
+| 6CGV frame mean ms (uncapped, camera nudged) | 6.8 | 5.6 | 8.4 | 7.3 | 6.1 |
+| 6CGV draws/s with no nudge | 0.3 | 129 | 116 | 121 | 135 |
+| Machinery of Life frame mean ms | 7.5 | 7.7 | 7.8 | 8.3 | 7.6 |
+| Machinery of Life draws/s with no nudge | 0.3 | 144 | 125 | 123 | 123 |
+
+Honest reading: the cost is **never idle any more**: with a loop on the canvas draws every frame (here ~120-145/s, the
+uncapped rAF of the harness; 60/s on a 60 Hz display) where an Off scene draws 0.3/s. Per frame the loop costs 0-10 % on
+Machinery of Life (culling relaxed, every instance-grid cell drawn) and is within noise on 6CGV (parts leave the view).
+So the real price is the continuous draw (battery, fan) and, on Machinery of Life, ~10 % of a frame. Possible fix, if Ludo
+wants it: a `Pause` while the tab is hidden (the rAF already stops), or cap the loop's redraw to 30 Hz (loop motion is
+slow); not built.
+
+### Review (always-on)
+`lane-reviewer`: 1 must-fix, 4 should-fix, 5 nits. **Must-fix, fixed (tests first-class in the same commit): a group that appears mid-round (every mesoscale load, boot on an empty scene) re-laid the whole tower and popped every part in flight**; now a changed or new group stays home and joins at the next wrap. Also fixed: smoothing test, core-default-Off test, stale comments, an unreachable line. Left open: a rebuilt render object draws home for one frame (the stale walk runs after the draw); "VotR boots on Cycle" has no test (needs the app); at no drive the loop runs at 0.5x so the period slider reads double; a stale walk per frame (O(objects), no allocation) is now always paid.

@@ -4,7 +4,7 @@
  * @author Ludovic Autin <autin@scripps.edu>
  */
 
-import { DefaultMotionLoop, loopPeriodS, MotionLoopClock, MotionLoopSettings } from '../../../mol-geo/geometry/motion-loop';
+import { DefaultMotionLoop, loopPeriodS, loopSpeed, MotionLoopClock, MotionLoopSettings } from '../../../mol-geo/geometry/motion-loop';
 import { getAudioReactivePreset } from '../../helpers/audio-reactive-presets';
 import { createEmptyAudioReactiveFrame, DefaultAudioBandDefinitions } from '../audio-reactor';
 import { AudioRouteTargets, AudioRouter, createAudioRoute, createZeroDrives, draftsFromRoutes, parseAudioRouting, routeHasScope, routesFromDrafts, serializeAudioRouting } from '../audio-routing';
@@ -50,17 +50,14 @@ describe('audio target motionLoop (the motion loop)', () => {
     });
 
 
-    it('the Parts tower, vortex and gravity presets send the section rise to it, slowly, set their loop, and keep a beat route', () => {
-        for (const [name, kind] of [['parts-tower', 'tower'], ['parts-vortex', 'vortex'], ['parts-gravity', 'gravity']] as const) {
+    it('the Parts presets set their loop, send the loudness and the section rise to its speed, and keep a beat route; Parts cycle is the featured one', () => {
+        for (const [name, kind] of [['parts-tower', 'tower'], ['parts-vortex', 'vortex'], ['parts-gravity', 'gravity'], ['parts-cycle', 'cycle']] as const) {
             const preset = getAudioReactivePreset(name);
             const routes = preset.routes!();
             const loop = routes.filter(r => r.target === 'motionLoop');
-            expect(loop).toHaveLength(1);
-            expect(loop[0]).toMatchObject({ source: 'sectionRise', mode: 'level' });
-            expect(loop[0].releaseMs).toBeGreaterThanOrEqual(3000);
-            expect(loop[0].attackMs).toBeGreaterThanOrEqual(300);
+            expect(loop.map(r => r.source).sort()).toEqual(['amplitude', 'sectionRise']);
             expect(routes.some(r => r.target === 'symAxis')).toBe(true);
-            expect(preset.loop).toMatchObject({ kind, clock: 'rise', strength: 1 });
+            expect(preset.loop).toEqual({ kind });
         }
     });
 
@@ -75,7 +72,7 @@ describe('audio target motionLoop (the motion loop)', () => {
     });
 });
 
-const settings = (patch: Partial<MotionLoopSettings> = {}): MotionLoopSettings => ({ ...DefaultMotionLoop, ...patch });
+const settings = (patch: Partial<MotionLoopSettings> = {}): MotionLoopSettings => ({ ...DefaultMotionLoop, kind: 'tower', ...patch });
 /** runs `seconds` of 60 Hz frames, calling `each` after each; returns the time reached */
 function run(clock: MotionLoopClock, s: MotionLoopSettings, drive: number | ((t: number) => number), seconds: number, t0 = 0, bpm = 0, each?: (t: number) => void) {
     let t = t0;
@@ -87,101 +84,124 @@ function run(clock: MotionLoopClock, s: MotionLoopSettings, drive: number | ((t:
     return t;
 }
 
-describe('the motion loop clock', () => {
-    it('is at rest with nothing driving it: no phase, no amplitude (nothing is drawn); Off is always at rest', () => {
-        const clock = new MotionLoopClock();
-        run(clock, settings(), 0, 5);
-        expect(clock.phase).toBe(0);
-        expect(clock.amplitude).toBe(0);
-        const off = new MotionLoopClock();
-        run(off, settings({ kind: 'off', strength: 1 }), 1, 2);
-        expect(off.amplitude).toBe(0);
+describe('the motion loop speed', () => {
+    it('is 0.5x at no drive, 1x at half, 2x at full, never stopped or reversed, rising with the drive', () => {
+        expect(loopSpeed(0)).toBeCloseTo(0.5);
+        expect(loopSpeed(0.5)).toBeCloseTo(1);
+        expect(loopSpeed(1)).toBeCloseTo(2);
+        expect(loopSpeed(7)).toBe(2);
+        expect(loopSpeed(-3)).toBeCloseTo(0.5);
+        let last = 0;
+        for (let d = 0; d <= 1; d += 0.05) { expect(loopSpeed(d)).toBeGreaterThan(last); last = loopSpeed(d); }
     });
-
-    it('continuous: the phase runs while the loop has an amplitude, once round in its period, and wraps', () => {
-        const clock = new MotionLoopClock();
-        const s = settings({ strength: 0.5, periodS: 8 });
-        // the first frame only sets the time
-        const t = run(clock, s, 0, 2);
-        expect(clock.phase).toBeCloseTo(2 / 8, 1);
-        expect(clock.amplitude).toBe(0.5);
-        run(clock, s, 0, 6, t);
-        expect(Math.min(clock.phase, 1 - clock.phase)).toBeLessThan(0.05);
-    });
-
-    it('its route drive adds to the amplitude (strength + drive, at most 1) and to the speed (up to twice as fast)', () => {
-        const slow = new MotionLoopClock(), fast = new MotionLoopClock();
-        run(slow, settings({ strength: 0.2 }), 0, 1);
-        run(fast, settings({ strength: 0.2 }), 1, 1);
-        expect(slow.amplitude).toBeCloseTo(0.2);
-        expect(fast.amplitude).toBe(1);
-        expect(fast.phase / slow.phase).toBeCloseTo(2, 1);
-        const mid = new MotionLoopClock();
-        run(mid, settings({ strength: 0.2 }), 0.3, 0.2);
-        expect(mid.amplitude).toBeCloseTo(0.5);
-    });
-
-    it('the drive falling to nothing rests the loop at home, the amplitude falling to 0 first (no jump)', () => {
-        const clock = new MotionLoopClock();
-        const seen: number[] = [];
-        run(clock, settings(), t => Math.max(0, 1 - t), 3, 0, 0, () => seen.push(clock.amplitude));
-        for (let i = 1; i < seen.length; i++) expect(seen[i - 1] - seen[i]).toBeLessThan(0.05);
-        expect(clock.amplitude).toBe(0);
-        expect(clock.phase).toBe(0);
-    });
-
     it('with a locked tempo the period is a whole number of bars: 8 s at 120 BPM (2 s a bar) is 4 bars, at 100 BPM (2.4 s a bar) 3 bars', () => {
         expect(loopPeriodS(8, 120, true)).toBeCloseTo(8);
         expect(loopPeriodS(8, 100, true)).toBeCloseTo(7.2);
         expect(loopPeriodS(8, 100, false)).toBe(8);
         expect(loopPeriodS(0.1, 100, true)).toBeCloseTo(2.4);
+    });
+});
+
+describe('the motion loop clock (always on)', () => {
+    it('Off is at rest: no phase, no amplitude', () => {
         const clock = new MotionLoopClock();
-        run(clock, settings({ strength: 1, periodS: 8 }), 0, 3.6, 0, 100);
+        run(clock, settings({ kind: 'off' }), 1, 3);
+        expect(clock.amplitude).toBe(0);
+        expect(clock.phase).toBe(0);
+    });
+
+    it('runs at full amplitude with no drive and no sound, from the first frame, at half speed, and wraps', () => {
+        const clock = new MotionLoopClock();
+        const s = settings({ periodS: 8 });
+        let t = run(clock, s, 0, 0.1);
+        expect(clock.amplitude).toBe(1);
+        t = run(clock, s, 0, 6, t);
+        // the speed eases to 0.5 over ~0.3 s: 6.1 s at about half speed of an 8 s period
+        expect(clock.phase).toBeGreaterThan(0.33);
+        expect(clock.phase).toBeLessThan(0.45);
+        run(clock, s, 0, 10, t);
+        expect(clock.amplitude).toBe(1);
+    });
+
+    it('the drive sets the speed both ways: a loud drive runs about 4x faster than none, a half drive is normal', () => {
+        const [slow, mid, fast] = [0, 0.5, 1].map(d => { const c = new MotionLoopClock(); run(c, settings({ periodS: 100 }), d, 20); return c.phase; });
+        expect(mid / slow).toBeGreaterThan(1.8);
+        expect(fast / mid).toBeGreaterThan(1.8);
+        expect(mid).toBeCloseTo(0.2, 1);
+    });
+
+    it('the phase never jumps when the drive does (a step from 0 to 1 and back, one frame at a time)', () => {
+        const clock = new MotionLoopClock();
+        let last = 0, worst = 0;
+        run(clock, settings({ periodS: 4 }), t => (Math.floor(t * 2) % 2 ? 1 : 0), 10, 0, 0, () => {
+            worst = Math.max(worst, ((clock.phase - last) + 1) % 1);
+            last = clock.phase;
+        });
+        // at most 2x speed: 1/60 s of a 4 s period
+        expect(worst).toBeLessThan(2 / 60 / 4 + 1e-6);
+    });
+
+    it('the speed follows the drive through the 0.3 s smoothing: one frame after a step to full drive it is still near normal', () => {
+        const clock = new MotionLoopClock();
+        const s = settings();
+        const t = run(clock, s, 0, 2);
+        expect(clock.speed).toBeCloseTo(0.5, 2);
+        run(clock, s, 1, 1 / 60, t);
+        expect(clock.speed).toBeLessThan(0.7);
+        run(clock, s, 1, 3, t + 17);
+        expect(clock.speed).toBeCloseTo(2, 1);
+    });
+
+    it('the core default is Off: a clock with it never runs, so no other Mol* app redraws for the loop', () => {
+        expect(DefaultMotionLoop.kind).toBe('off');
+        const clock = new MotionLoopClock();
+        run(clock, { ...DefaultMotionLoop }, 1, 3);
+        expect(clock.amplitude).toBe(0);
+    });
+
+    it('with a locked tempo the loop follows the bars', () => {
+        const clock = new MotionLoopClock();
+        run(clock, settings({ periodS: 8 }), 0.5, 3.6, 0, 100);
         expect(clock.phase).toBeCloseTo(0.5, 1);
     });
 
-    it('on rise: it rests until the drive crosses 0.5 upward, then makes one run from 0 to 1 and rests; a kick during a run is ignored', () => {
+    it('Cycle runs tower, vortex, gravity, tower, one round each, switching only where the phase wraps', () => {
         const clock = new MotionLoopClock();
-        const s = settings({ clock: 'rise', strength: 1, periodS: 4 });
-        let t = run(clock, s, 0.4, 2);
-        expect(clock.running).toBe(false);
-        expect(clock.amplitude).toBe(0);
-        // a rise: the drive pulses up and stays up (the long release)
-        t = run(clock, s, 1, 0.5, t);
-        expect(clock.running).toBe(true);
-        expect(clock.phase).toBeGreaterThan(0);
-        const mid = clock.phase;
-        // dips under the re-arm mark and rises again during the run: no restart
-        t = run(clock, s, 0.1, 0.2, t);
-        t = run(clock, s, 1, 0.2, t);
-        expect(clock.phase).toBeGreaterThan(mid);
-        // the run ends at home and does not start again while the drive stays up
-        t = run(clock, s, 1, 4, t);
-        expect(clock.running).toBe(false);
-        expect(clock.phase).toBe(0);
-        expect(clock.amplitude).toBe(0);
-        // re-armed under 0.2, the next rise starts the next run
-        t = run(clock, s, 0.05, 0.5, t);
-        run(clock, s, 1, 0.3, t);
-        expect(clock.running).toBe(true);
+        const s = settings({ kind: 'cycle', periodS: 2 });
+        const seen: string[] = [];
+        let last = 0, changesOffWrap = 0, prev = clock.active;
+        run(clock, s, 0.5, 14, 0, 0, () => {
+            if (clock.active !== prev) {
+                if (prev !== 'off' && !(clock.phase < last)) changesOffWrap++;
+                seen.push(clock.active);
+                prev = clock.active;
+            } else if (!seen.length && clock.active !== 'off') seen.push(clock.active);
+            last = clock.phase;
+        });
+        expect(changesOffWrap).toBe(0);
+        expect(seen.slice(0, 5)).toEqual(['tower', 'vortex', 'gravity', 'tower', 'vortex']);
     });
 
-    it('switching to On rise mid-loop finishes the round instead of snapping home', () => {
+    it('a motion chosen mid-round starts at the next wrap (no jump); Off finishes the round', () => {
         const clock = new MotionLoopClock();
-        let t = run(clock, settings({ strength: 1, periodS: 4 }), 0, 1.5);
-        expect(clock.phase).toBeGreaterThan(0.3);
-        const before = clock.amplitude;
-        t = run(clock, settings({ clock: 'rise', strength: 1, periodS: 4 }), 0, 1 / 60, t);
-        expect(clock.amplitude).toBe(before);
-        run(clock, settings({ clock: 'rise', strength: 1, periodS: 4 }), 0, 4, t);
-        expect(clock.phase).toBe(0);
+        let t = run(clock, settings({ kind: 'tower', periodS: 4 }), 0.5, 1.5);
+        expect(clock.active).toBe('tower');
+        const phase = clock.phase;
+        t = run(clock, settings({ kind: 'gravity', periodS: 4 }), 0.5, 0.2, t);
+        expect(clock.active).toBe('tower');
+        expect(clock.phase).toBeGreaterThan(phase);
+        t = run(clock, settings({ kind: 'gravity', periodS: 4 }), 0.5, 4, t);
+        expect(clock.active).toBe('gravity');
+        run(clock, settings({ kind: 'off', periodS: 4 }), 0.5, 5, t);
+        expect(clock.active).toBe('off');
         expect(clock.amplitude).toBe(0);
+        expect(clock.phase).toBe(0);
     });
 
-    it('holds a phase for measurements, at the amplitude the settings and the drive give', () => {
+    it('holds a phase for measurements', () => {
         const clock = new MotionLoopClock();
         clock.hold = 0.4;
-        run(clock, settings({ strength: 1 }), 0, 1);
+        run(clock, settings(), 0, 1);
         expect(clock.phase).toBe(0.4);
         expect(clock.amplitude).toBe(1);
     });
@@ -189,7 +209,7 @@ describe('the motion loop clock', () => {
     it('allocates nothing per frame (the same fields, numbers only)', () => {
         const clock = new MotionLoopClock();
         const keys = Object.keys(clock).join();
-        run(clock, settings({ strength: 1 }), 0.5, 2);
+        run(clock, settings(), 0.5, 2);
         expect(Object.keys(clock).join()).toBe(keys);
     });
 });

@@ -331,7 +331,7 @@ export class AudioReactiveAnimationManager {
     readonly state = {
         audioPlayer: new BehaviorSubject<HTMLAudioElement | null>(null),
         status: new BehaviorSubject<AudioReactiveStatus>(InitialAudioReactiveStatus),
-        /** the motion loop's kind, clock, period and strength (one write path: `setMotionLoop`) */
+        /** the motion loop's kind and period (one write path: `setMotionLoop`) */
         motionLoop: new BehaviorSubject<Readonly<MotionLoopSettings>>(DefaultMotionLoop),
         params: new BehaviorSubject<AudioReactiveAnimationManagerValues>(PD.getDefaultValues(AudioReactiveAnimationManagerParams)),
         /** which audio source drives which visual channel, and who each route moves (audio-routing.ts) */
@@ -480,7 +480,7 @@ export class AudioReactiveAnimationManager {
     setMotionLoop(patch: Partial<MotionLoopSettings>) {
         const cur = this.state.motionLoop.value;
         const next = { ...cur, ...patch };
-        if (next.kind === cur.kind && next.clock === cur.clock && next.periodS === cur.periodS && next.strength === cur.strength) return;
+        if (next.kind === cur.kind && next.periodS === cur.periodS) return;
         this.state.motionLoop.next(next);
     }
 
