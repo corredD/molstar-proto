@@ -89,12 +89,16 @@ const tmpHome = Vec3();
 export function packAttractParts(parts: ReadonlyArray<AttractPartInput>, R: number, maxTextureSize: number): AttractPacked {
     let count = 0, volume = 0;
     const seen = new Set<number>();
+    // the visuals of one part have bounding spheres of their own: the part's radius is the largest, so they share one shell
+    const radiusOf = new Map<number, number>();
+    parts.forEach((p, i) => { const g = p.group ?? -1 - i; radiusOf.set(g, Math.max(radiusOf.get(g) ?? 0, p.radius)); });
     parts.forEach((p, i) => {
         count += p.instanceCount;
         const g = p.group ?? -1 - i;
         if (seen.has(g)) return;
         seen.add(g);
-        volume += p.instanceCount * (4 / 3) * Math.PI * p.radius * p.radius * p.radius;
+        const r = radiusOf.get(g)!;
+        volume += p.instanceCount * (4 / 3) * Math.PI * r * r * r;
     });
     const maxWidth = Math.max(1, maxTextureSize >> 1);
     const width = Math.max(1, Math.min(maxWidth, Math.ceil(Math.sqrt(count))));
@@ -110,7 +114,7 @@ export function packAttractParts(parts: ReadonlyArray<AttractPartInput>, R: numb
             data[k * 4] = tmpHome[0];
             data[k * 4 + 1] = tmpHome[1];
             data[k * 4 + 2] = tmpHome[2];
-            data[k * 4 + 3] = attractStandoff(hash01(key + i), volume, p.radius, R);
+            data[k * 4 + 3] = attractStandoff(hash01(key + i), volume, radiusOf.get(p.group ?? -1 - pi)!, R);
         }
     });
     return { base, count, width, height, data };
@@ -200,9 +204,10 @@ export class AttractSim {
         if (newRound || (this.count === 0 && ++this.retry % 16 === 0)) {
             const changed = this.collect(renderables);
             // nothing has a slot yet (the layout comes a frame late, or the scene has none): look again in a few frames
-            if (this.eligible.length > 0 && (changed || !this.targets)) this.build(frame);
+            if (changed || (!this.targets && this.eligible.length > 0)) this.build(frame);
             this.needsReset = true;
         }
+        this.lastRound = frame.round;
         if (!this.targets || this.count === 0) return;
         const dt = newRound || this.needsReset ? 0 : Math.max(0, frame.phase - this.lastPhase);
         this.lastRound = frame.round;

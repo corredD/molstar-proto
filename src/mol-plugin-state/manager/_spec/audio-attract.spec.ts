@@ -248,6 +248,14 @@ describe('attract: the pile and the texture', () => {
         for (let k = 0; k < 3; k++) expect(two.data[k * 4 + 3]).toBe(one.data[k * 4 + 3]);
     });
 
+    it('visuals of one part with different bounding radii still share their shells', () => {
+        const t = new Float32Array(16);
+        t.set([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]);
+        const a = { transforms: t, instanceCount: 1, pivot: Vec3(), radius: 20, group: 0.5 }, b = { ...a, radius: 24 };
+        const p = packAttractParts([a, b], R, 4096);
+        expect(p.data[7]).toBe(p.data[3]);
+    });
+
     it('the homes of an object are the pivot through each instance matrix (the shader\'s `from`)', () => {
         const t = new Float32Array(16);
         // rotated 90 degrees about z, translated by (5, 6, 7)
@@ -293,7 +301,7 @@ describe('attract: the simulation object (a stub context)', () => {
         const sim = new AttractSim(stub);
         const calls = { build: 0, step: 0, free: 0 };
         const a = sim as any;
-        a.build = function () { calls.build++; this.targets = [{ destroy() { } }, { destroy() { } }]; this.count = 1; };
+        a.build = function () { calls.build++; this.bound.length = 0; this.bound.push(...this.eligible); this.targets = [{ destroy() { } }, { destroy() { } }]; this.count = this.eligible.length; };
         a.step = () => { calls.step++; a.needsReset = false; };
         const free = a.free.bind(a);
         a.free = () => { calls.free++; free(); };
@@ -325,10 +333,29 @@ describe('attract: the simulation object (a stub context)', () => {
 
     it('with nothing eligible it neither builds nor walks the objects every frame', () => {
         const { sim, calls } = make();
+        const walks = { n: 0 };
         const objs = [renderable(0)];
+        const r0 = objs[0];
+        let visible = true;
+        Object.defineProperty(r0.state, 'visible', { get() { walks.n++; return visible; }, set(v) { visible = v; } });
         for (let i = 0; i < 40; i++) sim.update(frame({ round: 1, phase: 0.01 * i }), objs);
         expect(calls.build).toBe(0);
         expect(calls.step).toBe(0);
+        // the walk is every 16 frames, not every frame
+        expect(walks.n).toBeLessThanOrEqual(4);
+    });
+
+    it('when the last object leaves at a round start the state is emptied and no pass runs', () => {
+        const { sim, calls } = make();
+        const objs = [renderable(1)];
+        sim.update(frame({ round: 1, phase: 0.01 }), objs);
+        expect(calls.build).toBe(1);
+        objs[0].state.visible = false;
+        const steps = calls.step;
+        sim.update(frame({ round: 2, phase: 0.01 }), objs);
+        sim.update(frame({ round: 2, phase: 0.05 }), objs);
+        expect(calls.build).toBe(2);
+        expect(calls.step).toBe(steps);
     });
 });
 
