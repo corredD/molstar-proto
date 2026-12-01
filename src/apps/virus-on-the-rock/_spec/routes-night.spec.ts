@@ -151,6 +151,10 @@ describe('routes-night presets', () => {
             };
             expect(sym(NoStemEvents, false)).toBeGreaterThan(10);
             expect(sym({ kick: 0, snare: 0, bassNote: 0, live: true }, true)).toBe(0);
+            // with a model, a kick and a bass note together stay near the stems-off hit (16 + 4): at a bass-note gain of 10 they summed to 26
+            const both = sym({ kick: 1, snare: 0, bassNote: 1, live: true }, true);
+            expect(both).toBeGreaterThan(15);
+            expect(both).toBeLessThanOrEqual(20.01);
         });
     });
 
