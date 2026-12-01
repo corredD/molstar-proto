@@ -265,4 +265,5 @@ Each its own commit, no app hunks; measurements in [progress/2026-11-30-perf-rev
 - **`mol-plugin-state/manager/audio-routing.ts`**: the target `colorTheme` ('Colors: theme (on events)'), appended at the
   list end, and its zero in `createZeroDrives`. Not a shader target and not scoped (no `AudioScopeKinds` entry, no slot):
   the app reads its drive on the CPU and changes the Mol\* colour theme on its rising edge. Routes saved before it load
-  unchanged (test in `_spec/audio-routing.spec.ts`). *votr only*.
+  unchanged (test in `_spec/audio-routing.spec.ts`). Like `cameraStep` it is not ducked by a duck route (a ducked
+  drive could miss the route's absolute edge; test in the same file). *votr only*.

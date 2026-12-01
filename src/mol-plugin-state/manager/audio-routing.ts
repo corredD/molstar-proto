@@ -381,8 +381,8 @@ export class AudioRouter {
         for (const route of routes) {
             if (!route.enabled) continue;
             const value = this.values.get(route.id) ?? 0;
-            // the key itself is never ducked: a kick ducking the rest still hits at full strength
-            const scaled = route.target === 'duck' || route.target === 'cameraStep' || route.target === 'cameraStepEach' || duckSources.has(this.states.get(route.id)?.source ?? route.source) ? value : value * duck;
+            // the key itself is never ducked: a kick ducking the rest still hits at full strength; nor the event targets, whose edge a ducked drive could miss
+            const scaled = route.target === 'duck' || route.target === 'cameraStep' || route.target === 'cameraStepEach' || route.target === 'colorTheme' || duckSources.has(this.states.get(route.id)?.source ?? route.source) ? value : value * duck;
             if (route.affect && route.affect.level !== 'all' && routeHasScope(route.target)) {
                 // a narrowed route never falls into the global drive: with the slots full it adds nothing (D3)
                 if (this.scopes.length < AudioScopeSlotCount) {

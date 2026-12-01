@@ -74,6 +74,17 @@ describe('audio routing', () => {
         expect(router.drives.symAxis).toBeCloseTo(0.2);
     });
 
+    it('does not duck the event targets: a theme hit on a ducked frame still crosses the route\'s edge', () => {
+        const router = new AudioRouter();
+        const route = (source: 'stemDrums' | 'stemBass', target: 'colorTheme' | 'cameraStep' | 'duck', gain: number) => createAudioRoute({
+            enabled: true, source, mode: 'level', target, gain, floor: 0, releaseMs: 0,
+        });
+        const stems = { drums: 1, bass: 1, other: 0, vocals: 0 };
+        router.update([route('stemBass', 'colorTheme', 1), route('stemBass', 'cameraStep', 1), route('stemDrums', 'duck', 5)], EmptyFrame, stems, 16);
+        expect(router.drives.colorTheme).toBeCloseTo(1);
+        expect(router.drives.cameraStep).toBeCloseTo(1);
+    });
+
     it('gives a narrowed route its own shader slot, not the channel everyone shares', () => {
         const router = new AudioRouter();
         const all = createAudioRoute({ enabled: true, source: 'stemBass', mode: 'level', target: 'symAxis', gain: 1, floor: 0, releaseMs: 0 });
