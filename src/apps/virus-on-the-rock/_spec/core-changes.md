@@ -74,13 +74,34 @@ manager has no audio and no Who.
 - **Glow and hue** (`apply-light-color.glsl.ts`, `assign-color-varying`, `color-*-params`, `common-frag-params`,
   `direct-volume.frag`): emissive boost, hue rotation per 20 Å cell, per-vertex Who through `vAudioLight`. *needs work*:
   glow uncapped, missing in tracing and bloom variants, hue cells fixed in world space.
+- **Ordering animation** (order-tower, 2026-12-01; commits `core: ordering animation: ...`, no app hunks; app side in
+  `order-tower.ts`, `order-tower-ports.ts`). The parts of a scene fly to a tower and back, driven by the audio target
+  `order`. No new define and no per-instance attribute: the shader computes a copy's slot from `aInstance` and two
+  per-object vec4 uniforms (`uOrderLayout` = columns, pitch, first row's y, scale; `uOrderPivot` = the pivot in the
+  part's own space, the rank of its shelf's first copy), both *not* `'material'` (the objects of one representation share
+  a material id, so a material uniform would be set once for all of them and every shelf would get the first one's
+  layout; found in the first run). Global uniforms `uOrderDrive`, `uOrderOrigin` (xyz, w = arc height), `uOrderRight`
+  (xyz, w = the rank span of one shelf), `uOrderUp` (`schema.ts`; `renderer.ts` reads them from `AudioReactiveFrame`
+  `driveOrder` and `order: OrderBasis`, again only when the basis `version` changes). `applyOrder` in
+  `common-animation.glsl.ts` runs last in `applyTransformAnimation`: `p = smoothstep(clamp(d (1 + 0.5) - rank 0.5, 0, 1))`,
+  an arc toward the camera, the part's centre on its slot at p = 1, scaled by its shelf's scale about the pivot (so
+  `spheres.vert` and `cylinders.vert` scale their impostor radius by `orderScale`, which they do not take from the
+  matrix); under `OrderRest` (0.001) or with no layout (`uOrderLayout.x = 0`) the transform is returned as it is: one
+  uniform branch at drive 0. Points, text, images and volumes do not call `applyTransformAnimation` and stay put.
+  **Culling (D18, first part):** while the order drive is over rest, `renderer.ts renderObject` does not frustum-cull,
+  hi-Z-cull or instance-grid-cull an object that has a layout (the grid is culled with a frustum that contains
+  everything and no occluder, so every cell is drawn; object and cell LOD distances stay at the home position). The
+  scene's bounding sphere is not grown (that would reset the camera, change `lodMotionScale` and make the tower drift
+  right on every departure): the camera's near/far come from the camera's focus, not the scene sphere. Not done: the
+  per-instance LOD level of a part in the tower follows its home distance, and bursts of the other motions are still
+  culled by static spheres. `audio-redraw.ts` renders on a change of the order drive only (no time term). *votr only*.
 - **Motion toggles** (`atomWiggleEnabled`, `instanceTumbleEnabled`) and their `scene.ts` guards. *candidate*.
 - **Dead GLSL**: `getAudioSource`, `getSoftAudioDrive`, `hasResolvedAssemblyTumbleAxis`, `getAssemblyAxisDrive`.
 - **Duplicate constant**: `AnimationAssemblyAxisMaxCount` and `AudioReactiveAssemblyAxisMaxCount` (both 32).
 
 ## plugin
 
-- **`animation-loop.ts`**: the per-frame audio steps (§3 of architecture.md); `IlluminationGlow` 0.35, `HueTurnPerDrive`
+- **`animation-loop.ts`**: the per-frame audio steps (§3 of architecture.md); passes `driveOrder` (clamped to 1) and the manager's `orderBasis` (order-tower); `IlluminationGlow` 0.35, `HueTurnPerDrive`
   0.25; LOD motion scale (uncapped). *fix first*: imports the audio managers into the loop.
 - **`context.ts`**: `managers.audioReactive`. *fix first*: make it opt-in (a behavior or the app).
 

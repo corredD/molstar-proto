@@ -71,6 +71,17 @@ audio element ─► analyser (band envelopes, beat) ─► stems ─► router 
   7. Duck.
   8. Sum per channel, capped at 40.
 
+- **The `order` target** (order-tower, 2026-12-01). One more drive, `Parts: fly to the tower`: 0 is the assembly, 1 every
+  part on its slot of the tower; the sum of its routes is clamped to 1 by the loop, and the target has no Who. It needs no
+  motion toggle (rule 4: nothing to turn on). It is a state, not a hit: like Camera step and Duck it is **not ducked**, so a
+  kick keying a Duck route does not pull the parts home. The router is unchanged (Level, Hits, attack, release, curve,
+  threshold and stand-in work on it as on any target); routes saved before the target existed load as they did. A held
+  value (the tower out, or at rest) does not redraw; a change does (`AudioRedrawTracker`). The section sources are pulses
+  (their value fades as the long average catches up), so a Level route from `Section (rise)` with a long attack and release
+  sends the parts out at the rise and brings them back as the section settles, not on an explicit fall: the Parts tower
+  preset's 0.7 s attack and 6 s release. The layout is the app's (`order-tower.ts`), made once each time the drive leaves
+  rest; the per-frame path is one uniform per frame.
+
 ## Rules
 
 1. **The shared signal path is fixed.** Stems, bands and beat stay as committed (HEAD b1cdfbb72). No change to them to

@@ -61,7 +61,7 @@ inputs below."
 
 **Audio Routing.** One block per route:
 - Enabled, Source, Mode (Level / Hits), ×. Sources end with Beat LFO (1/1), (1/2), (1/4) (a cosine on the tempo's phase, 1 on the beat, once per 1, 2 or 4 beats) and Bar phase (4 beats) (a sawtooth 0–1 over the counted bar); all four read 0 without a tempo lock; then "Onset (flux)", "Percussive level", "Harmonic level" (no stems needed).
-- → Target (the last: Camera step (every rise)), Curve (Linear / Log / Exp). Source labels added: Pitch (dominant frequency), Loudness (vs. the song, soft), Section (rise), Section (fall). Sources end with Beat LFO (1/1), (1/2), (1/4) and Bar phase (4 beats) (all four read 0 without a tempo lock).
+- → Target (Parts: fly to the tower follows Whole object; the last: Camera step (every rise)), Curve (Linear / Log / Exp). Source labels added: Pitch (dominant frequency), Loudness (vs. the song, soft), Section (rise), Section (fall). Sources end with Beat LFO (1/1), (1/2), (1/4) and Bar phase (4 beats) (all four read 0 without a tempo lock).
 - Who: "the whole view" for camera, opacity, clip, background, step, duck; otherwise a level (All, Model, Entity,
   Instance, Chain; + Residue, Atom for wiggle, illumination, spectrum), a choice, and ◎ (from the selection).
 - Gain 0–20, step 0.1; a live meter, full at 8.

@@ -1,0 +1,43 @@
+// usage: node tower.mjs <port> <scene: meso|6cgv> <label> [drives comma list] [measure]
+import { createRequire } from 'module';
+const pw = '/Users/ludovicautin/meso-dev-lanes/planar-lens/node_modules/.pnpm/playwright@1.63.0/node_modules/playwright/index.js';
+const { chromium } = createRequire(pw)(pw);
+const [port, scene, label, drivesArg = '0,0.5,1', measure = ''] = process.argv.slice(2);
+const drives = drivesArg.split(',').map(Number);
+const browser = await chromium.launch({ headless: true, args: ['--use-angle=metal', '--autoplay-policy=no-user-gesture-required', '--disable-renderer-backgrounding', '--disable-background-timer-throttling', '--disable-gpu-vsync', '--disable-frame-rate-limit'] });
+const page = await browser.newPage({ viewport: { width: 1400, height: 900 } });
+page.on('console', m => { if (/error|order/i.test(m.text())) console.log('[page]', m.text().slice(0, 300)); });
+await page.goto(`http://localhost:${port}/build/virus-on-the-rock/`);
+await page.waitForFunction(() => !!window.__vorProbe, null, { timeout: 90000 });
+await page.waitForFunction(() => (window.__vorProbe.viewer.plugin.canvas3d?.getRenderObjects().length ?? 0) > 10, null, { timeout: 240000 });
+if (scene === '6cgv') {
+  await page.evaluate(async () => { await window.__vorProbe.loadPdb('6cgv', true); });
+  await page.waitForTimeout(8000);
+}
+await page.waitForTimeout(8000);
+await page.evaluate(async () => {
+  await window.__vorProbe.loadAudioUrl('examples/angine.mp3', 'angine');
+  await window.__vorProbe.viewer.plugin.managers.audioReactive.play();
+});
+await page.waitForTimeout(30000);
+const setDrive = d => page.evaluate(d => {
+  const a = window.__vorProbe.viewer.plugin.managers.audioReactive;
+  const affect = a.state.routes.value[0]?.affect ?? { level: 'all' };
+  a.setRoutes([{ id: 9001, enabled: true, source: 'amplitude', mode: 'level', curve: 'linear', target: 'order', gain: 0, floor: d, releaseMs: 0, attackMs: 0, threshold: 0, standIn: false, affect }]);
+}, d);
+const frameStats = () => page.evaluate(async () => {
+  const c = window.__vorProbe.viewer.plugin.canvas3d; let draws = 0; const sub = c.didDraw.subscribe(() => draws++);
+  const iv = []; let last = performance.now(), run = true, k = 0; const raf = () => { const t = performance.now(); iv.push(t - last); last = t; const p = c.camera.state.position; c.camera.setState({ position: [p[0] + ((k++ & 1) ? 1e-3 : -1e-3), p[1], p[2]] }); if (run) requestAnimationFrame(raf); }; requestAnimationFrame(raf);
+  await new Promise(r => setTimeout(r, 6000)); run = false; sub.unsubscribe(); iv.sort((a, b) => a - b);
+  const q = p => iv[Math.min(iv.length - 1, Math.floor(p * iv.length))]; const mean = iv.reduce((a, b) => a + b, 0) / iv.length;
+  return `draws/s ${(draws / 6).toFixed(1)} mean ${mean.toFixed(1)}ms p50 ${q(.5).toFixed(1)} p95 ${q(.95).toFixed(1)} max ${q(1).toFixed(1)}`;
+});
+for (const d of drives) {
+  await setDrive(d);
+  await page.waitForTimeout(3500);
+  const info = await page.evaluate(() => { const a = window.__vorProbe.viewer.plugin.managers.audioReactive; return `drive ${a.drives.order.toFixed(3)} objs ${window.__vorProbe.viewer.plugin.canvas3d.getRenderObjects().length}`; });
+  if (measure) console.log(`[${label}] d=${d} ${info} ${await frameStats()}`);
+  await page.screenshot({ path: `shots/${label}-d${d}.png` });
+  console.log(`[${label}] d=${d} ${info}`);
+}
+await browser.close();

@@ -238,7 +238,8 @@ song the clip pass writes the base values back once and rests (`cpu-channels.spe
 - **Who is per material, the ranges per visual.** See features §8: likely wrong ranges on all but the first visual of
   a representation. One range per slot; 8 slots, the 9th silently global.
 - **Culling ignores the motion.** Frustum, LOD, hi-Z, fog and near/far use static bounding spheres; a burst at drive 13
-  with scale 15 moves a 30 Å unit ~65 Å, at drive 40 hundreds.
+  with scale 15 moves a 30 Å unit ~65 Å, at drive 40 hundreds. The ordering animation's parts are exempt from frustum, hi-Z
+  and instance-grid culling while they are out (order-tower, core-changes.md); their LOD still follows the home position.
 - **CPU channels are the app's.** Camera, opacity, clip and background targets do nothing in other Mol\* apps; the
   Mesoscale Explorer's preset buttons never set routes.
 - **Dead parameters still shown.** `audio*Source/Strength/Floor`, `tumbleTranslationMode`, `uAudioAffectCount/Instances`
