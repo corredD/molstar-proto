@@ -14,7 +14,7 @@ const routesOf = (name: AudioReactivePresetName) => getPresetRoutes(getAudioReac
 /** the sources that read 0 with no stem model and no noStemsSource */
 const StemOnly = new Set(['stemDrums', 'stemBass', 'stemOther', 'stemVocals']);
 /** targets a floor would hold on: a floor on them moves the structure or the camera all the time, or keeps the culling open */
-const NoFloor = new Set(['symAxis', 'order', 'colorTheme', 'cameraStep', 'cameraStepEach', 'duck', 'background']);
+const NoFloor = new Set(['symAxis', 'motionLoop', 'colorTheme', 'cameraStep', 'cameraStepEach', 'duck', 'background']);
 
 describe('routes-night presets', () => {
     it('are defined once, with a label and a description', () => {
@@ -55,12 +55,13 @@ describe('routes-night presets', () => {
 
     it('Tower Rise: the tower follows the section with a slow rise and a slower fall, and the hues turn through it', () => {
         const rs = routesOf('tower-rise');
-        const tower = rs.filter(r => r.target === 'order');
+        const tower = rs.filter(r => r.target === 'motionLoop');
         expect(tower).toHaveLength(1);
         expect(tower[0].source).toBe('sectionRise');
         expect(tower[0].attackMs).toBeGreaterThanOrEqual(1000);
         expect(tower[0].releaseMs).toBeGreaterThan(tower[0].attackMs);
         expect(tower[0].threshold).toBeGreaterThan(0);
+        expect(getAudioReactivePreset('tower-rise').loop).toMatchObject({ kind: 'tower', clock: 'rise' });
         expect(rs.some(r => r.target === 'colorSpectrum' && r.source === 'sectionRise')).toBe(true);
         // not a copy of Parts tower
         expect(draftsFromRoutes(rs)).not.toEqual(draftsFromRoutes(routesOf('parts-tower')));
@@ -122,7 +123,7 @@ describe('routes-night presets', () => {
         const E: any = createEmptyAudioReactiveFrame(DefaultAudioBandDefinitions as any);
         const stems = { drums: 0, bass: 0, other: 0, vocals: 0 };
         /** quiet for 20 s, then a step of the loudness by k: the max of a drive, and how many times it passes 0.5 after falling under 0.25 (the Cycle edge) */
-        function run(name: AudioReactivePresetName, target: 'order' | 'colorTheme', k: number, from = 0.03, to = 0.03 * k) {
+        function run(name: AudioReactivePresetName, target: 'motionLoop' | 'colorTheme', k: number, from = 0.03, to = 0.03 * k) {
             const rs = routesOf(name), r = new AudioRouter();
             let max = 0, edges = 0, armed = true;
             for (let t = 0; t < 60000; t += 16) {
@@ -133,9 +134,9 @@ describe('routes-night presets', () => {
             return { max, edges };
         }
         it('Tower Rise: a doubling of the loudness fills the tower, a x1.5 swell does nothing', () => {
-            expect(run('tower-rise', 'order', 2).max).toBeGreaterThanOrEqual(1);
-            expect(run('tower-rise', 'order', 1.5).max).toBe(0);
-            expect(run('tower-rise', 'order', 1).max).toBe(0);
+            expect(run('tower-rise', 'motionLoop', 2).max).toBeGreaterThanOrEqual(1);
+            expect(run('tower-rise', 'motionLoop', 1.5).max).toBe(0);
+            expect(run('tower-rise', 'motionLoop', 1).max).toBe(0);
         });
         it('Section Palette: steady loudness changes no theme, a doubling steps once, a break steps once', () => {
             expect(run('section-palette', 'colorTheme', 1).edges).toBe(0);

@@ -3,14 +3,14 @@
  *
  * @author Ludovic Autin <autin@scripps.edu>
  *
- * The ordering animation's tower (order-tower.ts) on a plugin: which render objects can fly, the camera, the drive.
+ * The motion loop's layout (order-tower.ts) on a plugin: which render objects can fly, the camera, the drive.
  */
 
 import type { AnimationData } from '../../mol-geo/geometry/animation';
 import { Vec3 } from '../../mol-math/linear-algebra/3d/vec3';
 import type { PluginContext } from '../../mol-plugin/context';
 import { getAudioAffectBinding } from '../../mol-repr/structure/audio-affect-binding';
-import { OrderCamera, OrderPart, OrderTowerPorts } from './order-tower';
+import { OrderCamera, OrderPart, OrderScene, OrderTowerPorts } from './order-tower';
 
 /**
  * Ports on `plugin`: every render object of a units visual (a chain kind and its copies; the cartoon and the surface of
@@ -20,22 +20,24 @@ import { OrderCamera, OrderPart, OrderTowerPorts } from './order-tower';
 export function createOrderTowerPorts(plugin: PluginContext): OrderTowerPorts {
     const audio = plugin.managers.audioReactive;
     const part: OrderPart = { values: undefined as unknown as OrderPart['values'], instanceCount: 0, group: undefined as unknown as object, pivot: Vec3(), radius: 0 };
-    const camera: { -readonly [K in keyof OrderCamera]: OrderCamera[K] } = {
-        position: Vec3(), target: Vec3(), up: Vec3(), fov: 0, aspect: 1,
-    };
+    const camera: { -readonly [K in keyof OrderCamera]: OrderCamera[K] } = { position: Vec3(), target: Vec3(), up: Vec3() };
+    const scene: { -readonly [K in keyof OrderScene]: OrderScene[K] } = { center: Vec3(), radius: 1 };
     return {
-        drive: () => audio.drives.order,
+        drive: () => audio.loopClock.amplitude,
+        phase: () => audio.loopClock.phase,
         basis: audio.orderBasis,
         camera: () => {
-            const canvas3d = plugin.canvas3d!;
-            const { state, viewport } = canvas3d.camera;
+            const { state } = plugin.canvas3d!.camera;
             Vec3.copy(camera.position, state.position);
             Vec3.copy(camera.target, state.target);
             Vec3.copy(camera.up, state.up);
-            // the half height of the view at the target is tan(fov / 2) x distance in both projections (camera.ts)
-            camera.fov = state.fov;
-            camera.aspect = viewport.height > 0 ? viewport.width / viewport.height : 1;
             return camera;
+        },
+        scene: () => {
+            const sphere = plugin.canvas3d!.boundingSphereVisible;
+            Vec3.copy(scene.center, sphere.center);
+            scene.radius = sphere.radius;
+            return scene;
         },
         requestDraw: () => plugin.canvas3d?.requestDraw(),
         forEachPart: visit => {

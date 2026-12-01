@@ -74,9 +74,9 @@ describe('AudioRedrawTracker', () => {
         }
     });
 
-    it('the order drive renders on change only: a tower held out, or the assembly at rest, is the same picture', () => {
+    it('the motion loop has a time term: it renders every frame while its amplitude is up, once when it falls to rest, never at rest', () => {
         const t = new AudioRedrawTracker();
-        expect(run(t, [0, 0.4, 0.8, 1, 1, 1, 0.5, 0, 0].map(d => ({ ...frame(), driveOrder: d })))).toEqual([false, true, true, true, false, false, true, true, false]);
+        expect(run(t, [0, 0.4, 0.8, 1, 1, 1, 0.5, 0, 0].map(d => ({ ...frame(), driveOrder: d })))).toEqual([false, true, true, true, true, true, true, true, false]);
         const w = new AudioRedrawTracker();
         expect(run(w, [0.5, 5e-4, 1e-4].map(d => ({ ...frame(), driveOrder: d })))).toEqual([true, true, false]);
     });

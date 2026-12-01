@@ -24,7 +24,7 @@ export interface AudioRedrawFrame {
 const MaxScopes = 8;
 /** below this a drive moves nothing visible; a release decays toward 0 without reaching it (down to denormals) */
 const RestDrive = 1e-6;
-/** the ordering animation's rest (the shader's OrderRest): a drive under it moves no part, so a release's long tail draws nothing */
+/** the motion loop's rest (the shader's LoopRest): an amplitude under it moves no part, so a release's long tail draws nothing */
 const OrderRest = 1e-3;
 
 /**
@@ -55,10 +55,11 @@ export class AudioRedrawTracker {
         this.prevIllumination = frame.illumination;
         this.prevHue = frame.hue;
         this.prevMotion = motion;
-        // the ordering animation has no time term: a held tower or assembly is the same picture, only a change draws
+        // the motion loop has a time term (its phase runs while its amplitude is up): a running loop draws every frame,
+        // a resting one only the frame it stops
         let order = frame.driveOrder ?? 0;
         if (!(order > OrderRest)) order = 0;
-        if (order !== this.prevOrder) render = true;
+        if (order > 0 || order !== this.prevOrder) render = true;
         this.prevOrder = order;
 
         const count = Math.min(frame.scopeCount, MaxScopes);

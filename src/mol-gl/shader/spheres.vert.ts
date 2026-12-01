@@ -128,7 +128,7 @@ void main(void){
     #include assign_clipping_varying
     #include assign_size
 
-    vRadius = size * uModelScale * orderScale(aInstance);
+    vRadius = size * uModelScale;
 
     vec4 position4 = vec4(position, 1.0);
     vModelPosition = (uModel * transform * position4).xyz; // for clipping in frag shader
@@ -139,7 +139,7 @@ void main(void){
             vRadius *= uLod.w;
         } else {
             // the level was chosen on the CPU by the instance's home position: a part away in the tower keeps it
-            vec3 lodPosition = (uOrderDrive > OrderRest && uOrderLayout.x > 0.0) ? (uModel * aTransform * position4).xyz : vModelPosition;
+            vec3 lodPosition = (uOrderDrive > LoopRest && uOrderLayout.x > 0.0) ? (uModel * aTransform * position4).xyz : vModelPosition;
             d = (dot(uCameraPlane.xyz, lodPosition) + uCameraPlane.w) / uModelScale;
             float f = min(
                 smoothstep(uLod.x, uLod.x + uLod.z, d),

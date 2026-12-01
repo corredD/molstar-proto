@@ -61,7 +61,7 @@ inputs below."
 
 **Audio Routing.** One block per route:
 - Enabled, Source, Mode (Level / Hits), ×. Sources end with Beat LFO (1/1), (1/2), (1/4) (a cosine on the tempo's phase, 1 on the beat, once per 1, 2 or 4 beats) and Bar phase (4 beats) (a sawtooth 0–1 over the counted bar); all four read 0 without a tempo lock; then "Onset (flux)", "Percussive level", "Harmonic level" (no stems needed).
-- → Target (Parts: fly to the tower follows Whole object; the last two: Camera step (every rise), Colors: theme (on events)), Curve (Linear / Log / Exp). Source labels added: Pitch (dominant frequency), Loudness (vs. the song, soft), Section (rise), Section (fall). Sources end with Beat LFO (1/1), (1/2), (1/4) and Bar phase (4 beats) (all four read 0 without a tempo lock).
+- → Target (Motion loop follows Whole object; the last two: Camera step (every rise), Colors: theme (on events)), Curve (Linear / Log / Exp). Source labels added: Pitch (dominant frequency), Loudness (vs. the song, soft), Section (rise), Section (fall). Sources end with Beat LFO (1/1), (1/2), (1/4) and Bar phase (4 beats) (all four read 0 without a tempo lock).
 - On a route to "Colors: theme (on events)": a row Mode (Cycle / Pick) and "Min. X s" (0.5-10 s, default 3), then one chip per theme
   (Mol*'s labels: Chain Id, Hydrophobicity, Entity Id, Sequence Id, Residue Name, Model Index, Secondary Structure, Illustrative; the first four on, the ones with the shortest frame gap),
   in that order; the last one on cannot be turned off.
@@ -99,6 +99,8 @@ clips; they stay in the shared list). **Mismatch**: Stem Drift's description say
 - Beat Threshold 0–2, 0.01, 1.1. **Mismatch**: the manager's range is 0.5–4, and the beat cycle no longer reads it.
 - Atom Wiggle 0–16 (1), Instance Beat 0–200 (1), Whole Object 0–32 (1), Axis Amplitude 0–200 (15).
 
+- **Motion Targets, Motion loop** (2026-12-01): chips Off / Tower / Vortex / Gravity; with a loop: chips Continuous / On rise, sliders Loop period (s, 2-30) and Loop strength (0-1), a note that a locked tempo rounds the period to bars. The route target `Motion loop` drives it.
+
 **Clip Reactivity.** Off / On, Scale 0–4 (1). Nothing to act on until a clip object exists and a route targets it; the
 app cannot add one.
 
@@ -120,3 +122,4 @@ Structure ("ENTRYID | label"), Audio, Playback (Playing / Stopped), Preset, Axis
 - `vor-wave-gradient` and `.vor-wave-line` (unused since wave lines are per route).
 - Two stacked JSDoc blocks above `MesoscaleExample`; misplaced ones above `chooseRepresentationMode` and
   `RepresentationMode`; `ensureSpacefillRepresentation` applies the mesoscale preset.
+
