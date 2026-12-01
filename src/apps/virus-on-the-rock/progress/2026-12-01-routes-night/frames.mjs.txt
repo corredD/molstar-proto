@@ -1,0 +1,48 @@
+// usage: node frames.mjs <port> <scene:meso|6CGV> <presets,comma> (a prod build; the same preset may repeat: interleave the Burst baseline)
+// Per preset: apply it, play angine from 0, measure rAF intervals, long tasks and draws over audio seconds 8-48 (the entry and the rises at 13-46 s), stems off.
+import { createRequire } from 'module';
+const P = '/Users/ludovicautin/meso-dev-lanes/planar-lens/node_modules/.pnpm/playwright@1.63.0/node_modules/playwright/index.js';
+const { chromium } = createRequire(P)(P);
+const [port, scene, presetList] = process.argv.slice(2);
+const browser = await chromium.launch({ headless: true, args: ['--use-angle=metal', '--autoplay-policy=no-user-gesture-required', '--disable-renderer-backgrounding', '--disable-background-timer-throttling'] });
+const page = await browser.newPage({ viewport: { width: 1600, height: 1000 } });
+page.on('pageerror', e => console.error('pageerror', e.message));
+await page.goto(`http://localhost:${port}/build/virus-on-the-rock/`);
+await page.waitForFunction(() => !!window.__vorProbe, null, { timeout: 90000 });
+await page.waitForFunction(() => (window.__vorProbe.viewer.plugin.canvas3d?.getRenderObjects().length ?? 0) > 10, null, { timeout: 180000 });
+await page.waitForTimeout(15000);
+if (scene !== 'meso') {
+    await page.evaluate(async (id) => { await window.__vorProbe.loadPdb(id, true); }, scene);
+    await page.waitForTimeout(15000);
+}
+await page.evaluate(() => window.__vorProbe.viewer.plugin.managers.audioReactive.setParams({ stemModel: 'off' }));
+for (const preset of presetList.split(',')) {
+    await page.evaluate(async (preset) => {
+        const app = window.__vorProbe, m = app.viewer.plugin.managers.audioReactive;
+        m.pause?.();
+        await app.applyAudioPreset(preset);
+        await app.loadAudioUrl('examples/angine.mp3', 'angine');
+        await m.play();
+    }, preset);
+    await page.waitForFunction(() => window.__vorProbe.viewer.plugin.managers.audioReactive.state.audioPlayer.value.currentTime > 8, null, { timeout: 60000, polling: 250 });
+    const r = await page.evaluate(async () => {
+        const app = window.__vorProbe, m = app.viewer.plugin.managers.audioReactive, c = app.viewer.plugin.canvas3d, el = m.state.audioPlayer.value;
+        let draws = 0; const sub = c.didDraw.subscribe(() => draws++);
+        const iv = []; let last = performance.now(), run = true;
+        const raf = () => { const t = performance.now(); iv.push(t - last); last = t; if (run) requestAnimationFrame(raf); };
+        requestAnimationFrame(raf);
+        let lt = 0, ltMs = 0; const obs = new PerformanceObserver(l => { for (const e of l.getEntries()) { lt++; ltMs += e.duration; } });
+        try { obs.observe({ type: 'longtask' }); } catch { }
+        let n = 0, orderOut = 0, orderOn = 0, swaps = 0, shown;
+        const t0 = el.currentTime, w0 = performance.now();
+        const tm = setInterval(() => { n++; const o = m.drives.order; if (o > 1e-3) orderOn++; if (o > 0.1) orderOut++; const s = app.themeCycle.shown; if (s !== shown) { swaps++; shown = s; } }, 50);
+        while (el.currentTime < 48 && performance.now() - w0 < 70000) await new Promise(r => setTimeout(r, 250));
+        clearInterval(tm); run = false; sub.unsubscribe(); obs.disconnect(); m.pause();
+        const secs = (performance.now() - w0) / 1000;
+        iv.sort((a, b) => a - b); const q = p => iv[Math.min(iv.length - 1, Math.floor(p * iv.length))];
+        const mean = iv.reduce((a, b) => a + b, 0) / iv.length;
+        return `audio ${t0.toFixed(0)}-${el.currentTime.toFixed(0)} s (${secs.toFixed(0)} s wall): draws/s ${(draws / secs).toFixed(1)}, frame mean ${mean.toFixed(1)} ms, p50 ${q(0.5).toFixed(1)}, p95 ${q(0.95).toFixed(1)}, max ${q(1).toFixed(0)}, >25ms ${iv.filter(x => x > 25).length}/${iv.length}, long tasks ${lt} (${ltMs.toFixed(0)} ms); order>1e-3 ${(100 * orderOn / n).toFixed(0)}% >0.1 ${(100 * orderOut / n).toFixed(0)}%, theme swaps ${swaps}`;
+    });
+    console.log(`[${scene}] ${preset}: ${r}`);
+}
+await browser.close();

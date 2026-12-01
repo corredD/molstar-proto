@@ -289,6 +289,22 @@ Each its own commit, no app hunks; measurements in [progress/2026-11-30-perf-rev
 
 - **`mol-gl/webgl/resources.ts`**: the program cache's delete callback receives the wrapped program, but the pending set held the unwrapped one, so a program destroyed before it finished compiling stayed pending, and `finalizePrograms` waited on it for every later frame: no frame was drawn again. The pending set now holds the wrapped program. Seen as 0 draws a second on Machinery of Life after a clip define changed, about 30 after the fix (headless Chromium, Metal); the GL jest suites are skipped here, so the evidence is that probe, not a red test. *Upstream bug as well* (same code in molstar master).
 
+## theme-route (2026-11-30)
+
+- **`mol-plugin-state/manager/audio-routing.ts`**: the target `colorTheme` ('Colors: theme (on events)'), appended at the
+  list end, and its zero in `createZeroDrives`. Not a shader target and not scoped (no `AudioScopeKinds` entry, no slot):
+  the app reads its drive on the CPU and changes the Mol\* colour theme on its rising edge. Routes saved before it load
+  unchanged (test in `_spec/audio-routing.spec.ts`). Like `cameraStep` it is not ducked by a duck route (a ducked
+  drive could miss the route's absolute edge; test in the same file). *votr only*.
+
+## routes-night (2026-12-01)
+
+- **`mol-plugin-state/helpers/audio-reactive-presets.ts`**: three presets, `tower-rise`, `section-palette` and `steady-hits`
+  (names added to `AudioReactivePresetName`, entries after Spectral Garden). Route lists only, built from the features that
+  exist (gain, floor, curve, threshold, attack, release, noStemsSource); the Burst analysis and motions. No router, shader
+  or schema change; the presets use the targets `order` (order-tower) and `colorTheme` (theme-route). Test:
+  `_spec/routes-night.spec.ts`. *votr only*.
+
 ## attract (2026-12-01)
 
 Each its own commit, no app hunks; see [progress/2026-12-01-attract.md](../progress/2026-12-01-attract.md). *votr only*.

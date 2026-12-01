@@ -119,6 +119,18 @@ audio element ─► analyser (band envelopes, beat) ─► stems ─► router 
    beat and bass) follow the status's `mixMuted` (the same signal, read at heard time), not the toggle.
 7. **No change is shown to Ludo before it passes the expectations below.** Each source edit rebuilds and reloads the
    open page, which stops the song and resets the routes. Do not edit while Ludo is testing.
+8. **The colour theme route changes the theme on events, never per frame** (Ludo, 2026-11-30, theme-route). The target `Colors: theme
+   (on events)` (`colorTheme`) is a CPU channel with no shader slot, no Who, and not ducked (as the camera step: its edge is absolute);
+   its drive is read by `theme-cycle.ts` on each draw and on each status emission. It runs while the sound is **heard** (`heardPlaying`,
+   rule 6), not while the play button is on. A change rebuilds the colours of every representation in one commit (measured, headless
+   Metal, M1, prod build: 6CGV 15-30 ms; Machinery of Life 200-640 ms in all by theme, spread over frames in chunks of 16 representations with the structure sync held (each commit fires the hierarchy event: 14 full syncs a swap made chunks no shorter), leaving a frame gap of 50-120 ms; Model Index and Residue Name 170-230 ms (a shader variant, a larger palette); one commit was 100-385 ms). So: **Cycle** steps from the theme shown to the next of
+   the list (by name, wrapping) on the rising edge of the drive (above 0.5 after it dropped under 0.25); **Pick** spreads the drive (0 to 1) over
+   the list, with a margin of 0.15 of a step, applied only when the pick changes. Both wait at least the minimum interval (default 3 s,
+   0.5-10 s; never above 2 changes a second, WCAG 2.3.1) since the last change, and none starts while the last is applying or another
+   commit runs (an update built before another lands writes that representation's whole params as they were, losing the other's edit): a Cycle edge inside either is dropped; a Pick change
+   waits and applies the latest pick once; a change refused is tried again after the interval. The original themes come back when the route is
+   removed or turned off, and when the sound stops. A frame allocates nothing (a change allocates its promise). The mode, themes and interval
+   are the app's, not saved with a route list.
 
 ## Expectations (measured by `scripts/votr-sync/clicksync.mjs`, its generated click track; the offline baseline is `src/mol-plugin-state/manager/_spec/audio-pipeline.spec.ts`)
 

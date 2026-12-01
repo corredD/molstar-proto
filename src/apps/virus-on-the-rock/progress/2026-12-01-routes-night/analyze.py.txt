@@ -1,0 +1,29 @@
+import json,sys,numpy as np
+f=sys.argv[1]; song=f.split('/')[-1].split('-')[0]
+x=np.fromfile(f'/tmp/rn-{song}.raw',dtype=np.float32); hop=400
+n=len(x)//hop; loud=np.sqrt((x[:n*hop].reshape(n,hop)**2).mean(1))
+R=json.load(open(f))
+names=['t','sym','wig','ill','wave','hue','spin','order','theme','zoom','stepE','swaps']
+for p,v in R.items():
+    a=np.array(v['rows']); a=a[a[:,0]>=25.1]; t=a[:,0]; N=len(a)
+    # drop the first 0.3 s after each seek jump
+    dur=0; 
+    seg=np.concatenate([[0],np.flatnonzero(np.abs(np.diff(t))>2)+1,[N]])
+    secs=sum(t[seg[i+1]-1]-t[seg[i]] for i in range(len(seg)-1))
+    out=[f'{p} {f.split("/")[-1][:-5]} played {secs:.0f}s, {N} samples']
+    sh=lambda c,e: 100*np.mean(a[:,names.index(c)]>e)
+    out.append('active%% (>0.05): sym %.0f wig %.0f ill %.0f wave %.0f hue %.0f spin %.0f | order>1e-3 %.1f, >0.1 %.1f, >0.7 %.1f | zoom %.0f'%(sh('sym',.05),sh('wig',.05),sh('ill',.05),sh('wave',.05),sh('hue',.05),sh('spin',.05),sh('order',1e-3),sh('order',.1),sh('order',.7),sh('zoom',.05)))
+    o=a[:,7]>0.1; rises=0
+    for i in range(1,N):
+        if o[i] and not o[i-1] and abs(t[i]-t[i-1])<2: rises+=1
+    swaps=0
+    for i in range(1,len(seg)):
+        pass
+    sw=int(a[-1,11]-0)
+    out.append(f'tower leaves {rises}, theme swaps {sw}, mean drive sym {a[:,1].mean():.2f} wig {a[:,2].mean():.2f} ill {a[:,3].mean():.2f} wave {a[:,4].mean():.2f}; sym peaks>4: %d (%.1f/min), max sym %.1f'%(int(np.sum((a[1:,1]>4)&(a[:-1,1]<=4))),60*np.sum((a[1:,1]>4)&(a[:-1,1]<=4))/max(secs,1),a[:,1].max()))
+    li=np.clip(((t-25)*20).astype(int),0,n-1); L=loud[li]; q=L<=np.quantile(L,0.1)
+    motion=a[:,2]+a[:,3]+a[:,4]+a[:,5]
+    out.append('quietest decile (loud %.4f..%.4f rms): wig+ill+wave+hue>0.02 in %.0f%% of samples, mean %.2f'%(L[q].min(),L[q].max(),100*np.mean(motion[q]>0.02),motion[q].mean()))
+    pk=lambda th:int(np.sum((a[1:,1]>th)&(a[:-1,1]<=th)))
+    out.append('sym peaks/min >2: %.0f >4: %.0f >8: %.0f >12: %.0f; sym>4 for %.0f%% of time'%tuple([60*pk(th)/max(secs,1) for th in (2,4,8,12)]+[sh('sym',4)]))
+    print('\n  '.join(out))

@@ -9,11 +9,6 @@ itself is still open there: Ludo reorders this list).
 
 <!-- - **Title** (Dn): what I want to see. Check: what I do in the app and what I expect. -->
 
-- **Colour theme route** (Ludo, 2026-11-30): beside the hue spectrum, a route that changes the Mol\* colour theme:
-  cycle through themes, or pick the theme from the audio level. Theme changes are a colour rebuild, so they fire on
-  events (a hit, a section rise, every N bars), rate limited, never per frame. v1: a discrete swap; measure one swap
-  first (6CGV, the Machinery of Life scene). v2 (later): two themes preloaded, the new one sweeps across the structure
-  like the instance wave. Check: pick the route, play a song, the theme changes on the hits or the sections, no stall.
 
 ### Overnight 2026-11-27
 
@@ -81,7 +76,7 @@ From the four papers added to the article (notes in the vault Library, Audio-Mus
 
 - **Reactive part over a steady base** (Correia 2012, AVOL §2.1): a route floor so a target stays visible in quiet passages. Check that every preset sets a floor on its main visual route.
 - **Rhythm pulses, melody waves** (Correia §2.1): drums and bass → symmetry burst; other and vocals → instance wave. A preset that holds to this split.
-- **Hold on repeated events** (Temple 2020, Implementation): a retrigger hold so identical beats in a row do not fire again and again.
+- **Hold on repeated events** (Temple 2020, Implementation): a retrigger hold so identical beats in a row do not fire again and again. Measured in routes-night: on an Onset-mode route the Hit threshold does not thin the hits (the rise is normalized by its own running peak, so it reads 1 on most beats: moving the threshold on the drums and bass onset routes from 0.45 to 0.9 took the symmetry drive's peaks above 4 on angine from 77 to 66 a minute and its time above 4 from 64 % to 48 %); a Level route on the flux with threshold 0.7 thinned them to 28 % of the time. A hold, or a peak that is not reset by each rise, would make Onset thresholds work.
 - **Rarer events, bigger effect** (Temple, Table 3): a steady low layer (level routes) under rare strong hits (thresholded onsets) mapped to the biggest motion.
 - **Mark a structure change** (Temple): section rise → camera step and a short colour sweep before a new section.
 - **Slow mood layer** (Huang 2025, abstract): a preset-level mood from tempo and loudness over tens of seconds, beside the instant reactions (tempo LFO, section rise).

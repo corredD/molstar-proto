@@ -1,0 +1,6 @@
+[6CGV] drums-bass-burst: audio 8-48 s (40 s wall): draws/s 34.6, frame mean 16.7 ms, p50 16.6, p95 21.1, max 38, >25ms 5/2400, long tasks 0 (0 ms); order>1e-3 0% >0.1 0%, theme swaps 0
+[6CGV] tower-rise: audio 8-48 s (40 s wall): draws/s 34.6, frame mean 16.7 ms, p50 16.5, p95 21.4, max 33, >25ms 3/2404, long tasks 0 (0 ms); order>1e-3 39% >0.1 35%, theme swaps 0
+[6CGV] drums-bass-burst: audio 8-48 s (40 s wall): draws/s 34.6, frame mean 16.7 ms, p50 16.6, p95 21.5, max 32, >25ms 5/2401, long tasks 0 (0 ms); order>1e-3 0% >0.1 0%, theme swaps 0
+[6CGV] section-palette: audio 8-48 s (40 s wall): draws/s 34.6, frame mean 16.7 ms, p50 16.6, p95 21.5, max 37, >25ms 8/2400, long tasks 0 (0 ms); order>1e-3 0% >0.1 0%, theme swaps 2
+[6CGV] drums-bass-burst: audio 8-48 s (40 s wall): draws/s 34.6, frame mean 16.7 ms, p50 16.5, p95 21.4, max 33, >25ms 6/2401, long tasks 0 (0 ms); order>1e-3 0% >0.1 0%, theme swaps 0
+[6CGV] steady-hits: audio 8-48 s (40 s wall): draws/s 34.6, frame mean 16.7 ms, p50 16.5, p95 21.5, max 35, >25ms 3/2401, long tasks 0 (0 ms); order>1e-3 0% >0.1 0%, theme swaps 0
