@@ -8,7 +8,7 @@ import { SortedArray } from '../../../mol-data/int';
 import { groupSpanInElements } from '../../helpers/audio-affect';
 import { AudioReactiveAnimationManager } from '../audio-reactive-animation';
 import { createEmptyAudioReactiveFrame, DefaultAudioBandDefinitions } from '../audio-reactor';
-import { applyAudioRouteCurve, AudioRouteSources, isRouteHeard, routeSourceStem, AudioRestCutoff, clampAudioRouteThreshold, AudioRouter, AudioScopeKinds, createAudioRoute, draftsFromRoutes, isStemEventSource, maxScopeLevel, NoStemEvents, parseAudioRouting, routesFromDrafts, sameAudioAffect, serializeAudioRouting, StemEventValues } from '../audio-routing';
+import { applyAudioRouteCurve, AudioRouteSources, isRouteHeard, routeSourceStem, AudioRestCutoff, clampAudioRouteThreshold, AudioRouter, AudioScopeKinds, createAudioRoute, createZeroDrives, draftsFromRoutes, isStemEventSource, maxScopeLevel, NoStemEvents, parseAudioRouting, routeHasScope, routesFromDrafts, sameAudioAffect, serializeAudioRouting, StemEventValues } from '../audio-routing';
 
 const EmptyFrame = createEmptyAudioReactiveFrame(DefaultAudioBandDefinitions);
 const Chain = { level: 'chain' as const, entryId: '6Q3Q', modelNum: 1, entityId: '1', operatorName: '1', asymId: 'A' };
@@ -155,6 +155,21 @@ describe('audio routing', () => {
         expect(old?.[0].routes[0].floor).toBe(0);
         expect(old?.[0].routes[0].affect.atomId).toBe('CA');
         expect(old?.[0].routes[1].affect.level).toBe('all');
+    });
+
+    it('the colorTheme target: a file from before it loads unchanged, and the target is a CPU channel with no shader slot', () => {
+        const old = parseAudioRouting(JSON.stringify({ version: 1, name: 'Before', routes: [
+            { enabled: true, source: 'stemDrums', mode: 'onset', target: 'symAxis', gain: 2 },
+            { enabled: true, source: 'stemVocals', mode: 'level', target: 'colorSpectrum', gain: 1 },
+        ] }));
+        expect(old![0].routes.map(r => r.target)).toEqual(['symAxis', 'colorSpectrum']);
+        const routes = routesFromDrafts(old![0].routes);
+        expect(routes.length).toBe(2);
+        expect(createZeroDrives().colorTheme).toBe(0);
+        const theme = parseAudioRouting(JSON.stringify({ routes: [{ source: 'stemKick', mode: 'onset', target: 'colorTheme', gain: 2 }] }));
+        expect(theme![0].routes[0].target).toBe('colorTheme');
+        expect(routeHasScope('colorTheme')).toBe(false);
+        expect(maxScopeLevel('colorTheme')).toBe('all');
     });
 });
 

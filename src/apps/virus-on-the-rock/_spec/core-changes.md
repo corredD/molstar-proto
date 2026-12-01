@@ -259,3 +259,10 @@ Each its own commit, no app hunks; measurements in [progress/2026-11-30-perf-rev
 ## clip-plane (2026-11-30)
 
 - **`mol-gl/webgl/resources.ts`**: the program cache's delete callback receives the wrapped program, but the pending set held the unwrapped one, so a program destroyed before it finished compiling stayed pending, and `finalizePrograms` waited on it for every later frame: no frame was drawn again. The pending set now holds the wrapped program. Seen as 0 draws a second on Machinery of Life after a clip define changed, about 30 after the fix (headless Chromium, Metal); the GL jest suites are skipped here, so the evidence is that probe, not a red test. *Upstream bug as well* (same code in molstar master).
+
+## theme-route (2026-11-30)
+
+- **`mol-plugin-state/manager/audio-routing.ts`**: the target `colorTheme` ('Colors: theme (on events)'), appended at the
+  list end, and its zero in `createZeroDrives`. Not a shader target and not scoped (no `AudioScopeKinds` entry, no slot):
+  the app reads its drive on the CPU and changes the Mol\* colour theme on its rising edge. Routes saved before it load
+  unchanged (test in `_spec/audio-routing.spec.ts`). *votr only*.

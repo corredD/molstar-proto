@@ -72,6 +72,7 @@ export const AudioRouteTargets = [
     ['cameraStep', 'Camera step (phrases)'],
     ['duck', 'Duck the other routes'],
     ['cameraStepEach', 'Camera step (every rise)'],
+    ['colorTheme', 'Colors: theme (on events)'],
 ] as const;
 export type AudioRouteTarget = typeof AudioRouteTargets[number][0];
 export type AudioRouteDrives = Record<AudioRouteTarget, number>;
@@ -142,7 +143,7 @@ export function createZeroDrives(): AudioRouteDrives {
     return {
         symAxis: 0, instanceRandom: 0, instanceAxis: 0, instanceNormal: 0, instanceWave: 0, wiggle: 0, object: 0,
         illumination: 0, cameraZoom: 0, cameraSpin: 0, cameraRock: 0, colorSpectrum: 0, opacity: 0, clipPosition: 0, clipSize: 0,
-        background: 0, cameraStep: 0, duck: 0, cameraStepEach: 0,
+        background: 0, cameraStep: 0, duck: 0, cameraStepEach: 0, colorTheme: 0,
     };
 }
 
