@@ -5,6 +5,7 @@
  * @author Ludovic Autin <autin@scripps.edu>
  */
 
+import { MotionLoopSettings } from '../../mol-geo/geometry/motion-loop';
 import { AnimationProps, AudioReactiveSourceName } from '../../mol-geo/geometry/animation';
 import { AudioReactiveAnimationManagerValues } from '../manager/audio-reactive-animation';
 import { AudioRoute, AudioRouteDraft, AudioRouteSource, AudioRouteTarget, createAudioRoute, getDefaultAudioRoutes, routesFromDrafts } from '../manager/audio-routing';
@@ -23,8 +24,15 @@ export type AudioReactivePresetName =
     | 'heartbeat'
     | 'club-pump'
     | 'phrase-tour'
+    | 'parts-tower'
+    | 'parts-vortex'
+    | 'parts-gravity'
+    | 'parts-cycle'
     | 'soft-focus'
     | 'spectral-garden'
+    | 'tower-rise'
+    | 'section-palette'
+    | 'steady-hits'
     | 'lpump'
     | 'viruspump';
 
@@ -37,6 +45,8 @@ export type AudioReactivePresetDefinition = {
     animation: Partial<AnimationProps>,
     /** which audio drives which channel; without it, made from the animation's audio sources (getPresetRoutes) */
     routes?: () => AudioRoute[],
+    /** the motion loop this preset sets when the user picks it (its routes target `motionLoop`) */
+    loop?: Partial<MotionLoopSettings>,
 };
 
 /**
@@ -608,6 +618,70 @@ export const AudioReactivePresetDefinitions: readonly AudioReactivePresetDefinit
         ],
     },
     {
+        name: 'parts-tower',
+        label: 'Parts tower',
+        description: 'Every part of the scene flies, at its real size, to a tower beside it, holds, and flies back, round and round; the loudness sets its pace (slower in quiet, up to twice as fast in loud passages), a section rise kicks it up; the kick bursts the symmetry axes and the mids and treble shimmer the atoms on top of the loop.',
+        analysis: BurstAnalysis,
+        animation: BurstMotion,
+        loop: { kind: 'tower' },
+        routes: () => [
+            /** the loop always runs; its drive sets the speed both ways (0.5x quiet, 2x loud): the loudness sets the pace, a section rise (a build or a drop) kicks it up for a few seconds */
+            createAudioRoute({ enabled: true, source: 'amplitude', mode: 'level', target: 'motionLoop', gain: 1.5, floor: 0.2, releaseMs: 800, attackMs: 200 }),
+            createAudioRoute({ enabled: true, source: 'sectionRise', mode: 'level', target: 'motionLoop', gain: 3, floor: 0, releaseMs: 3000, attackMs: 300 }),
+            ...hitRoutes('symAxis', 3.5, 250),
+            createAudioRoute({ enabled: true, source: 'midsTreble', mode: 'level', curve: 'log', target: 'wiggle', gain: 1, floor: 0.1, releaseMs: 400 }),
+            createAudioRoute({ enabled: true, source: 'mids', mode: 'level', curve: 'log', target: 'cameraZoom', gain: 0.5, floor: 0, releaseMs: 500 }),
+        ],
+    },
+    {
+        name: 'parts-vortex',
+        label: 'Parts vortex',
+        description: 'Every part swirls round an axis through the scene like a particle in a vortex (fast in the core, slower outside), spirals out and up, and unwinds back, round and round; the loudness sets its pace (slower in quiet, up to twice as fast in loud passages), a section rise kicks it up; the kick bursts the symmetry axes and the mids and treble shimmer the atoms on top of the loop.',
+        analysis: BurstAnalysis,
+        animation: BurstMotion,
+        loop: { kind: 'vortex' },
+        routes: () => [
+            /** the loop always runs; its drive sets the speed both ways (0.5x quiet, 2x loud): the loudness sets the pace, a section rise (a build or a drop) kicks it up for a few seconds */
+            createAudioRoute({ enabled: true, source: 'amplitude', mode: 'level', target: 'motionLoop', gain: 1.5, floor: 0.2, releaseMs: 800, attackMs: 200 }),
+            createAudioRoute({ enabled: true, source: 'sectionRise', mode: 'level', target: 'motionLoop', gain: 3, floor: 0, releaseMs: 3000, attackMs: 300 }),
+            ...hitRoutes('symAxis', 3.5, 250),
+            createAudioRoute({ enabled: true, source: 'midsTreble', mode: 'level', curve: 'log', target: 'wiggle', gain: 1, floor: 0.1, releaseMs: 400 }),
+            createAudioRoute({ enabled: true, source: 'mids', mode: 'level', curve: 'log', target: 'cameraZoom', gain: 0.5, floor: 0, releaseMs: 500 }),
+        ],
+    },
+    {
+        name: 'parts-gravity',
+        label: 'Parts gravity',
+        description: 'Every part falls to a floor below the scene, one shelf after another, bounces, and rises back up, round and round; the loudness sets its pace (slower in quiet, up to twice as fast in loud passages), a section rise kicks it up; the kick bursts the symmetry axes and the mids and treble shimmer the atoms on top of the loop.',
+        analysis: BurstAnalysis,
+        animation: BurstMotion,
+        loop: { kind: 'gravity' },
+        routes: () => [
+            /** the loop always runs; its drive sets the speed both ways (0.5x quiet, 2x loud): the loudness sets the pace, a section rise (a build or a drop) kicks it up for a few seconds */
+            createAudioRoute({ enabled: true, source: 'amplitude', mode: 'level', target: 'motionLoop', gain: 1.5, floor: 0.2, releaseMs: 800, attackMs: 200 }),
+            createAudioRoute({ enabled: true, source: 'sectionRise', mode: 'level', target: 'motionLoop', gain: 3, floor: 0, releaseMs: 3000, attackMs: 300 }),
+            ...hitRoutes('symAxis', 3.5, 250),
+            createAudioRoute({ enabled: true, source: 'midsTreble', mode: 'level', curve: 'log', target: 'wiggle', gain: 1, floor: 0.1, releaseMs: 400 }),
+            createAudioRoute({ enabled: true, source: 'mids', mode: 'level', curve: 'log', target: 'cameraZoom', gain: 0.5, floor: 0, releaseMs: 500 }),
+        ],
+    },
+    {
+        name: 'parts-cycle',
+        label: 'Parts cycle',
+        description: 'Every part runs the tower, the vortex and the fall in turn, one round each, switching where all are home; the loudness sets its pace (slower in quiet, up to twice as fast in loud passages), a section rise kicks it up; the kick bursts the symmetry axes and the mids and treble shimmer the atoms on top of the loop.',
+        analysis: BurstAnalysis,
+        animation: BurstMotion,
+        loop: { kind: 'cycle' },
+        routes: () => [
+            /** the loop always runs; its drive sets the speed both ways (0.5x quiet, 2x loud): the loudness sets the pace, a section rise (a build or a drop) kicks it up for a few seconds */
+            createAudioRoute({ enabled: true, source: 'amplitude', mode: 'level', target: 'motionLoop', gain: 1.5, floor: 0.2, releaseMs: 800, attackMs: 200 }),
+            createAudioRoute({ enabled: true, source: 'sectionRise', mode: 'level', target: 'motionLoop', gain: 3, floor: 0, releaseMs: 3000, attackMs: 300 }),
+            ...hitRoutes('symAxis', 3.5, 250),
+            createAudioRoute({ enabled: true, source: 'midsTreble', mode: 'level', curve: 'log', target: 'wiggle', gain: 1, floor: 0.1, releaseMs: 400 }),
+            createAudioRoute({ enabled: true, source: 'mids', mode: 'level', curve: 'log', target: 'cameraZoom', gain: 0.5, floor: 0, releaseMs: 500 }),
+        ],
+    },
+    {
         name: 'soft-focus',
         label: 'Soft Focus',
         description: 'For music with no hard hits (ambient, classical, speech): everything follows the music slowly (it swells in over a few tenths of a second, never snaps): the treble and mids sway the atoms, glow the surface and run a wave over the copies, the mids drift the whole object and rock the camera. Hard hits only touch the symmetry axes lightly.',
@@ -639,6 +713,58 @@ export const AudioReactivePresetDefinitions: readonly AudioReactivePresetDefinit
             createAudioRoute({ enabled: true, source: 'midsTreble', mode: 'level', curve: 'log', target: 'illumination', gain: 0.4, floor: 0, releaseMs: 500 }),
             createAudioRoute({ enabled: true, source: 'midsTreble', mode: 'level', curve: 'log', target: 'wiggle', gain: 1, floor: 0.1, releaseMs: 500 }),
             createAudioRoute({ enabled: true, source: 'midsTreble', mode: 'level', curve: 'log', target: 'cameraSpin', gain: 0.3, floor: 0.05, releaseMs: 500 }),
+        ],
+    },
+    {
+        name: 'tower-rise',
+        label: 'Tower Rise',
+        description: 'The structure of the song sets the pace of the Tower loop: the parts always fly, at their real size, to a tower beside the scene and back, slowly in steady music; at a build or a drop (the last 1.5 s louder than the last 12 s; a small swell does nothing) the loop speeds up to twice as fast for a few seconds, and the hues turn through the section; between, the beat and the kick burst the symmetry axes, the mids and treble sway the atoms (a floor keeps them moving in quiet passages) and the mids zoom the camera.',
+        analysis: BurstAnalysis,
+        animation: BurstMotion,
+        loop: { kind: 'tower' },
+        routes: () => [
+            /** a structural change for a section, filters and hits for the notes (Dzwonczyk 2024, §3.1 and §4); the section marked by a move and a colour (Temple 2020). The threshold 0.6 rescales the rise (gain 1.3 reaches the tower at 0.91 of a full rise: it takes about a doubling of the loudness, a x1.5 swell does nothing); the floor stays 0, any motion-loop amplitude above 1e-3 opens the culling of every part */
+            createAudioRoute({ enabled: true, source: 'sectionRise', mode: 'level', target: 'motionLoop', gain: 1.3, floor: 0, releaseMs: 3000, attackMs: 1200, threshold: 0.6 }),
+            createAudioRoute({ enabled: true, source: 'sectionRise', mode: 'level', target: 'colorSpectrum', gain: 1, floor: 0, releaseMs: 5000, attackMs: 600 }),
+            ...hitRoutes('symAxis', 4.5, 240),
+            createAudioRoute({ enabled: true, source: 'midsTreble', mode: 'level', curve: 'log', target: 'wiggle', gain: 1, floor: 0.12, releaseMs: 450 }),
+            createAudioRoute({ enabled: true, source: 'midsTreble', mode: 'level', curve: 'log', target: 'illumination', gain: 0.4, floor: 0, releaseMs: 500 }),
+            createAudioRoute({ enabled: true, source: 'mids', mode: 'level', curve: 'log', target: 'cameraZoom', gain: 0.5, floor: 0, releaseMs: 500 }),
+        ],
+    },
+    {
+        name: 'section-palette',
+        label: 'Section Palette',
+        description: 'The colours change with the sections: the Mol* colour theme steps to the next one at each build and each break (the loudness over the last 1.5 s against the last 12 s rises or falls), never on a beat, at most every 3 s (a swap rebuilds the colours: a short hitch); the pitch of the melody turns the hues, the mids and treble (and the voice, with Stem Separation on) glow the surface and the sway keeps a floor; the beat bursts the symmetry axes lightly. Needs the colour theme route in Cycle (the default) and a song with sections: steady music keeps its first theme.',
+        analysis: BurstAnalysis,
+        animation: BurstMotion,
+        routes: () => [
+            /** the theme is an early, structural effect: one swap per section, the edge of the drive (Cycle fires when it passes 0.5 after falling under 0.25, so a short release; gain 2 on a rise rescaled by the threshold 0.4 reaches 0.5 at a quarter of a full rise) */
+            createAudioRoute({ enabled: true, source: 'sectionRise', mode: 'level', target: 'colorTheme', gain: 2, floor: 0, releaseMs: 200, threshold: 0.4 }),
+            createAudioRoute({ enabled: true, source: 'sectionFall', mode: 'level', target: 'colorTheme', gain: 2, floor: 0, releaseMs: 200, threshold: 0.4 }),
+            /** the note layer: filters for notes (Dzwonczyk 2024, §3.1): the hue follows the melody, the surface glows with the loudness */
+            createAudioRoute({ enabled: true, source: 'dominantFrequency', mode: 'level', target: 'colorSpectrum', gain: 2.5, floor: 0, releaseMs: 800, attackMs: 250 }),
+            createAudioRoute({ enabled: true, source: 'midsTreble', mode: 'level', curve: 'log', target: 'illumination', gain: 0.5, floor: 0, releaseMs: 500 }),
+            createAudioRoute({ enabled: true, source: 'stemVocals', mode: 'level', target: 'illumination', gain: 0.5, floor: 0, releaseMs: 400 }),
+            createAudioRoute({ enabled: true, source: 'midsTreble', mode: 'level', curve: 'log', target: 'wiggle', gain: 1, floor: 0.12, releaseMs: 450 }),
+            ...hitRoutes('symAxis', 2.5, 240),
+        ],
+    },
+    {
+        name: 'steady-hits',
+        label: 'Steady & Hits',
+        description: 'Works with Stem Separation off: a steady layer (the sway and the glow follow the music, with a floor; the camera turns slowly with the loudness) with a wave over the copies on the note onsets of the melody, and over it only the strong hits: the strongest onsets of the music (the kick and bass-note events with Stem Separation on) burst the capsid along its symmetry axes, the biggest motion, about a quarter of the time with Stem Separation off. The stems, when on, replace the band stand-ins of the sway, the wave, the glow and the camera.',
+        analysis: BurstAnalysis,
+        animation: BurstMotion,
+        routes: () => [
+            /** rarer events, bigger effect (Temple 2020, Table 3) over a steady reactive base (Correia 2012, §2.1); Ludo's viruspump split: hits to the symmetry axes, other to the sway, voice to the glow and the camera. A Hit threshold on a Level of the flux (0.7) lets only the strongest onsets through (on an Onset-mode route the peak-normalized rise reads 1 on most beats, whatever the threshold: measured, progress/2026-12-01-routes-night.md); with a model the kick and bass-note events take over and the flux stand-in rests */
+            createAudioRoute({ enabled: true, source: 'stemKick', mode: 'level', target: 'symAxis', gain: 16, floor: 0, releaseMs: 260, threshold: 0.5 }),
+            createAudioRoute({ enabled: true, source: 'stemBassNote', mode: 'level', target: 'symAxis', gain: 4, floor: 0, releaseMs: 220, threshold: 0.5 }),
+            createAudioRoute({ enabled: true, source: 'onsetFlux', mode: 'level', target: 'symAxis', gain: 18, floor: 0, releaseMs: 260, threshold: 0.7, standIn: true }),
+            createAudioRoute({ enabled: true, source: 'stemOther', mode: 'level', target: 'wiggle', gain: 2, floor: 0.2, releaseMs: 350, noStemsSource: 'harmonic' }),
+            createAudioRoute({ enabled: true, source: 'stemOther', mode: 'onset', target: 'instanceWave', gain: 4, floor: 0, releaseMs: 400, threshold: 0.5, noStemsSource: 'harmonic' }),
+            createAudioRoute({ enabled: true, source: 'stemVocals', mode: 'level', target: 'illumination', gain: 0.9, floor: 0.08, releaseMs: 400, noStemsSource: 'songLoudnessSoft' }),
+            createAudioRoute({ enabled: true, source: 'stemVocals', mode: 'level', curve: 'exp', target: 'cameraSpin', gain: 2.5, floor: 0, releaseMs: 300, noStemsSource: 'songLoudnessSoft' }),
         ],
     },
     {

@@ -10,6 +10,9 @@ import { StemModelId, StemModels, StemName, StemNames } from './audio-stems/stem
 import { AudioAffect, AudioAffectLevel, AudioRoute, AudioRouteDrives, AudioRouter, AudioScopeSlot, canNarrowRoute, canonicalAudioAffect, clampAudioRouteThreshold, createZeroDrives, defaultAudioAffect, getDefaultAudioRoutes, limitNarrowedRoutes, maxScopeLevel, sameAudioAffect, StemEventValues } from './audio-routing';
 import { audioAffectFromLoci, clampAffectToLevel, resolveAudioAffect, specializeAudioAffect } from '../helpers/audio-affect';
 import { StructureElement } from '../../mol-model/structure';
+import { Vec3 } from '../../mol-math/linear-algebra/3d/vec3';
+import type { OrderBasis } from '../../mol-gl/renderer';
+import { DefaultMotionLoop, MotionLoopClock, MotionLoopSettings } from '../../mol-geo/geometry/motion-loop';
 import { StemPlayer } from './audio-stems/stem-player';
 import { NoTempo, TempoTracker, TempoValues } from './audio-tempo';
 import { StemLevels, StemSeparator, StemSeparatorOptions, StemSeparatorStatus } from './audio-stems/stem-separator';
@@ -328,6 +331,8 @@ export class AudioReactiveAnimationManager {
     readonly state = {
         audioPlayer: new BehaviorSubject<HTMLAudioElement | null>(null),
         status: new BehaviorSubject<AudioReactiveStatus>(InitialAudioReactiveStatus),
+        /** the motion loop's kind and period (one write path: `setMotionLoop`) */
+        motionLoop: new BehaviorSubject<Readonly<MotionLoopSettings>>(DefaultMotionLoop),
         params: new BehaviorSubject<AudioReactiveAnimationManagerValues>(PD.getDefaultValues(AudioReactiveAnimationManagerParams)),
         /** which audio source drives which visual channel, and who each route moves (audio-routing.ts) */
         routes: new BehaviorSubject<AudioRoute[]>(getDefaultAudioRoutes()),
@@ -460,6 +465,30 @@ export class AudioReactiveAnimationManager {
     /** the tempo of the beat pulses as analysed now (a little ahead of what is heard); the same object always */
     get tempoValues(): Readonly<TempoValues> {
         return this.tempo.values;
+    }
+
+    /**
+     * Where the ordering animation's tower stands: written by whoever lays the tower out (the app, from the camera
+     * when the parts leave), read by the animation loop every frame; the renderer takes it again when `version` changes
+     */
+    readonly orderBasis: OrderBasis = { version: 0, origin: Vec3(), arc: 0, right: Vec3.create(1, 0, 0), up: Vec3.create(0, 1, 0), rankSpan: 1, center: Vec3(), radius: 1 };
+
+    /** the motion loop's own clock (its phase advances per frame, its route's drive speeds it and sets how far it goes) */
+    readonly loopClock = new MotionLoopClock();
+
+    /** changes the loop's settings; emits only on a change */
+    setMotionLoop(patch: Partial<MotionLoopSettings>) {
+        const cur = this.state.motionLoop.value;
+        const next = { ...cur, ...patch };
+        if (next.kind === cur.kind && next.periodS === cur.periodS) return;
+        this.state.motionLoop.next(next);
+    }
+
+    /** once per frame, after the routes: moves the loop's clock and returns it (phase, amplitude); allocates nothing */
+    stepMotionLoop(tMs: number): Readonly<MotionLoopClock> {
+        const tempo = this.tempo.values;
+        this.loopClock.step(tMs, this.state.motionLoop.value, this.drives.motionLoop, tempo.bpm, tempo.locked);
+        return this.loopClock;
     }
 
     /** each visual channel's drive as heard now, from the routes on All */

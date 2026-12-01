@@ -5,6 +5,8 @@
  * @author Ludovic Autin <autin@scripps.edu>
  */
 
+import { MotionLoopKindOptions } from '../../../../mol-geo/geometry/motion-loop';
+import { useBehavior } from '../../../../mol-plugin-ui/hooks/use-behavior';
 import type { VirusOnTheRockApp } from '../../app';
 import { VirusOnTheRockState } from '../../state';
 import { ControlCard } from '../control-card';
@@ -22,6 +24,38 @@ export const selectMotionTargets = (s: VirusOnTheRockState) => ({
     objectTransformEffectScale: s.objectTransformEffectScale,
     assemblyAxisAmplitudeScale: s.assemblyAxisAmplitudeScale,
 });
+
+/** the motion loop: every part runs a closed motion that the routes distort (the route target `Motion loop` drives it) */
+function MotionLoopControls({ app }: { app: VirusOnTheRockApp }) {
+    const audio = app.viewer.plugin.managers.audioReactive;
+    const loop = useBehavior(audio.state.motionLoop);
+    return <div className='vor-motion-loop'>
+        <p className='vor-help' title='Every part of the scene runs the loop at its real size; the beat routes act on top of it. The loop always runs; route a source to Motion loop to speed it up or slow it down.'>Motion loop</p>
+        <div className='vor-chip-row'>
+            {MotionLoopKindOptions.map(([kind, label]) => <button
+                key={kind}
+                className={`vor-chip ${loop.kind === kind ? 'vor-active' : ''}`}
+                onClick={() => audio.setMotionLoop({ kind })}
+                title={kind === 'tower' ? 'The parts fly to a tower beside the scene, at real size, one shelf per kind of part, and back.'
+                    : kind === 'vortex' ? 'The parts swirl round an axis through the scene like particles in a vortex, spiral out and up, and unwind back.'
+                        : kind === 'gravity' ? 'The parts fall to a floor below the scene, bounce, and rise back up.' : kind === 'cycle' ? 'Tower, then vortex, then gravity, one round each, switching where every part is home.' : 'No loop.'}
+            >
+                {label}
+            </button>)}
+        </div>
+        {loop.kind !== 'off' && <>
+            <div className='vor-slider-group'>
+                <div className='vor-slider-row'>
+                    <label htmlFor='vor-loop-period'>Loop period (s)</label>
+                    <output>{loop.periodS.toFixed(1)}</output>
+                    <input id='vor-loop-period' type='range' min='2' max='30' step='0.5' value={loop.periodS}
+                        onChange={e => audio.setMotionLoop({ periodS: parseFloat(e.target.value) })} />
+                </div>
+            </div>
+            <p className='vor-help'>The loop always runs. Its route sets the speed: 0.5x quiet, normal at half drive, 2x at full. A new choice starts at the end of the round. With a locked tempo the period is rounded to whole bars.</p>
+        </>}
+    </div>;
+}
 
 export function MotionTargetsCard({ app }: { app: VirusOnTheRockApp }) {
     const state = useStateSlice(app, selectMotionTargets);
@@ -46,6 +80,8 @@ export function MotionTargetsCard({ app }: { app: VirusOnTheRockApp }) {
                 Whole Object
             </button>
         </div>
+
+        <MotionLoopControls app={app} />
 
         {state.objectTransformEnabled && <div className='vor-chip-row'>
             <button

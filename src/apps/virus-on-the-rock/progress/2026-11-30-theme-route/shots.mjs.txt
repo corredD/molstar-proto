@@ -1,0 +1,18 @@
+// theme swap timing. usage: node swap.mjs <port>
+import { createRequire } from 'module';
+const { chromium } = createRequire(import.meta.url)('/Users/ludovicautin/meso-dev-lanes/planar-lens/node_modules/.pnpm/playwright@1.63.0/node_modules/playwright/index.js');
+const browser = await chromium.launch({ headless: true, args: ['--use-angle=metal', '--autoplay-policy=no-user-gesture-required', '--disable-renderer-backgrounding', '--disable-background-timer-throttling'] });
+const page = await browser.newPage({ viewport: { width: 1600, height: 1000 } });
+page.on('pageerror', e => console.log('PAGEERROR', e.message));
+await page.goto(`http://localhost:${process.argv[2]}/build/virus-on-the-rock/`);
+await page.waitForFunction(() => !!window.__vorProbe, null, { timeout: 90000 });
+await page.waitForFunction(() => (window.__vorProbe.viewer.plugin.canvas3d?.getRenderObjects().length ?? 0) > 10, null, { timeout: 180000 });
+const themes = ['chain-id','entity-id','model-index','secondary-structure','hydrophobicity','illustrative','sequence-id','molecule-type','residue-name'];
+const shoot = async (name) => { for (const t of themes) { await page.evaluate(async t => { await window.__vorProbe.applyColorTheme(t); }, t); await page.waitForTimeout(1500); await page.screenshot({ path: `shots/${name}-${t}.png`, clip: { x: 300, y: 100, width: 900, height: 800 } }); } };
+await page.evaluate(async () => { await window.__vorProbe.loadPdb('6cgv', true); });
+await page.waitForFunction(() => window.__vorProbe.viewer.plugin.managers.structure.hierarchy.current.structures.some(s => s.components.length > 0), null, { timeout: 60000 });
+await page.waitForTimeout(5000);
+await page.evaluate(async () => { await window.__vorProbe.setRepresentationMode('spacefill'); });
+await page.waitForTimeout(3000);
+await shoot('6cgv');
+await browser.close();

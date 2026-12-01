@@ -61,8 +61,11 @@ inputs below."
 
 **Audio Routing.** One block per route:
 - Enabled, Source, Mode (Level / Hits), ×. Sources end with Beat LFO (1/1), (1/2), (1/4) (a cosine on the tempo's phase, 1 on the beat, once per 1, 2 or 4 beats) and Bar phase (4 beats) (a sawtooth 0–1 over the counted bar); all four read 0 without a tempo lock; then "Onset (flux)", "Percussive level", "Harmonic level" (no stems needed).
-- → Target (the last: Camera step (every rise)), Curve (Linear / Log / Exp). Source labels added: Pitch (dominant frequency), Loudness (vs. the song, soft), Section (rise), Section (fall). Sources end with Beat LFO (1/1), (1/2), (1/4) and Bar phase (4 beats) (all four read 0 without a tempo lock).
-- Who: "the whole view" for camera, opacity, clip, background, step, duck; otherwise a level (All, Model, Entity,
+- → Target (Motion loop follows Whole object; the last two: Camera step (every rise), Colors: theme (on events)), Curve (Linear / Log / Exp). Source labels added: Pitch (dominant frequency), Loudness (vs. the song, soft), Section (rise), Section (fall). Sources end with Beat LFO (1/1), (1/2), (1/4) and Bar phase (4 beats) (all four read 0 without a tempo lock).
+- On a route to "Colors: theme (on events)": a row Mode (Cycle / Pick) and "Min. X s" (0.5-10 s, default 3), then one chip per theme
+  (Mol*'s labels: Chain Id, Hydrophobicity, Entity Id, Sequence Id, Residue Name, Model Index, Secondary Structure, Illustrative; the first four on, the ones with the shortest frame gap),
+  in that order; the last one on cannot be turned off.
+- Who: "the whole view" for camera, opacity, clip, background, step, duck, theme; otherwise a level (All, Model, Entity,
   Instance, Chain; + Residue, Atom for wiggle, illumination, spectrum), a choice, and ◎ (from the selection).
 - Gain 0–20, step 0.1; a live meter, full at 8.
 - Hit threshold 0–0.95, step 0.05 (title: "Hit threshold: the source at or under it sends nothing; above it, the rest is
@@ -86,7 +89,7 @@ are no such controls.
 
 **Representation.** Spacefill / Blob Surface (default).
 
-**Audio Presets.** Drums & Bass Burst (default; the page opens on its motions), Heartbeat, Club Pump, Phrase Tour, Soft Focus, Spectral Garden, Full
+**Audio Presets.** Drums & Bass Burst (default; the page opens on its motions), Lpump, Viruspump, Heartbeat, Club Pump, Phrase Tour, Parts tower, Soft Focus, Spectral Garden, Steady & Hits, Section Palette, Full
 Spectrum. Replace the routes. The routes the page opens on are the saved routing pump2, not this preset's. Each chip's tooltip says what moves on what. Subtle Drift, Stem Drift, Bass + Spectrum,
 Bass Groove Strong and Ambient Pulse left the chips (lane presets, 2026-11-28: scored, they saturate or go dead on some
 clips; they stay in the shared list). **Mismatch**: Stem Drift's description says it is picked when separation goes on.
@@ -95,6 +98,8 @@ clips; they stay in the shared list). **Mismatch**: Stem Drift's description say
 - LOD Scale Off / On.
 - Beat Threshold 0–2, 0.01, 1.1. **Mismatch**: the manager's range is 0.5–4, and the beat cycle no longer reads it.
 - Atom Wiggle 0–16 (1), Instance Beat 0–200 (1), Whole Object 0–32 (1), Axis Amplitude 0–200 (15).
+
+- **Motion Targets, Motion loop** (2026-12-01): chips Off / Tower / Vortex / Gravity / Cycle (the app starts on Cycle), a Loop period slider (s, 2-30) and a note: the loop always runs, its route sets the speed (0.5x to 2x), a new choice starts at the end of the round, a locked tempo rounds the period to whole bars.
 
 **Clip Reactivity.** Off / On, Scale 0–4 (1). Nothing to act on until a clip object exists and a route targets it; the
 app cannot add one.
@@ -117,3 +122,4 @@ Structure ("ENTRYID | label"), Audio, Playback (Playing / Stopped), Preset, Axis
 - `vor-wave-gradient` and `.vor-wave-line` (unused since wave lines are per route).
 - Two stacked JSDoc blocks above `MesoscaleExample`; misplaced ones above `chooseRepresentationMode` and
   `RepresentationMode`; `ensureSpacefillRepresentation` applies the mesoscale preset.
+

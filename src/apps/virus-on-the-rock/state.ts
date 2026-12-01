@@ -12,6 +12,7 @@ import { AudioReactiveAssemblyAxisOrder } from '../../mol-plugin-state/helpers/a
 import { type AnimationProps, type ObjectTransformModeName, type TumbleAxisName, type TumbleAxisSourceName } from '../../mol-geo/geometry/animation';
 import { DefaultPresetName, DefaultRepresentationMode, RepresentationMode } from './catalog';
 import { DefaultClipPlane, type ClipPlane } from './clip-plane';
+import { DefaultThemeRoute, type ThemeRouteSettings } from './theme-cycle';
 
 export type AxisOption = {
     value: AudioReactiveAssemblyAxisOrder,
@@ -58,6 +59,8 @@ export type VirusOnTheRockState = {
     clipPlane: ClipPlane,
     audioClipEnabled: boolean,
     audioClipScale: number,
+    /** the colour theme route's mode and themes */
+    themeRoute: ThemeRouteSettings,
     showHistogramBars: boolean,
     showWaveformLine: boolean,
     showRadialVisualizer: boolean,
@@ -234,6 +237,7 @@ export function createInitialState(params: AudioReactiveAnimationManagerValues, 
         clipPlane: DefaultClipPlane,
         audioClipEnabled: false,
         audioClipScale: 1,
+        themeRoute: DefaultThemeRoute,
         showHistogramBars: true,
         showWaveformLine: true,
         showRadialVisualizer: true,

@@ -1,0 +1,20 @@
+tower-rise vitalic-off played 65s, 1308 samples
+  active% (>0.05): sym 99 wig 100 ill 99 wave 0 hue 86 spin 0 | order>1e-3 51.9, >0.1 30.7, >0.7 20.5 | zoom 99
+  tower leaves 1, theme swaps 0, mean drive sym 1.32 wig 0.60 ill 0.19 wave 0.00; sym peaks>4: 33 (30.3/min), max sym 4.5
+  quietest decile (loud 0.0000..0.0832 rms): wig+ill+wave+hue>0.02 in 100% of samples, mean 0.51
+  sym peaks/min >2: 82 >4: 30 >8: 0 >12: 0; sym>4 for 3% of time
+section-palette vitalic-off played 65s, 1307 samples
+  active% (>0.05): sym 98 wig 100 ill 99 wave 0 hue 100 spin 0 | order>1e-3 0.0, >0.1 0.0, >0.7 0.0 | zoom 0
+  tower leaves 0, theme swaps 1, mean drive sym 0.75 wig 0.60 ill 0.36 wave 0.00; sym peaks>4: 0 (0.0/min), max sym 2.5
+  quietest decile (loud 0.0000..0.0832 rms): wig+ill+wave+hue>0.02 in 100% of samples, mean 2.47
+  sym peaks/min >2: 53 >4: 0 >8: 0 >12: 0; sym>4 for 0% of time
+steady-hits vitalic-off played 65s, 1305 samples
+  active% (>0.05): sym 85 wig 100 ill 100 wave 87 hue 0 spin 100 | order>1e-3 0.0, >0.1 0.0, >0.7 0.0 | zoom 0
+  tower leaves 0, theme swaps 0, mean drive sym 2.40 wig 0.98 ill 0.61 wave 1.59; sym peaks>4: 64 (58.9/min), max sym 17.4
+  quietest decile (loud 0.0000..0.0832 rms): wig+ill+wave+hue>0.02 in 100% of samples, mean 0.98
+  sym peaks/min >2: 55 >4: 59 >8: 35 >12: 6; sym>4 for 22% of time
+drums-bass-burst vitalic-off played 65s, 1304 samples
+  active% (>0.05): sym 100 wig 100 ill 98 wave 0 hue 0 spin 0 | order>1e-3 0.0, >0.1 0.0, >0.7 0.0 | zoom 0
+  tower leaves 0, theme swaps 0, mean drive sym 7.83 wig 0.62 ill 0.15 wave 0.00; sym peaks>4: 9 (8.3/min), max sym 12.7
+  quietest decile (loud 0.0000..0.0832 rms): wig+ill+wave+hue>0.02 in 100% of samples, mean 0.39
+  sym peaks/min >2: 10 >4: 8 >8: 112 >12: 41; sym>4 for 87% of time

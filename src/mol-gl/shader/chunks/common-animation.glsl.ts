@@ -5,6 +5,11 @@
  * @author Ludovic Autin <autin@scripps.edu>
  */
 
+import { LoopBounceEnd, LoopBounceHeight, LoopFallEnd, LoopFloor, LoopHoldIn, LoopHoldOut, LoopRest, LoopRestEnd, LoopStagger, LoopVortexCore, LoopVortexExpand, LoopVortexLift, LoopVortexTurns } from '../../../mol-geo/geometry/motion-loop';
+
+/** a GLSL ES float literal: a whole number needs its point */
+const f = (v: number) => Number.isInteger(v) ? v.toFixed(1) : String(v);
+
 export const common_animation = `
 uniform float uWiggleSpeed;
 uniform bool uAtomWiggleEnabled;
@@ -63,6 +68,15 @@ uniform float uAudioDriveInstanceNormal;
 uniform float uAudioDriveInstanceWave;
 uniform float uAudioDriveWiggle;
 uniform float uAudioDriveObject;
+uniform float uOrderDrive;
+uniform float uLoopPhase;
+uniform float uLoopKind;
+uniform vec4 uLoopCenter;
+uniform vec4 uOrderOrigin;
+uniform vec4 uOrderRight;
+uniform vec3 uOrderUp;
+uniform vec4 uOrderLayout;
+uniform vec4 uOrderPivot;
 uniform int uAudioScopeCount;
 uniform int uAudioScopeKind[8];
 uniform float uAudioScopeDrive[8];
@@ -387,7 +401,108 @@ vec2 audioScopedLight(float instanceIndex, float groupId) {
     return vec2(scopedDrive(8, instanceIndex, groupId, false), scopedDrive(9, instanceIndex, groupId, false));
 }
 
+
+// the motion loop (Ludo, 2026-12-01): a closed motion of every part of an object (tower, vortex, gravity) that the other
+// routes distort. It is added to the matrix the other routes produce, computed from the *home* transform, a part keeps its
+// size, and a part is home at phase 0 and at phase 1. The tower's slot comes from the instance index, the object's layout
+// and the tower's basis, so no instance data is uploaded. Under LoopRest the object is not touched. The constants are
+// motion-loop.ts's, so the TypeScript mirror (the tests) and this cannot drift
+#define LoopRest ${f(LoopRest)}
+#define LoopStagger ${f(LoopStagger)}
+#define LoopHoldIn ${f(LoopHoldIn)}
+#define LoopHoldOut ${f(LoopHoldOut)}
+#define LoopVortexTurns ${f(LoopVortexTurns)}
+#define LoopVortexCore ${f(LoopVortexCore)}
+#define LoopVortexExpand ${f(LoopVortexExpand)}
+#define LoopVortexLift ${f(LoopVortexLift)}
+#define LoopFloor ${f(LoopFloor)}
+#define LoopFallEnd ${f(LoopFallEnd)}
+#define LoopBounceEnd ${f(LoopBounceEnd)}
+#define LoopRestEnd ${f(LoopRestEnd)}
+#define LoopBounceHeight ${f(LoopBounceHeight)}
+
+// the part's progress through the loop, 0 at home before it leaves and after it is back
+float loopProgress(float instanceIndex) {
+    float rank = uOrderPivot.w + uOrderRight.w * (instanceIndex / max(float(uInstanceCount) - 1.0, 1.0));
+    return clamp(uLoopPhase * (1.0 + LoopStagger) - rank * LoopStagger, 0.0, 1.0);
+}
+
+// out, hold, back: 0 at both ends
+float loopEase(float u) {
+    return smoothstep(0.0, LoopHoldIn, u) * (1.0 - smoothstep(LoopHoldOut, 1.0, u));
+}
+
+// gravity: the share of the fall done (w^2 down, the floor, a smoothstep back up) and the bounce's hop
+float loopFall(float u) {
+    if (u < LoopFallEnd) {
+        float w = u / LoopFallEnd;
+        return w * w;
+    }
+    if (u < LoopRestEnd) return 1.0;
+    float w = (u - LoopRestEnd) / (1.0 - LoopRestEnd);
+    return 1.0 - w * w * (3.0 - 2.0 * w);
+}
+float loopHop(float u) {
+    if (u < LoopFallEnd || u >= LoopBounceEnd) return 0.0;
+    float w = (u - LoopFallEnd) / (LoopBounceEnd - LoopFallEnd);
+    return 4.0 * w * (1.0 - w);
+}
+
+mat4 applyLoop(mat4 transform, mat4 home, float instanceIndex) {
+    if (uOrderDrive <= LoopRest || uOrderLayout.x <= 0.0) return transform;
+    float u = loopProgress(instanceIndex);
+    if (u <= 0.0 || u >= 1.0) return transform;
+
+    vec3 from = home[3].xyz + mat3(home) * uOrderPivot.xyz;
+    vec3 center = uLoopCenter.xyz;
+    float R = uLoopCenter.w;
+    float A = uOrderDrive;
+
+    if (uLoopKind < 1.5) {
+        // tower: the part's slot is (instance mod columns, instance / columns) along right and up
+        float e = loopEase(u) * A;
+        float row = floor((instanceIndex + 0.5) / uOrderLayout.x);
+        float col = instanceIndex - row * uOrderLayout.x;
+        vec3 slot = uOrderOrigin.xyz
+            + uOrderRight.xyz * (uOrderLayout.w + (col + 0.5) * uOrderLayout.y)
+            + uOrderUp * (uOrderLayout.z + (row + 0.5) * uOrderLayout.y);
+        vec3 toward = cross(uOrderRight.xyz, uOrderUp);
+        transform[3].xyz += (slot - from) * e + toward * (uOrderOrigin.w * sin(3.14159265 * e));
+        return transform;
+    }
+    if (uLoopKind < 2.5) {
+        // vortex: a swirl about the axis through the centre; the angular speed is a Lamb-Oseen vortex's (a solid core,
+        // falling as 1/r^2 outside), the part turns with the flow, grows out and spirals up, and unwinds back
+        vec3 d = from - center;
+        vec3 rho = d - dot(d, uOrderUp) * uOrderUp;
+        float r = length(rho);
+        float x = r / (LoopVortexCore * R);
+        x *= x;
+        float w = x < 1e-4 ? 1.0 : (1.0 - exp(-x)) / x;
+        float e = loopEase(u) * A;
+        float th = 6.2831853 * LoopVortexTurns * w * e;
+        float cs = cos(th), sn = sin(th);
+        vec3 k = uOrderUp;
+        mat3 rot = mat3(
+            cs + k.x * k.x * (1.0 - cs), k.y * k.x * (1.0 - cs) + k.z * sn, k.z * k.x * (1.0 - cs) - k.y * sn,
+            k.x * k.y * (1.0 - cs) - k.z * sn, cs + k.y * k.y * (1.0 - cs), k.z * k.y * (1.0 - cs) + k.x * sn,
+            k.x * k.z * (1.0 - cs) + k.y * sn, k.y * k.z * (1.0 - cs) - k.x * sn, cs + k.z * k.z * (1.0 - cs)
+        );
+        float lift = LoopVortexLift * R * e * (1.0 - 0.5 * clamp(r / R, 0.0, 1.0));
+        vec3 t = center + rot * (transform[3].xyz - center) + rot * rho * (LoopVortexExpand * e) + uOrderUp * lift;
+        transform[0].xyz = rot * transform[0].xyz;
+        transform[1].xyz = rot * transform[1].xyz;
+        transform[2].xyz = rot * transform[2].xyz;
+        transform[3].xyz = t;
+        return transform;
+    }
+    // gravity: down is minus the axis; a part falls from its height to the floor, bounces, rests and rises back
+    float D = max(dot(from - center, uOrderUp) + LoopFloor * R, 0.0);
+    transform[3].xyz -= uOrderUp * (D * A * (loopFall(u) - LoopBounceHeight * loopHop(u)));
+    return transform;
+}
+
 mat4 applyTransformAnimation(mat4 transform, float instanceIndex, float uObjectId) {
-    return applyObjectTransform(applyTumble(transform, instanceIndex, uObjectId), instanceIndex, uObjectId);
+    return applyLoop(applyObjectTransform(applyTumble(transform, instanceIndex, uObjectId), instanceIndex, uObjectId), transform, instanceIndex);
 }
 `;

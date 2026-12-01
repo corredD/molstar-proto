@@ -211,6 +211,18 @@ export const GlobalUniformSchema = {
     uAudioDriveInstanceWave: UniformSpec('f'),
     uAudioDriveWiggle: UniformSpec('f'),
     uAudioDriveObject: UniformSpec('f'),
+    /** the motion loop's amplitude: 0 the assembly, 1 the loop at full reach (0 or 1 from the loop's clock, motion-loop.ts) */
+    uOrderDrive: UniformSpec('f'),
+    /** the loop's own clock, 0-1: every part is home at 0 and at 1 */
+    uLoopPhase: UniformSpec('f'),
+    /** 0 off, 1 tower, 2 vortex, 3 gravity (motion-loop.ts) */
+    uLoopKind: UniformSpec('f'),
+    /** the scene's centre (xyz) and radius (w): the vortex's axis passes through it, the gravity's floor lies below it */
+    uLoopCenter: UniformSpec('v4'),
+    /** the tower's corner (xyz) and how far a flying part arcs toward the camera (w); right and up are unit vectors, right's w the rank span of one shelf */
+    uOrderOrigin: UniformSpec('v4'),
+    uOrderRight: UniformSpec('v4'),
+    uOrderUp: UniformSpec('v3'),
     /** narrowed routes: how many, which channel (audio-routing.ts AudioScopeKinds), and that route's drive */
     uAudioScopeCount: UniformSpec('i'),
     uAudioScopeKind: UniformSpec('i[]'),
@@ -484,6 +496,14 @@ export const AnimationSchema = {
     uAudioAffectCount: UniformSpec('i', 'material'),
     uAudioAffectInstances: UniformSpec('i', 'material'),
     uAudioAffectRanges: UniformSpec('v4[]', 'material'),
+    /**
+     * The ordering animation's slots of this object (order-tower): columns (0: no slot, the object stays), pitch, first
+     * row's y, x of the shelf's column in the tower block (the tower's slots; a part keeps its size). Not 'material': the objects of one representation share a material id, and each has
+     * its own shelf
+     */
+    uOrderLayout: UniformSpec('v4'),
+    /** the pivot a part flies by, in its own space, one for every representation of the same part (xyz), and the rank of its shelf's first copy (w) */
+    uOrderPivot: UniformSpec('v4'),
 } as const;
 export type AnimationSchema = typeof AnimationSchema
 export type AnimationValues = Values<AnimationSchema>

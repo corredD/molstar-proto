@@ -68,3 +68,10 @@ context compaction; written state and small PRs do not.
   start after it merges.
 - **Corrections become rules**: when Ludo corrects a choice that should hold, add it to this file as "(Ludo, date)
   rule, because …", with a test that guards it where one can.
+- **(Ludo, 2026-12-01) A motion effect is a loop on all instances that the routes distort; parts keep their real size**,
+  because the animation is the audio-reactive scene performing a closed motion (tower, vortex, gravity) that the beat
+  routes shake and bend, not a layout that shrinks the objects to fit a view: a scaled part is no longer the object
+  Ludo is looking at (PR #91's first version scaled parts into a view-sized tower, rejected). A loop is a closed-form
+  function of the instance's home position, its rank and a phase (home at phase 0 and at its end), computed in the
+  shader from per-object and global uniforms; it is added to the transform the other routes produce, never replaces it,
+  and it never scales the part. Guarded by `_spec/order-tower.spec.ts` (no scaling, home at the ends, routes on top).

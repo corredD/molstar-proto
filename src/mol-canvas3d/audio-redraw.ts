@@ -15,6 +15,7 @@ export interface AudioRedrawFrame {
     readonly driveInstanceNormal?: number
     readonly driveWiggle?: number
     readonly driveObject?: number
+    readonly driveOrder?: number
     readonly scopeCount: number
     readonly scopeKind: ArrayLike<number>
     readonly scopeDrive: ArrayLike<number>
@@ -23,6 +24,8 @@ export interface AudioRedrawFrame {
 const MaxScopes = 8;
 /** below this a drive moves nothing visible; a release decays toward 0 without reaching it (down to denormals) */
 const RestDrive = 1e-6;
+/** the motion loop's rest (the shader's LoopRest): an amplitude under it moves no part, so a release's long tail draws nothing */
+const OrderRest = 1e-3;
 
 /**
  * Decides per audio frame whether the canvas must draw even if nothing else changed. Illumination and hue (global,
@@ -37,6 +40,7 @@ export class AudioRedrawTracker {
     private prevIllumination = 0;
     private prevHue = 0;
     private prevMotion = 0;
+    private prevOrder = 0;
     private prevCount = 0;
     private readonly prevKind = new Float32Array(MaxScopes);
     private readonly prevDrive = new Float32Array(MaxScopes);
@@ -51,6 +55,12 @@ export class AudioRedrawTracker {
         this.prevIllumination = frame.illumination;
         this.prevHue = frame.hue;
         this.prevMotion = motion;
+        // the motion loop has a time term (its phase runs while its amplitude is up): a running loop draws every frame,
+        // a resting one only the frame it stops
+        let order = frame.driveOrder ?? 0;
+        if (!(order > OrderRest)) order = 0;
+        if (order > 0 || order !== this.prevOrder) render = true;
+        this.prevOrder = order;
 
         const count = Math.min(frame.scopeCount, MaxScopes);
         const n = Math.max(count, this.prevCount);

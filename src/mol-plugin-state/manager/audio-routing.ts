@@ -60,6 +60,7 @@ export const AudioRouteTargets = [
     ['instanceWave', 'Instances: position wave'],
     ['wiggle', 'Atoms: wiggle'],
     ['object', 'Whole object'],
+    ['motionLoop', 'Motion loop'],
     ['illumination', 'Illumination'],
     ['cameraZoom', 'Camera zoom'],
     ['cameraSpin', 'Camera spin'],
@@ -72,6 +73,7 @@ export const AudioRouteTargets = [
     ['cameraStep', 'Camera step (phrases)'],
     ['duck', 'Duck the other routes'],
     ['cameraStepEach', 'Camera step (every rise)'],
+    ['colorTheme', 'Colors: theme (on events)'],
 ] as const;
 export type AudioRouteTarget = typeof AudioRouteTargets[number][0];
 export type AudioRouteDrives = Record<AudioRouteTarget, number>;
@@ -140,9 +142,9 @@ export function getAudioRouteTargetLabel(target: AudioRouteTarget) {
 
 export function createZeroDrives(): AudioRouteDrives {
     return {
-        symAxis: 0, instanceRandom: 0, instanceAxis: 0, instanceNormal: 0, instanceWave: 0, wiggle: 0, object: 0,
+        symAxis: 0, instanceRandom: 0, instanceAxis: 0, instanceNormal: 0, instanceWave: 0, wiggle: 0, object: 0, motionLoop: 0,
         illumination: 0, cameraZoom: 0, cameraSpin: 0, cameraRock: 0, colorSpectrum: 0, opacity: 0, clipPosition: 0, clipSize: 0,
-        background: 0, cameraStep: 0, duck: 0, cameraStepEach: 0,
+        background: 0, cameraStep: 0, duck: 0, cameraStepEach: 0, colorTheme: 0,
     };
 }
 
@@ -380,8 +382,8 @@ export class AudioRouter {
         for (const route of routes) {
             if (!route.enabled) continue;
             const value = this.values.get(route.id) ?? 0;
-            // the key itself is never ducked: a kick ducking the rest still hits at full strength
-            const scaled = route.target === 'duck' || route.target === 'cameraStep' || route.target === 'cameraStepEach' || duckSources.has(this.states.get(route.id)?.source ?? route.source) ? value : value * duck;
+            // the key itself is never ducked: a kick ducking the rest still hits at full strength; nor the event targets, whose edge a ducked drive could miss
+            const scaled = route.target === 'duck' || route.target === 'motionLoop' || route.target === 'cameraStep' || route.target === 'cameraStepEach' || route.target === 'colorTheme' || duckSources.has(this.states.get(route.id)?.source ?? route.source) ? value : value * duck;
             if (route.affect && route.affect.level !== 'all' && routeHasScope(route.target)) {
                 // a narrowed route never falls into the global drive: with the slots full it adds nothing (D3)
                 if (this.scopes.length < AudioScopeSlotCount) {
@@ -577,17 +579,19 @@ function draftFromUnknown(value: unknown, fallback?: AudioAffect): AudioRouteDra
     if (!value || typeof value !== 'object') return;
     const v = value as Partial<AudioRouteDraft>;
     if (typeof v.source !== 'string' || !AudioRouteSourceSet.has(v.source)) return;
-    if (typeof v.target !== 'string' || !AudioRouteTargetSet.has(v.target)) return;
+    // `order` was this target's name before the motion loop (PR #91): saved files keep loading
+    const target = (v.target as string) === 'order' ? 'motionLoop' : v.target;
+    if (typeof target !== 'string' || !AudioRouteTargetSet.has(target)) return;
     if (v.mode !== 'level' && v.mode !== 'onset') return;
     const own = (v as { affect?: unknown }).affect;
     let affect = own !== undefined ? affectFromUnknown(own) : (fallback ?? defaultAudioAffect());
-    if (!routeHasScope(v.target)) affect = defaultAudioAffect();
+    if (!routeHasScope(target)) affect = defaultAudioAffect();
     return {
         enabled: v.enabled !== false,
         source: v.source,
         mode: v.mode,
         curve: typeof v.curve === 'string' && AudioRouteCurveSet.has(v.curve) ? v.curve as AudioRouteCurve : 'linear',
-        target: v.target,
+        target,
         gain: clampNumber(v.gain, 0, 40, 1),
         floor: clampNumber(v.floor, 0, 40, 0),
         releaseMs: clampNumber(v.releaseMs, 0, 10000, 250),

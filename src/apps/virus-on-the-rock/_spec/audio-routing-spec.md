@@ -71,6 +71,21 @@ audio element ─► analyser (band envelopes, beat) ─► stems ─► router 
   7. Duck.
   8. Sum per channel, capped at 40.
 
+- **The `motionLoop` target** (the motion loop, 2026-12-01; was `order`, a saved route with `order` loads as it). One
+  more drive, `Motion loop`, no Who. The loop (Tower, Vortex, Gravity, or Cycle through the three; chosen in Motion
+  Targets) **is always on**: it runs at full amplitude, with or without sound, from the moment a kind is chosen (the
+  Virus on the Rock app starts on Cycle; the core default is Off, so no other Mol* app draws every frame for it). It has
+  its own clock (`MotionLoopClock`, `motion-loop.ts`): `phase += dt speed / period`, the period in seconds, or with a
+  locked tempo the nearest whole number of bars. **The route sets the speed, both ways**: `speed = 2^(2 (d - 0.5))`
+  with `d` the clamped sum of the routes, so no drive runs at 0.5x, half a drive at normal speed, a full drive at 2x;
+  it never stops or reverses, and the clock follows it with a 0.3 s time constant so the phase never jumps. Every part
+  is home at phase 0 and 1; a new kind, the next motion of Cycle, or Off take effect only where the phase wraps. Every
+  other route keeps acting on top: the shader adds the loop to the matrix the other routes made. A section rise is a
+  speed kick (a route from `Section (rise)` to it, as in the Parts presets); it does not advance Cycle, which moves on
+  every round. It is a state, not a hit: like Camera step and Duck it is **not ducked**. A running loop redraws every
+  frame (it has a time term), so a scene with a loop on is never idle. The layout is the app's (`order-tower.ts`), made at
+  every wrap; the per-frame path is O(1) uniforms.
+
 ## Rules
 
 1. **The shared signal path is fixed.** Stems, bands and beat stay as committed (HEAD b1cdfbb72). No change to them to
@@ -104,6 +119,18 @@ audio element ─► analyser (band envelopes, beat) ─► stems ─► router 
    beat and bass) follow the status's `mixMuted` (the same signal, read at heard time), not the toggle.
 7. **No change is shown to Ludo before it passes the expectations below.** Each source edit rebuilds and reloads the
    open page, which stops the song and resets the routes. Do not edit while Ludo is testing.
+8. **The colour theme route changes the theme on events, never per frame** (Ludo, 2026-11-30, theme-route). The target `Colors: theme
+   (on events)` (`colorTheme`) is a CPU channel with no shader slot, no Who, and not ducked (as the camera step: its edge is absolute);
+   its drive is read by `theme-cycle.ts` on each draw and on each status emission. It runs while the sound is **heard** (`heardPlaying`,
+   rule 6), not while the play button is on. A change rebuilds the colours of every representation in one commit (measured, headless
+   Metal, M1, prod build: 6CGV 15-30 ms; Machinery of Life 200-640 ms in all by theme, spread over frames in chunks of 16 representations with the structure sync held (each commit fires the hierarchy event: 14 full syncs a swap made chunks no shorter), leaving a frame gap of 50-120 ms; Model Index and Residue Name 170-230 ms (a shader variant, a larger palette); one commit was 100-385 ms). So: **Cycle** steps from the theme shown to the next of
+   the list (by name, wrapping) on the rising edge of the drive (above 0.5 after it dropped under 0.25); **Pick** spreads the drive (0 to 1) over
+   the list, with a margin of 0.15 of a step, applied only when the pick changes. Both wait at least the minimum interval (default 3 s,
+   0.5-10 s; never above 2 changes a second, WCAG 2.3.1) since the last change, and none starts while the last is applying or another
+   commit runs (an update built before another lands writes that representation's whole params as they were, losing the other's edit): a Cycle edge inside either is dropped; a Pick change
+   waits and applies the latest pick once; a change refused is tried again after the interval. The original themes come back when the route is
+   removed or turned off, and when the sound stops. A frame allocates nothing (a change allocates its promise). The mode, themes and interval
+   are the app's, not saved with a route list.
 
 ## Expectations (measured by `scripts/votr-sync/clicksync.mjs`, its generated click track; the offline baseline is `src/mol-plugin-state/manager/_spec/audio-pipeline.spec.ts`)
 

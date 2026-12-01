@@ -6,6 +6,7 @@
  */
 
 import * as React from 'react';
+import { ThemeRouteCandidates, type ThemeRouteSettings } from '../../theme-cycle';
 import { useBehavior } from '../../../../mol-plugin-ui/hooks/use-behavior';
 import { InspiredRoutings } from '../../../../mol-plugin-state/helpers/audio-routing-inspired';
 import { describeAudioAffect, listAudioAffectChoices } from '../../../../mol-plugin-state/helpers/audio-affect';
@@ -249,6 +250,7 @@ export function AudioRoutingCard({ app, rowsOnly = false }: { app: VirusOnTheRoc
                     </select>
                 </div>
                 <RouteAffectRow app={app} route={route} slotsFull={slotsFull} />
+                {route.target === 'colorTheme' && <ThemeRouteRows app={app} />}
                 <div className='vor-route-row'>
                     <label className='vor-route-gain' title='Sensitivity: how much the source moves the channel'>
                         Gain {route.gain.toFixed(2)}
@@ -292,6 +294,36 @@ export function AudioRoutingCard({ app, rowsOnly = false }: { app: VirusOnTheRoc
             Each route sends an audio source to a visual channel; a channel sums its routes. Who narrows a route to one model, entity, instance or chain (atom wiggle, illumination and colours down to one residue or atom); ◎ takes what you clicked in the viewer. Camera, clipping and opacity always act on the whole view. Up to 8 routes can be narrowed at once; then the Who of the others is disabled. The wave's height is its route's source. Save keeps the routes and who each moves.
         </p>}
     </div>;
+}
+
+/** The colour theme route's mode and themes (the app's settings, not part of a saved route list) */
+function ThemeRouteRows({ app }: { app: VirusOnTheRockApp }) {
+    const settings = useBehavior(app.state).themeRoute;
+    const registry = app.viewer.plugin.representation.structure.themes.colorThemeRegistry;
+    const toggle = (theme: string) => {
+        // the list keeps the candidates' order; the last theme stays on
+        const on = settings.themes.includes(theme);
+        if (on && settings.themes.length === 1) return;
+        app.setThemeRoute({ themes: ThemeRouteCandidates.filter(t => t === theme ? !on : settings.themes.includes(t)) });
+    };
+    return <>
+        <div className='vor-route-row'>
+            <label title='Cycle: each hit (the route rising past 0.5 after it fell under 0.25) steps to the next theme and wraps. Pick: the route level picks the theme, spread over the list, applied when it changes'>
+                Mode:{' '}
+                <select className='vor-select' value={settings.mode} aria-label='Theme route mode' onChange={e => app.setThemeRoute({ mode: e.target.value as ThemeRouteSettings['mode'] })}>
+                    <option value='cycle'>Cycle</option>
+                    <option value='pick'>Pick</option>
+                </select>
+            </label>
+            <label className='vor-route-gain' title='The least time between two theme changes; a change rebuilds the colours of every part'>
+                Min. {(settings.minIntervalMs / 1000).toFixed(1)} s
+                <input type='range' min='500' max='10000' step='100' value={settings.minIntervalMs} onChange={e => app.setThemeRoute({ minIntervalMs: parseInt(e.target.value, 10) })} />
+            </label>
+        </div>
+        <div className='vor-chip-row' title='The themes the route goes through, in this order. The original theme comes back when the route or the sound stops'>
+            {ThemeRouteCandidates.map(theme => <button key={theme} className={`vor-chip ${settings.themes.includes(theme) ? 'vor-active' : ''}`} onClick={() => toggle(theme)}>{registry.get(theme).label}</button>)}
+        </div>
+    </>;
 }
 
 export function AudioAnalysisWarning({ app }: { app: VirusOnTheRockApp }) {

@@ -22,6 +22,8 @@ import { Texture, Textures } from './webgl/texture';
 import { arrayMapUpsert } from '../mol-util/array';
 import { clamp } from '../mol-math/interpolate';
 import { isTimingMode } from '../mol-util/debug';
+import type { AnimationData } from '../mol-geo/geometry/animation';
+import { LoopRest } from '../mol-geo/geometry/motion-loop';
 import { Frustum3D } from '../mol-math/geometry/primitives/frustum3d';
 import { Plane3D } from '../mol-math/geometry/primitives/plane3d';
 import { Sphere3D } from '../mol-math/geometry';
@@ -94,6 +96,24 @@ interface Renderer {
     dispose: () => void
 }
 
+/** where the motion loop stands: the tower's corner, the unit vectors along it (up is the vortex's axis and gravity's, minus), the scene's centre and radius, how far a flying part arcs toward the camera */
+export type OrderBasis = {
+    /** bump to have the renderer read the vectors again */
+    version: number,
+    origin: Vec3,
+    arc: number,
+    right: Vec3,
+    up: Vec3,
+    /** the share of the ranks one shelf covers (1 / shelves) */
+    rankSpan: number,
+    /** the scene's centre and radius */
+    center: Vec3,
+    radius: number,
+};
+
+/** the loop amplitude under which no part is moved and no culling is relaxed (the shader's LoopRest) */
+export const OrderRestDrive = LoopRest;
+
 export type AudioReactiveFrame = {
     amplitude: number,
     peakAmplitude: number,
@@ -124,6 +144,13 @@ export type AudioReactiveFrame = {
     driveInstanceWave: number,
     driveWiggle: number,
     driveObject: number,
+    /** the motion loop's amplitude: 0 the assembly, 1 the loop at full reach (at most 1); 0 while it does not run */
+    driveOrder?: number,
+    /** the loop's clock, 0-1, and its kind (motion-loop.ts) */
+    loopPhase?: number,
+    loopKind?: number,
+    /** where the tower stands, read when `version` changes (order-tower) */
+    order?: OrderBasis,
     illumination: number,
     hue: number,
     /** narrowed routes, parallel arrays of length 8 (audio-routing.ts) */
@@ -253,6 +280,14 @@ namespace Renderer {
         const cameraPlane = Plane3D();
         const viewOffset = Vec2();
         const frustum = Frustum3D();
+        // every plane far behind every sphere: the frustum of an object whose parts are away from its bounding sphere
+        const openFrustum = Frustum3D();
+        for (let i = 0 as Frustum3D.PlaneIndex; i < 6; ++i) {
+            Vec3.set(openFrustum[i].normal, 0, 0, 1);
+            openFrustum[i].constant = 1e30;
+        }
+        let orderMoving = false;
+        let orderVersion = -1;
 
         let modelScale = 1;
         const boundingSphere = Sphere3D();
@@ -352,6 +387,13 @@ namespace Renderer {
             uAudioDriveInstanceWave: ValueCell.create(0),
             uAudioDriveWiggle: ValueCell.create(0),
             uAudioDriveObject: ValueCell.create(0),
+            uOrderDrive: ValueCell.create(0),
+            uLoopPhase: ValueCell.create(0),
+            uLoopKind: ValueCell.create(0),
+            uLoopCenter: ValueCell.create(Vec4()),
+            uOrderOrigin: ValueCell.create(Vec4()),
+            uOrderRight: ValueCell.create(Vec4.create(1, 0, 0, 1)),
+            uOrderUp: ValueCell.create(Vec3.create(0, 1, 0)),
             uAudioIllumination: ValueCell.create(0),
             uAudioHue: ValueCell.create(0),
             uAudioScopeCount: ValueCell.create(0),
@@ -373,7 +415,11 @@ namespace Renderer {
 
             Sphere3D.scaleNX(boundingSphere, r.values.boundingSphere.ref.value, modelScale);
 
-            if (!Frustum3D.intersectsSphere3D(frustum, boundingSphere)) {
+            // the ordering animation moves the parts of an object to the tower in the shader: its bounding sphere, its
+            // instance grid and the hi-Z buffer know only the assembly, so while a part is out none of them may cull it
+            const flying = orderMoving && ((r.values as Partial<AnimationData>).uOrderLayout?.ref.value[0] ?? 0) > 0;
+
+            if (!flying && !Frustum3D.intersectsSphere3D(frustum, boundingSphere)) {
                 return;
             }
 
@@ -387,14 +433,14 @@ namespace Renderer {
 
             const unscaled = modelScale === 1;
             if (unscaled) {
-                if (isOccluded !== null && isOccluded(boundingSphere)) {
+                if (!flying && isOccluded !== null && isOccluded(boundingSphere)) {
                     return;
                 }
 
                 const hasInstanceGrid = r.values.instanceGrid.ref.value.cellSize > 0;
                 const hasMultipleInstances = r.values.uInstanceCount.ref.value > 1;
                 if (hasInstanceGrid && (hasMultipleInstances || r.values.lodLevels)) {
-                    r.cull(cameraPlane, frustum, isOccluded, ctx.stats);
+                    r.cull(cameraPlane, flying ? openFrustum : frustum, flying ? null : isOccluded, ctx.stats);
                 } else {
                     r.uncull();
                 }
@@ -984,6 +1030,19 @@ namespace Renderer {
                 ValueCell.updateIfChanged(globalUniforms.uAudioDriveInstanceWave, frame.driveInstanceWave);
                 ValueCell.updateIfChanged(globalUniforms.uAudioDriveWiggle, frame.driveWiggle);
                 ValueCell.updateIfChanged(globalUniforms.uAudioDriveObject, frame.driveObject);
+                const driveOrder = frame.driveOrder ?? 0;
+                ValueCell.updateIfChanged(globalUniforms.uOrderDrive, driveOrder);
+                orderMoving = driveOrder > OrderRestDrive;
+                ValueCell.updateIfChanged(globalUniforms.uLoopPhase, frame.loopPhase ?? 0);
+                ValueCell.updateIfChanged(globalUniforms.uLoopKind, frame.loopKind ?? 0);
+                if (frame.order && frame.order.version !== orderVersion) {
+                    orderVersion = frame.order.version;
+                    const o = frame.order;
+                    ValueCell.update(globalUniforms.uOrderOrigin, Vec4.set(globalUniforms.uOrderOrigin.ref.value, o.origin[0], o.origin[1], o.origin[2], o.arc));
+                    ValueCell.update(globalUniforms.uOrderRight, Vec4.set(globalUniforms.uOrderRight.ref.value, o.right[0], o.right[1], o.right[2], o.rankSpan));
+                    ValueCell.update(globalUniforms.uOrderUp, Vec3.copy(globalUniforms.uOrderUp.ref.value, o.up));
+                    ValueCell.update(globalUniforms.uLoopCenter, Vec4.set(globalUniforms.uLoopCenter.ref.value, o.center[0], o.center[1], o.center[2], o.radius));
+                }
                 ValueCell.updateIfChanged(globalUniforms.uAudioIllumination, frame.illumination);
                 ValueCell.updateIfChanged(globalUniforms.uAudioHue, frame.hue);
                 ValueCell.updateIfChanged(globalUniforms.uAudioScopeCount, frame.scopeCount);

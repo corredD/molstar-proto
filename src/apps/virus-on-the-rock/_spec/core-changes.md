@@ -74,13 +74,42 @@ manager has no audio and no Who.
 - **Glow and hue** (`apply-light-color.glsl.ts`, `assign-color-varying`, `color-*-params`, `common-frag-params`,
   `direct-volume.frag`): emissive boost, hue rotation per 20 Å cell, per-vertex Who through `vAudioLight`. *needs work*:
   glow uncapped, missing in tracing and bloom variants, hue cells fixed in world space.
+- **`camera.ts` `clipSphere`** (motion loop, 2026-12-01; own commit): a fixed sphere (xyz, radius; radius 0 = none) that `updateClip`
+  keeps inside the clipping radius, the far plane and the fog: `radius` and `radiusMax` are raised to `|target - center| + radius`.
+  The VotR app sets it once per layout to the sphere every loop can reach (scene, tower block, vortex, gravity floor), so
+  near, far and fog depend on the camera only, never on the loop's phase, and nothing is clipped at any phase. With a sphere set, near is at least `far x 1e-4` (a camera inside the sphere would get 0 and an uninvertible projection); close-up atoms nearer than that are clipped while a loop runs. *votr only*.
+- **Motion loop** (order-tower rework, 2026-12-01; commits `core: the motion loop ...`, no app hunks; app side in
+  `order-tower.ts`, `order-tower-ports.ts`, the Motion loop controls in `ui/cards/motion-targets.tsx`). A closed loop on
+  every instance (tower, vortex, gravity) that the other routes distort; the first version (a mix to a scaled tower)
+  was rejected by Ludo. Audio target `motionLoop` (was `order`; `parseAudioRouting` maps the old name). New
+  `mol-geo/geometry/motion-loop.ts`: kinds, the constants (the GLSL is built from them), `MotionLoopSettings`,
+  `MotionLoopClock` (its own clock, always on, the drive sets the speed 0.5x-2x with smoothing, Cycle and kind changes at the wrap, tempo-locked period; O(1), no allocation). The core default is Off; the app turns it on.
+  `AudioReactiveAnimationManager`: `state.motionLoop`, `setMotionLoop`, `stepMotionLoop(t)` (called by `animation-loop.ts`
+  after the routes), `orderBasis`. No per-instance attribute: the shader computes the tower slot from `aInstance` and
+  two per-object vec4 uniforms (`uOrderLayout` = columns, pitch, first row's y; `uOrderPivot` = the pivot in the part's
+  own space, the rank of its shelf's first copy), *not* `'material'` (the objects of one representation share a material
+  id). Global uniforms `uOrderDrive` (the amplitude), `uLoopPhase`, `uLoopKind`, `uLoopCenter` (scene centre, radius),
+  `uOrderOrigin`/`Right`/`Up` (`schema.ts`; `renderer.ts` takes them from `AudioReactiveFrame` `driveOrder`, `loopPhase`,
+  `loopKind`, `order: OrderBasis`). `applyLoop` in `common-animation.glsl.ts` runs last in `applyTransformAnimation`,
+  from the *home* transform and added to what tumble, symmetry axes and the object motion produced (a part is never
+  scaled; `orderScale` in `spheres.vert` and `cylinders.vert` is gone). Under `LoopRest` (0.001) or with no layout the
+  transform is returned as it is: one uniform branch. Text, images and volumes do not call `applyTransformAnimation` and
+  stay put (points and lines do and move).
+  **Culling (D18, first part):** while the amplitude is over rest, `renderer.ts renderObject` does not frustum-cull,
+  hi-Z-cull or instance-grid-cull an object that has a layout (the grid is culled with a frustum that contains
+  everything and no occluder, so every cell is drawn; object and cell LOD distances stay at the home position). The
+  scene's bounding sphere is not grown (that would reset the camera and change `lodMotionScale`); the camera's near/far
+  come from `Camera.clipSphere` (above). `spheres.vert` takes the instance-LOD fade's distance from the home position while the
+  loop is out. `audio-redraw.ts` renders every frame while the amplitude is up (the loop has a time term; with the loop always
+  on, a scene is never idle) and once when it falls to rest. The presets Parts tower, vortex, gravity and cycle carry a
+  `loop` (kind) that `applyAudioPreset` sets on `replace`. *votr only*.
 - **Motion toggles** (`atomWiggleEnabled`, `instanceTumbleEnabled`) and their `scene.ts` guards. *candidate*.
 - **Dead GLSL**: `getAudioSource`, `getSoftAudioDrive`, `hasResolvedAssemblyTumbleAxis`, `getAssemblyAxisDrive`.
 - **Duplicate constant**: `AnimationAssemblyAxisMaxCount` and `AudioReactiveAssemblyAxisMaxCount` (both 32).
 
 ## plugin
 
-- **`animation-loop.ts`**: the per-frame audio steps (§3 of architecture.md); `IlluminationGlow` 0.35, `HueTurnPerDrive`
+- **`animation-loop.ts`**: the per-frame audio steps (§3 of architecture.md); steps the motion loop's clock and passes `driveOrder` (its amplitude), `loopPhase`, `loopKind` and the manager's `orderBasis`; `IlluminationGlow` 0.35, `HueTurnPerDrive`
   0.25; LOD motion scale (uncapped). *fix first*: imports the audio managers into the loop.
 - **`context.ts`**: `managers.audioReactive`. *fix first*: make it opt-in (a behavior or the app).
 
@@ -259,3 +288,19 @@ Each its own commit, no app hunks; measurements in [progress/2026-11-30-perf-rev
 ## clip-plane (2026-11-30)
 
 - **`mol-gl/webgl/resources.ts`**: the program cache's delete callback receives the wrapped program, but the pending set held the unwrapped one, so a program destroyed before it finished compiling stayed pending, and `finalizePrograms` waited on it for every later frame: no frame was drawn again. The pending set now holds the wrapped program. Seen as 0 draws a second on Machinery of Life after a clip define changed, about 30 after the fix (headless Chromium, Metal); the GL jest suites are skipped here, so the evidence is that probe, not a red test. *Upstream bug as well* (same code in molstar master).
+
+## theme-route (2026-11-30)
+
+- **`mol-plugin-state/manager/audio-routing.ts`**: the target `colorTheme` ('Colors: theme (on events)'), appended at the
+  list end, and its zero in `createZeroDrives`. Not a shader target and not scoped (no `AudioScopeKinds` entry, no slot):
+  the app reads its drive on the CPU and changes the Mol\* colour theme on its rising edge. Routes saved before it load
+  unchanged (test in `_spec/audio-routing.spec.ts`). Like `cameraStep` it is not ducked by a duck route (a ducked
+  drive could miss the route's absolute edge; test in the same file). *votr only*.
+
+## routes-night (2026-12-01)
+
+- **`mol-plugin-state/helpers/audio-reactive-presets.ts`**: three presets, `tower-rise`, `section-palette` and `steady-hits`
+  (names added to `AudioReactivePresetName`, entries after Spectral Garden). Route lists only, built from the features that
+  exist (gain, floor, curve, threshold, attack, release, noStemsSource); the Burst analysis and motions. No router, shader
+  or schema change; the presets use the targets `order` (order-tower) and `colorTheme` (theme-route). Test:
+  `_spec/routes-night.spec.ts`. *votr only*.
