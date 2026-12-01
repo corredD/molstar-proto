@@ -9,9 +9,9 @@ import { pickThemeIndex, ThemeCycle, ThemeCycleMode, ThemeCyclePickMargin } from
 function setup(opts: { mode?: ThemeCycleMode, themes?: string[], minIntervalMs?: number } = {}) {
     const s = {
         active: true, drive: 0, now: 0, mode: opts.mode ?? 'cycle', themes: opts.themes ?? ['a', 'b', 'c'], minIntervalMs: opts.minIntervalMs ?? 1000,
-        log: [] as string[], resolvers: [] as (() => void)[], instant: true,
+        log: [] as string[], resolvers: [] as (() => void)[], instant: true, result: true,
     };
-    const hold = () => new Promise<void>(resolve => { if (s.instant) resolve(); else s.resolvers.push(resolve); });
+    const hold = () => new Promise<boolean>(resolve => { if (s.instant) resolve(s.result); else s.resolvers.push(() => resolve(s.result)); });
     const cycle = new ThemeCycle({
         active: () => s.active, drive: () => s.drive, mode: () => s.mode, themes: () => s.themes,
         minIntervalMs: () => s.minIntervalMs, now: () => s.now,
@@ -75,7 +75,7 @@ describe('theme route: Cycle', () => {
         expect(s.log).toEqual(['a', 'b']);
     });
 
-    it('does nothing for an empty list, and a frame at rest calls no port but the reads', () => {
+    it('does nothing for an empty list', () => {
         const { s, tick } = setup({ themes: [] });
         tick(0.9); tick(0.0); tick(0.9);
         expect(s.log).toEqual([]);
@@ -103,7 +103,7 @@ describe('theme route: Pick', () => {
         expect(s.log).toEqual(['a']);
         for (let i = 0; i < 10; i++) tick(0.1);
         expect(s.log).toEqual(['a']);
-        tick(0.5, 100); // wants b, but 1.1 s have not passed since a... they have (0.1 + 1.0 s of ticks)
+        tick(0.5, 100); // wants b: 1.1 s since a, over the interval
         await settle();
         expect(s.log).toEqual(['a', 'b']);
         tick(0.95, 100); // wants c, 100 ms after b: held back, applied as soon as the interval allows
@@ -122,6 +122,28 @@ describe('theme route: Pick', () => {
         await settle();
         tick(0.95);
         expect(s.log).toEqual(['a', 'c']);
+    });
+});
+
+describe('theme route: a change the app could not make (a load is running)', () => {
+    it('keeps the old index and tries the same step again at the next edge, as if it had not fired', async () => {
+        const { s, tick, settle } = setup({ minIntervalMs: 0 });
+        s.result = false;
+        tick(0.9); await settle(); tick(0); s.result = true; tick(0.9); await settle();
+        expect(s.log).toEqual(['a', 'a']);
+    });
+
+    it('a restore that could not be made is tried again after the interval, not every tick', async () => {
+        const { s, cycle, tick, settle } = setup({ minIntervalMs: 1000 });
+        tick(0.9); await settle();
+        s.active = false; s.result = false;
+        s.now += 2000; cycle.update(); await settle();
+        for (let i = 0; i < 5; i++) { s.now += 100; cycle.update(); }
+        expect(s.log).toEqual(['a', 'restore']);
+        s.result = true; s.now += 1000; cycle.update(); await settle();
+        expect(s.log).toEqual(['a', 'restore', 'restore']);
+        s.now += 1000; cycle.update();
+        expect(s.log).toEqual(['a', 'restore', 'restore']);
     });
 });
 

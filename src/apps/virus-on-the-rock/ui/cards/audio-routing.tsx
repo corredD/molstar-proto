@@ -299,6 +299,7 @@ export function AudioRoutingCard({ app, rowsOnly = false }: { app: VirusOnTheRoc
 /** The colour theme route's mode and themes (the app's settings, not part of a saved route list) */
 function ThemeRouteRows({ app }: { app: VirusOnTheRockApp }) {
     const settings = useBehavior(app.state).themeRoute;
+    const registry = app.viewer.plugin.representation.structure.themes.colorThemeRegistry;
     const toggle = (theme: string) => {
         // the list keeps the candidates' order; the last theme stays on
         const on = settings.themes.includes(theme);
@@ -320,7 +321,7 @@ function ThemeRouteRows({ app }: { app: VirusOnTheRockApp }) {
             </label>
         </div>
         <div className='vor-chip-row' title='The themes the route goes through, in this order. The original theme comes back when the route or the sound stops'>
-            {ThemeRouteCandidates.map(theme => <button key={theme} className={`vor-chip ${settings.themes.includes(theme) ? 'vor-active' : ''}`} onClick={() => toggle(theme)}>{theme}</button>)}
+            {ThemeRouteCandidates.map(theme => <button key={theme} className={`vor-chip ${settings.themes.includes(theme) ? 'vor-active' : ''}`} onClick={() => toggle(theme)}>{registry.get(theme).label}</button>)}
         </div>
     </>;
 }

@@ -1147,8 +1147,8 @@ export class VirusOnTheRockApp {
      * Nothing else writes colorTheme (the manager's updateReprParams writes type params only), so the next
      * setRepresentationMode keeps it
      */
-    private async applyColorTheme(theme: string) {
-        if (this.syncSuspended) return;
+    private async applyColorTheme(theme: string): Promise<boolean> {
+        if (this.syncSuspended) return false;
         const plugin = this.viewer.plugin;
         const update = plugin.state.data.build();
         let changed = false;
@@ -1167,11 +1167,12 @@ export class VirusOnTheRockApp {
             }
         }
         if (changed) await update.commit();
+        return true;
     }
 
     /** every representation the route changed back to the theme it had (the route stopped, or the song did) */
-    private async restoreColorTheme() {
-        if (this.syncSuspended) return;
+    private async restoreColorTheme(): Promise<boolean> {
+        if (this.syncSuspended) return false;
         const plugin = this.viewer.plugin;
         const update = plugin.state.data.build();
         let changed = false;
@@ -1184,6 +1185,7 @@ export class VirusOnTheRockApp {
         }
         this.themeBaseline.clear();
         if (changed) await update.commit();
+        return true;
     }
 
     /** the scene's bounding sphere from the structures themselves (the canvas's can lag a load by a frame) */

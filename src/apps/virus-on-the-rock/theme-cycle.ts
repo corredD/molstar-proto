@@ -56,10 +56,13 @@ export interface ThemeCyclePorts {
     readonly minIntervalMs: () => number,
     /** the clock, ms */
     readonly now: () => number,
-    /** change every representation to this theme; resolves when the colours are built (the port logs its own failures) */
-    readonly apply: (theme: string) => Promise<void>,
-    /** give every representation the theme it had before the first change */
-    readonly restore: () => Promise<void>,
+    /**
+     * change every representation to this theme; resolves when the colours are built: true if it did, false if it could not
+     * (a load is running), as when it rejects (the port logs its own failures)
+     */
+    readonly apply: (theme: string) => Promise<boolean>,
+    /** give every representation the theme it had before the first change; true if it did */
+    readonly restore: () => Promise<boolean>,
 }
 
 /** the index Pick gives a `drive` over `count` themes, keeping `current` (-1: none yet) while the drive stays near it */
@@ -83,6 +86,8 @@ export class ThemeCycle {
     private pending = false;
     /** the structures changed under the shown theme: it is applied again */
     private stale = false;
+    /** a restore that could not be made is tried again at this time */
+    private retryAt = -Infinity;
 
     constructor(private readonly ports: ThemeCyclePorts) { }
 
@@ -92,7 +97,7 @@ export class ThemeCycle {
         if (!p.active()) {
             this.armed = true;
             this.picked = -1;
-            if (this.shown >= 0 && !this.pending) this.run(-1);
+            if (this.shown >= 0 && !this.pending && p.now() >= this.retryAt) this.run(-1);
             return;
         }
         const themes = p.themes();
@@ -130,12 +135,18 @@ export class ThemeCycle {
 
     private run(index: number) {
         const p = this.ports;
+        const before = this.shown;
         this.pending = true;
         const themes = p.themes();
         const task = index >= 0 ? p.apply(themes[index]) : p.restore();
         this.shown = index;
-        task.then(() => { }, () => { }).then(() => {
+        task.catch(() => false).then(done => {
             this.pending = false;
+            if (!done) {
+                // not made: what is shown is what was, and a restore waits the interval before it tries again
+                this.shown = before;
+                this.retryAt = p.now() + p.minIntervalMs();
+            }
             // the route stopped while this was applying: the original comes back now, not at the next draw
             if (!p.active() && this.shown >= 0) this.update();
         });
