@@ -62,8 +62,8 @@ inputs below."
 **Audio Routing.** One block per route:
 - Enabled, Source, Mode (Level / Hits), ×. Sources end with Beat LFO (1/1), (1/2), (1/4) (a cosine on the tempo's phase, 1 on the beat, once per 1, 2 or 4 beats) and Bar phase (4 beats) (a sawtooth 0–1 over the counted bar); all four read 0 without a tempo lock; then "Onset (flux)", "Percussive level", "Harmonic level" (no stems needed).
 - → Target (the last: Colors: theme (on events)), Curve (Linear / Log / Exp). Source labels added: Pitch (dominant frequency), Loudness (vs. the song, soft), Section (rise), Section (fall). Sources end with Beat LFO (1/1), (1/2), (1/4) and Bar phase (4 beats) (all four read 0 without a tempo lock).
-- On a route to "Colors: theme (on events)": a row Mode (Cycle / Pick) and "Min. X s" (0.5-10 s, default 2), then one chip per theme
-  (Mol*'s labels: Chain Id, Hydrophobicity, Model Index, Entity Id, Residue Name, Sequence Id, Secondary Structure, Illustrative; the first five on),
+- On a route to "Colors: theme (on events)": a row Mode (Cycle / Pick) and "Min. X s" (0.5-10 s, default 4), then one chip per theme
+  (Mol*'s labels: Chain Id, Hydrophobicity, Model Index, Residue Name, Sequence Id, Entity Id, Secondary Structure, Illustrative; the first four on, the cheap ones to rebuild),
   in that order; the last one on cannot be turned off.
 - Who: "the whole view" for camera, opacity, clip, background, step, duck, theme; otherwise a level (All, Model, Entity,
   Instance, Chain; + Residue, Atom for wiggle, illumination, spectrum), a choice, and ◎ (from the selection).

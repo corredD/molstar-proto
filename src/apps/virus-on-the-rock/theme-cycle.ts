@@ -35,13 +35,13 @@ export type ThemeRouteSettings = {
     minIntervalMs: number,
 };
 
-/** a swap takes 0.2-0.6 s of main thread on the Machinery of Life scene (measured, progress file): the default leaves it three times that */
-export const ThemeRouteMinIntervalMs = 2000;
-/** the themes the route offers, in this order; the first five are on at first */
-export const ThemeRouteCandidates = ['chain-id', 'hydrophobicity', 'model-index', 'entity-id', 'residue-name', 'sequence-id', 'secondary-structure', 'illustrative'] as const;
+/** a swap holds the main thread 0.1-0.25 s on the Machinery of Life scene (measured, progress file): the default leaves it twenty times that */
+export const ThemeRouteMinIntervalMs = 4000;
+/** the themes the route offers, in this order; the first four (the cheap ones to rebuild: 45-175 ms against 280 for entity-id and 510 for illustrative on the meso scene) are on at first */
+export const ThemeRouteCandidates = ['chain-id', 'hydrophobicity', 'model-index', 'residue-name', 'sequence-id', 'entity-id', 'secondary-structure', 'illustrative'] as const;
 export const DefaultThemeRoute: ThemeRouteSettings = {
     mode: 'cycle',
-    themes: ['chain-id', 'hydrophobicity', 'model-index', 'entity-id', 'residue-name'],
+    themes: ['chain-id', 'hydrophobicity', 'model-index', 'residue-name'],
     minIntervalMs: ThemeRouteMinIntervalMs,
 };
 

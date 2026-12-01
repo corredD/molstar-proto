@@ -90,6 +90,8 @@ async function resolveAudioUrl(url: string) {
     throw new Error('Playlist did not contain a playable audio URL.');
 }
 
+type ThemeJob = { ref: string, colorTheme: unknown };
+
 export class VirusOnTheRockApp {
     readonly state: BehaviorSubject<VirusOnTheRockState>;
 
@@ -134,7 +136,7 @@ export class VirusOnTheRockApp {
             bars: () => audioReactive.tempoValues.bars,
         });
         this.themeCycle = new ThemeCycle({
-            active: () => this.themeRouteOn && this.state.value.audioPlaying,
+            active: () => this.themeRouteOn && !!audioReactive.state.status.value?.heardPlaying,
             drive: () => audioReactive.drives.colorTheme,
             mode: () => this.state.value.themeRoute.mode,
             themes: () => this.state.value.themeRoute.themes,
@@ -1148,10 +1150,9 @@ export class VirusOnTheRockApp {
      * setRepresentationMode keeps it
      */
     private async applyColorTheme(theme: string): Promise<boolean> {
-        if (this.syncSuspended) return false;
+        if (this.themeBusy()) return false;
         const plugin = this.viewer.plugin;
-        const update = plugin.state.data.build();
-        let changed = false;
+        const jobs: ThemeJob[] = [];
         for (const structure of plugin.managers.structure.hierarchy.current.structures) {
             for (const component of structure.components) {
                 for (const repr of component.representations) {
@@ -1160,32 +1161,55 @@ export class VirusOnTheRockApp {
                     if (!params?.colorTheme) continue;
                     if (!this.themeBaseline.has(ref)) this.themeBaseline.set(ref, params.colorTheme);
                     if (params.colorTheme.name === theme) continue;
-                    const colorTheme = createStructureColorThemeParams(plugin, structure.cell.obj?.data, params.type?.name, theme);
-                    update.to(ref).update((old: any) => { old.colorTheme = colorTheme; });
-                    changed = true;
+                    jobs.push({ ref, colorTheme: createStructureColorThemeParams(plugin, structure.cell.obj?.data, params.type?.name, theme) });
                 }
             }
         }
-        if (changed) await update.commit();
-        return true;
+        return this.commitColorThemes(jobs);
     }
 
     /** every representation the route changed back to the theme it had (the route stopped, or the song did) */
     private async restoreColorTheme(): Promise<boolean> {
-        if (this.syncSuspended) return false;
+        if (this.themeBusy()) return false;
         const plugin = this.viewer.plugin;
-        const update = plugin.state.data.build();
-        let changed = false;
+        const jobs: ThemeJob[] = [];
         for (const [ref, colorTheme] of this.themeBaseline) {
             const cell = plugin.state.data.cells.get(ref);
-            if (!cell || cell.status !== 'ok') continue;
+            if (!cell) { this.themeBaseline.delete(ref); continue; } // the representation is gone
+            if (cell.status !== 'ok') continue; // kept, restored once it is
             if ((cell.transform.params as any)?.colorTheme?.name === (colorTheme as any).name) continue;
-            update.to(ref).update((old: any) => { old.colorTheme = colorTheme; });
-            changed = true;
+            jobs.push({ ref, colorTheme });
         }
-        this.themeBaseline.clear();
-        if (changed) await update.commit();
-        return true;
+        const done = await this.commitColorThemes(jobs);
+        if (done) this.themeBaseline.clear();
+        return done;
+    }
+
+    /**
+     * Not while a load runs, nor while another commit does: the builder reads the tree as it is now, and a commit queued behind
+     * an older one would write that older tree back over the other's edits (a clip change lost)
+     */
+    private themeBusy() {
+        return this.syncSuspended || this.viewer.plugin.state.data.behaviors.isUpdating.value;
+    }
+
+    /**
+     * The colour themes in one commit. Chunks of 4 to 64 representations, one frame apart, were measured on Machinery of Life
+     * (2026-12-01, progress file): the worst frame gap stayed 70-240 ms (a cost per commit, not per representation) and the
+     * whole change took 2-5 times longer, so one commit. Returns false if it could not be made
+     */
+    private async commitColorThemes(jobs: ThemeJob[]): Promise<boolean> {
+        if (jobs.length === 0) return true;
+        const plugin = this.viewer.plugin;
+        try {
+            const update = plugin.state.data.build();
+            for (const job of jobs) update.to(job.ref).update((old: any) => { old.colorTheme = job.colorTheme; });
+            await update.commit();
+            return true;
+        } catch (error) {
+            plugin.log.error(`Failed to change the colour theme: ${error}`);
+            return false;
+        }
     }
 
     /** the scene's bounding sphere from the structures themselves (the canvas's can lag a load by a frame) */

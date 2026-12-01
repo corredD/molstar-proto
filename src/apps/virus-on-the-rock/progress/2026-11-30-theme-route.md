@@ -28,6 +28,37 @@ events, rate limited, never per frame. v2 (two themes preloaded, a wave sweep be
   production lines with tests and specs, ~240 without.
 - **Models:** Opus for design, the module and the review; measurements by me (Opus-class, interactive).
 
+## Ludo's bar (2026-12-01, via the coordinator): no frame hitch on the meso scene
+
+Measured again, carefully (`chunk.mjs.txt`, Machinery of Life, 8-9 swaps per row; commit time / worst rAF gap):
+
+| Change | paused | playing |
+| --- | --- | --- |
+| one commit, cheap themes (chain-id, hydrophobicity, residue-name) | 125-200 ms / 100-230 ms | 175-260 ms / 100-385 ms |
+| model-index (one flat colour) | 45-86 ms / 57-240 ms | 59-91 ms / 74-333 ms |
+| entity-id | 280-320 ms / 106-148 ms | 283 ms / 124 ms |
+| illustrative | 513-620 ms / 120 ms | |
+| commits of 64, 16, 8, 4 representations a frame apart (paused) | total 223, 371, 725, 1067 ms | worst gap 146, 111, 102, 92 ms mean: no shorter |
+
+**The bar is not met**: a swap on the meso scene leaves a gap of 0.1-0.4 s in the frames, whatever the theme, and chunking does
+not shorten it (the cost is per commit, not per representation; I did not find which stage: the colour rebuild of the whole
+scene, then the draw). What I did, as asked: the default interval is **4 s** (was 2), the default list holds only the cheap themes
+(chain-id, hydrophobicity, model-index, residue-name; entity-id and illustrative cost 280 and 510 ms and are offered, off), and
+a swap is one commit. Left open for Ludo: is a 0.2 s hitch every 4 s on hits acceptable, or does the route wait for v2 (two themes
+preloaded, a wave sweep, which needs no rebuild)? Profiling the stage is the next step if he wants it smooth.
+
+## Review gate (round 1, reviewer): 1 must-fix, 6 should-fix, 7 nits
+
+must-fix 1 clicksync numbers: recorded below. Should-fix: 2 list edit mid-song (Pick kept a removed theme, Cycle skipped one): fixed,
+tests, shown theme tracked by name; 3 the route followed the play button, not what is heard: fixed (`heardPlaying`, spec rule 6);
+4 a refused re-apply after a structure change was lost: fixed, test; 5 a theme commit queued behind another could write the older
+tree back (a clip change lost): fixed, no change while `isUpdating` (by reading, not reproduced); 6 restore emptied the baseline
+before its commit: fixed; 7 a failure was swallowed: now logged. Nits taken: spec numbers, rule order, labels, ui.md.
+
+**clicksync (port 1350, 120 BPM click track, lookahead off, no stems):** HEARD median 51 ms (full preset), 25 (drums only), 62 (bass
+only), against the row's lookahead-off pass `>= 0 and <= 50 ms + one frame`; gain x2 -> peak ratio 2.01 (1.9-2.1); rest/peak 0.23-0.68
+(0.49 for the full preset). This lane changes no part of the signal path: the duck exemption is the only route-math change.
+
 ## Built / decided / learned
 
 **Measured** (step 1; headless Chromium, `--use-angle=metal`, M1, 1600x1000; probe `2026-11-30-theme-route/swap.mjs.txt`, the
@@ -40,7 +71,7 @@ call is the app's `applyColorTheme`, wall time to the next drawn frame):
 | Machinery of Life, playing | 200-560 ms / +20-60 ms | 114-433 ms |
 
 So a swap on the meso scene is a visible hitch of about a quarter to half a second, not a stall; the default minimum
-interval is **2 s** (three to four times the slowest common swap; the slider goes 0.5-10 s, never above 2 changes a second).
+interval is **4 s** after Ludo's bar (first 2 s; the slider goes 0.5-10 s, never above 2 changes a second).
 
 **Decided** (by me, to confirm with Ludo): the route's settings (mode, themes, interval) are app state, not part of the saved
 route list (a core change to `AudioRoute` was not worth it for v1); the original themes come back when the route is removed or
@@ -49,7 +80,7 @@ step (the component manager's `updateRepresentationsTheme` commits with `canUndo
 same `createStructureColorThemeParams`; the colour theme is written nowhere else (the manager's `updateReprParams` writes `type`
 params only), checked on screen: a clip change and a representation-mode swap in the middle of a song keep the theme.
 **Default list** (screenshots `2026-11-30-theme-route/themes-meso.jpg`, `themes-6cgv.jpg`): chain-id, hydrophobicity, model-index,
-entity-id, residue-name on; sequence-id, secondary-structure, illustrative offered. Distinct on both scenes: chain-id (many
+residue-name on (first five with entity-id before the cost measurement); sequence-id, entity-id, secondary-structure, illustrative offered. Distinct on both scenes: chain-id (many
 colours), hydrophobicity (yellow and red), model-index (one flat colour: a "flash"), entity-id (the meso scene's own), residue-name
 (pink noise). Sequence-id is grey on the meso scene, secondary-structure grey on both, illustrative is entity-id again: off by default.
 

@@ -102,18 +102,21 @@ audio element ─► analyser (band envelopes, beat) ─► stems ─► router 
    ducks nothing. All speakers off (or the model off): today, exactly. The bars and the waveform are read from the stems as heard
    (a silent analyser on the stem player's gains) from the same moment; the wave lines and the ring's pulse (the mix's loudness,
    beat and bass) follow the status's `mixMuted` (the same signal, read at heard time), not the toggle.
-8. **The colour theme route changes the theme on events, never per frame** (Ludo, 2026-11-30, theme-route). The target `Colors: theme
-   (on events)` (`colorTheme`) is a CPU channel with no shader slot and no Who; its drive is read by `theme-cycle.ts` on each
-   draw and on each route or play-state change. A change rebuilds the colours of every representation (measured, headless
-   Metal, M1: 15-40 ms on 6CGV, 0.2-0.6 s on Machinery of Life, one frame gap of 0.12-0.43 s), so: **Cycle** steps to the next theme of the list
-   (wrapping) on the rising edge of the drive (above 0.5 after it dropped under 0.25); **Pick** spreads the drive (0 to 1) over the list, with a
-   margin of 0.15 of a step so a drive on a boundary does not flip, applied only when the pick changes. Both wait at least the minimum interval
-   (default 2 s, 0.5-10 s; never above 2 changes a second, WCAG 2.3.1) since the last change, and none starts while the last is still applying:
-   a Cycle edge inside either is dropped, not kept; a Pick change waits and applies the latest pick once. The original themes come back when
-   the route is removed or turned off, and when the sound stops. A frame allocates nothing (a change allocates one promise). The mode, themes
-   and interval are the app's, not saved with a route list.
 7. **No change is shown to Ludo before it passes the expectations below.** Each source edit rebuilds and reloads the
    open page, which stops the song and resets the routes. Do not edit while Ludo is testing.
+8. **The colour theme route changes the theme on events, never per frame** (Ludo, 2026-11-30, theme-route). The target `Colors: theme
+   (on events)` (`colorTheme`) is a CPU channel with no shader slot, no Who, and not ducked (as the camera step: its edge is absolute);
+   its drive is read by `theme-cycle.ts` on each draw and on each status emission. It runs while the sound is **heard** (`heardPlaying`,
+   rule 6), not while the play button is on. A change rebuilds the colours of every representation in one commit (measured, headless
+   Metal, M1: 15-40 ms on 6CGV; on Machinery of Life 45-510 ms by theme and a frame gap of 0.1-0.25 s: **a hitch, not yet gone**; commits of
+   4-64 representations did not shorten the gap and made the change 2-5 times longer). So: **Cycle** steps from the theme shown to the next of
+   the list (by name, wrapping) on the rising edge of the drive (above 0.5 after it dropped under 0.25); **Pick** spreads the drive (0 to 1) over
+   the list, with a margin of 0.15 of a step, applied only when the pick changes. Both wait at least the minimum interval (default 4 s,
+   0.5-10 s; never above 2 changes a second, WCAG 2.3.1) since the last change, and none starts while the last is applying or another
+   commit runs (a commit queued behind an older one would write the old tree back): a Cycle edge inside either is dropped; a Pick change
+   waits and applies the latest pick once; a change refused is tried again after the interval. The original themes come back when the route is
+   removed or turned off, and when the sound stops. A frame allocates nothing (a change allocates its promise). The mode, themes and interval
+   are the app's, not saved with a route list.
 
 ## Expectations (measured by `scripts/votr-sync/clicksync.mjs`, its generated click track; the offline baseline is `src/mol-plugin-state/manager/_spec/audio-pipeline.spec.ts`)
 
