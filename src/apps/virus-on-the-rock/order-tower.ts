@@ -83,7 +83,8 @@ export function layoutOrderTower(inputs: ReadonlyArray<OrderShelfInput>, width: 
         const count = Math.max(1, input.count);
         const side = Math.max(1e-6, 2 * input.radius * SlotPadding);
         const band = height * Math.sqrt(count) * side / total;
-        let scale = Math.min(1, Math.sqrt(0.9 * width * band / (count * side * side)));
+        // a slot is never wider than the tower, whatever the band: one large part would spill past its edge
+        let scale = Math.min(1, width / side, Math.sqrt(0.9 * width * band / (count * side * side)));
         let columns = 1, rows = 1;
         // rows are whole slots, so the shelf can come out higher than the area promised: shrink until it fits the band
         for (let pass = 0; pass < 8; pass++) {
@@ -158,6 +159,8 @@ export interface OrderTowerPorts {
     camera(): OrderCamera,
     /** the render objects that can fly, once each; allocates nothing */
     forEachPart(visit: (part: OrderPart) => void): void,
+    /** asks for a draw: the layout is written after the frame, and a held drive would not draw again */
+    requestDraw(): void,
     /** where the tower stands: written here, read by the animation loop */
     readonly basis: OrderBasis,
 }
@@ -270,5 +273,8 @@ export class OrderTower {
         if (readAgain && span !== this.ports.basis.rankSpan) this.ports.basis.version++;
         this.ports.basis.rankSpan = span;
         this.ports.forEachPart(this.visitWrite);
+        // the groups hold units and models: not between departures
+        this.shelfOfGroup.clear();
+        this.ports.requestDraw();
     }
 }

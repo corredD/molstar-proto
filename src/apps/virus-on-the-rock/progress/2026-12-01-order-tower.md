@@ -78,8 +78,7 @@ measuring and the checks: scripts; review gate: Opus agents.
   Life tower unreadable, the first try); each shelf scaled alone to its band; orientation kept; leave order = shelf order
   (stagger 0.5 of the drive), return reversed by the same math.
 - **Impostor radius** scales with the part (`orderScale` in `spheres.vert`, `cylinders.vert`): the matrix scale does not
-  reach them. Lines (screen-space width), points, text, images and volumes: not moved (points and text do not call the
-  animation chunk).
+  reach them. Text, images and volumes are not moved; points and lines run the animation chunk and move (review nit, corrected).
 - **Complex visuals and baked meshes stay put** (`units` bindings only, `uAudioAffectInstances` 0 skipped).
 - **`Section (rise)` is a pulse**: the preset's route has a 0.7 s attack and a 6 s release, so the parts return as the
   section settles, not on a fall event; a true "out until the next fall" needs a latch (open question for Ludo).
@@ -124,3 +123,18 @@ shader by the moved position, which is not changed (none in either scene).
 temporarily): the instance grid culls the parts, the view is empty. `meso-close-final.png` and `meso-far-final.png` (the camera at 0.3 and 4 times its distance, after the LOD change), `meso-far-culling-off.png`; `meso-tower.png`, `6cgv-tower.png`,
 `6cgv-flight.png` (drive 0.5, the stagger).
 
+
+## Review
+
+`lane-reviewer` (Opus): 1 must-fix, 7 should-fix, 3 nits; `lane-skeptic` confirmed 7 of 8, split one, found one more (N1).
+Fixed (tests added with the fix, not before it, for this batch):
+- ortho tower size (always the field of view and distance); a shelf wider than the tower (scale capped by width / slot);
+  no draw after a layout and N1 (`requestDraw` after each layout); redraw rest 1e-6 vs 1e-3 (core commit); groups kept
+  after a clear (map cleared after layout, scratch blanked); hidden objects skipped; tests: rebuild with changed copies,
+  quadratic control on the walk, the draw request, the width cap.
+Left open, for the queue:
+- **Parts whose home is behind or inside the camera on LOD-level objects** (meso, camera inside the scene) are dropped by the
+  cell LOD band in `renderable.ts cull()` and by the sphere fade; fix is a bypass of the band in `cull` while flying.
+- A scene change while the parts are out lays the new parts into the old tower (the drive survives Clear).
+- No automated test of the renderer's `flying` bypass (proven by the screenshot pair); GLSL slot math only substring-checked.
+- `parts-tower` shows in the Mesoscale Explorer's list where its route does nothing.

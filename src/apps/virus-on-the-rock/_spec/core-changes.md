@@ -87,7 +87,7 @@ manager has no audio and no Who.
   an arc toward the camera, the part's centre on its slot at p = 1, scaled by its shelf's scale about the pivot (so
   `spheres.vert` and `cylinders.vert` scale their impostor radius by `orderScale`, which they do not take from the
   matrix); under `OrderRest` (0.001) or with no layout (`uOrderLayout.x = 0`) the transform is returned as it is: one
-  uniform branch at drive 0. Points, text, images and volumes do not call `applyTransformAnimation` and stay put.
+  uniform branch at drive 0. Text, images and volumes do not call `applyTransformAnimation` and stay put (points and lines do and move).
   **Culling (D18, first part):** while the order drive is over rest, `renderer.ts renderObject` does not frustum-cull,
   hi-Z-cull or instance-grid-cull an object that has a layout (the grid is culled with a frustum that contains
   everything and no occluder, so every cell is drawn; object and cell LOD distances stay at the home position). The

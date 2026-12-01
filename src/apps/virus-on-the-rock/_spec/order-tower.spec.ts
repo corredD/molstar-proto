@@ -31,6 +31,13 @@ describe('order tower layout', () => {
         expect(shelves[3].rankBase).toBeCloseTo(3 / 4);
     });
 
+    it('a shelf is never wider than the tower, even for one large part among small ones', () => {
+        for (const w of [300, 410.9, 583.5]) {
+            const list = inputs([1, 500], [60, 30]);
+            for (const s of layoutOrderTower(list, w, 704)) expect(s.columns * s.pitch).toBeLessThanOrEqual(w * (1 + 1e-9));
+        }
+    });
+
     it('every slot is inside the tower, inside its shelf and clear of every other slot of the shelf', () => {
         const list = inputs([60, 87], [60, 40], [5, 300], [1, 2000], [100000, 12]);
         const shelves = layoutOrderTower(list, W, H);
@@ -165,10 +172,11 @@ describe('order tower placement', () => {
         expect(Vec3.dot(b.right, b.up)).toBeCloseTo(0);
     });
 
-    it('an orthographic camera uses its half height', () => {
+    it('an orthographic camera is sized like a perspective one: by its field of view and distance', () => {
+        // the ports pass state.fov in both projections (camera.ts derives the ortho zoom from them)
         const b = basis();
-        const { height } = placeOrderTower({ ...camera(), fov: 0, halfHeight: 50 }, b);
-        expect(height).toBeCloseTo(85);
+        const { height } = placeOrderTower({ ...camera(), position: Vec3.create(0, 0, 100) }, b);
+        expect(height).toBeCloseTo(1.7 * 100 * Math.tan(Math.PI / 4));
     });
 });
 
@@ -183,19 +191,20 @@ function fakeScene(groups: { count: number, radius: number, objects: number }[])
         }
     });
     let drive = 0;
-    let walks = 0, cameraReads = 0, fov = Math.PI / 3;
+    let walks = 0, cameraReads = 0, draws = 0, fov = Math.PI / 3;
     const basis: OrderBasis = { version: 0, origin: Vec3(), arc: 0, right: Vec3(), up: Vec3(), rankSpan: 1 };
     const scratch: OrderPart = { values: undefined as any, instanceCount: 0, group: {}, pivot: Vec3(), radius: 0 };
     const ports: OrderTowerPorts = {
         drive: () => drive,
         basis,
+        requestDraw: () => { draws++; },
         camera: () => { cameraReads++; return { position: Vec3.create(0, 0, 1000), target: Vec3(), up: Vec3.create(0, 1, 0), fov, halfHeight: 1, aspect: 1.5 }; },
         forEachPart: visit => {
             walks++;
             for (const p of parts) { Object.assign(scratch, p); visit(scratch); }
         },
     };
-    return { parts, ports, basis, setDrive: (d: number) => { drive = d; }, setFov: (f: number) => { fov = f; }, counts: () => ({ walks, cameraReads }), makeValues };
+    return { parts, ports, basis, setDrive: (d: number) => { drive = d; }, setFov: (f: number) => { fov = f; }, counts: () => ({ walks, cameraReads }), draws: () => draws, makeValues };
 }
 
 describe('OrderTower', () => {
@@ -255,9 +264,24 @@ describe('OrderTower', () => {
         expect(Array.from(scene.basis.origin)).toEqual(origin);
         expect(scene.counts().cameraReads).toBe(1);
         // the same rebuild of an object whose copies changed
-        scene.parts[0].instanceCount = 80;
+        const pitch = scene.parts[0].values.uOrderLayout.ref.value[1];
+        scene.parts[0].instanceCount = 8000;
         tower.update();
-        expect(scene.parts[0].values.uOrderLayout.ref.value[0]).toBeGreaterThan(0);
+        expect(scene.parts[0].values.uOrderLayout.ref.value[1]).toBeLessThan(pitch);
+    });
+
+    it('asks for a draw after each layout, since a held drive would not draw again, and keeps no group between departures', () => {
+        const scene = fakeScene([{ count: 8, radius: 30, objects: 2 }]);
+        const tower = new OrderTower(scene.ports);
+        scene.setDrive(1);
+        tower.update();
+        expect(scene.draws()).toBe(1);
+        tower.update();
+        expect(scene.draws()).toBe(1);
+        scene.parts[1] = { ...scene.parts[1], values: scene.makeValues() };
+        tower.update();
+        expect(scene.draws()).toBe(2);
+        expect((tower as any).shelfOfGroup.size).toBe(0);
     });
 
     it('lays out again at the next departure, from the camera of that moment', () => {
@@ -286,5 +310,8 @@ describe('OrderTower', () => {
         };
         const n = 2000;
         expect(run(4 * n) / Math.max(run(n), 0.05)).toBeLessThan(10);
+        // the control: an O(n^2) walk fails the same bound
+        const quad = (m: number) => { const t = performance.now(); let x = 0; for (let i = 0; i < m; i++) for (let j = 0; j < m; j++) x += (i ^ j) & 1; return performance.now() - t + x * 0; };
+        expect(quad(4 * n) / Math.max(quad(n), 0.05)).toBeGreaterThan(10);
     });
 });

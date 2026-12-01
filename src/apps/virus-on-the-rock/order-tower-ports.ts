@@ -32,11 +32,13 @@ export function createOrderTowerPorts(plugin: PluginContext): OrderTowerPorts {
             Vec3.copy(camera.position, state.position);
             Vec3.copy(camera.target, state.target);
             Vec3.copy(camera.up, state.up);
-            camera.fov = state.mode === 'perspective' ? state.fov : 0;
-            camera.halfHeight = state.radius;
+            // the half height of the view at the target is tan(fov / 2) x distance in both projections (camera.ts)
+            camera.fov = state.fov;
+            camera.halfHeight = 1;
             camera.aspect = viewport.height > 0 ? viewport.width / viewport.height : 1;
             return camera;
         },
+        requestDraw: () => plugin.canvas3d?.requestDraw(),
         forEachPart: visit => {
             for (const s of plugin.managers.structure.hierarchy.current.structures) {
                 for (const component of s.components) {
@@ -44,6 +46,7 @@ export function createOrderTowerPorts(plugin: PluginContext): OrderTowerPorts {
                         const repr = r.cell.obj?.data.repr;
                         if (!repr) continue;
                         for (const ro of repr.renderObjects) {
+                            if (!ro.state.visible) continue;
                             const values = ro.values as Partial<AnimationData> & { uInstanceCount?: { ref: { value: number } } };
                             if (!values.uOrderLayout || !values.uInstanceCount || values.uAudioAffectInstances?.ref.value === 0) continue;
                             const binding = getAudioAffectBinding(ro);
@@ -59,6 +62,9 @@ export function createOrderTowerPorts(plugin: PluginContext): OrderTowerPorts {
                     }
                 }
             }
+            // do not keep the last part's group (and its models) alive between walks
+            part.values = undefined as unknown as OrderPart['values'];
+            part.group = undefined as unknown as object;
         },
     };
 }
