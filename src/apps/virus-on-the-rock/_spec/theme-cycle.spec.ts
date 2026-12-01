@@ -147,6 +147,34 @@ describe('theme route: a change the app could not make (a load is running)', () 
     });
 });
 
+describe('theme route: the list changes under the shown theme', () => {
+    it('Pick: a theme turned off while shown is replaced by the pick at the same drive', async () => {
+        const { s, tick, settle } = setup({ mode: 'pick', minIntervalMs: 0 });
+        tick(0.5); await settle();
+        s.themes = ['a', 'c'];
+        tick(0.5);
+        expect(s.log).toEqual(['b', 'c']);
+    });
+
+    it('Cycle: steps on from the theme shown, by name, not by its old place in the list', async () => {
+        const { s, tick, settle } = setup({ themes: ['a', 'b', 'c', 'd'], minIntervalMs: 0 });
+        tick(0.9); await settle(); tick(0); tick(0.9); await settle();
+        s.themes = ['b', 'c', 'd'];
+        tick(0); tick(0.9);
+        expect(s.log).toEqual(['a', 'b', 'c']);
+    });
+
+    it('a re-apply after a structure change that is refused is tried again', async () => {
+        const { s, cycle, tick, settle } = setup({ mode: 'pick', minIntervalMs: 1000 });
+        tick(0.5, 0); await settle();
+        cycle.invalidate(); s.result = false;
+        tick(0.5, 10); await settle();
+        s.result = true;
+        tick(0.5, 2000); await settle();
+        expect(s.log).toEqual(['b', 'b', 'b']);
+    });
+});
+
 describe('theme route: restore and invalidate', () => {
     it('gives the original back when the route stops, once', async () => {
         const { s, cycle, tick, settle } = setup();

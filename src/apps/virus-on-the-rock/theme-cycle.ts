@@ -78,8 +78,8 @@ export function pickThemeIndex(drive: number, count: number, current: number): n
 }
 
 export class ThemeCycle {
-    /** the index shown now, -1 while the original theme is */
-    private shown = -1;
+    /** the theme shown now, by name (the list can change under it); undefined while the original is */
+    private shown: string | undefined = undefined;
     private picked = -1;
     private armed = true;
     private lastMs = -Infinity;
@@ -97,58 +97,58 @@ export class ThemeCycle {
         if (!p.active()) {
             this.armed = true;
             this.picked = -1;
-            if (this.shown >= 0 && !this.pending && p.now() >= this.retryAt) this.run(-1);
+            if (this.shown !== undefined && !this.pending && p.now() >= this.retryAt) this.run(undefined, false);
             return;
         }
         const themes = p.themes();
         if (themes.length === 0) return;
-        if (this.stale && this.shown >= 0 && !this.pending) {
+        if (this.stale && this.shown !== undefined && !this.pending && p.now() >= this.retryAt) {
             this.stale = false;
-            this.run(Math.min(this.shown, themes.length - 1));
+            this.run(this.shown, true);
             return;
         }
         const drive = p.drive();
-        let next = -1;
+        let next: string | undefined = undefined;
         if (p.mode() === 'cycle') {
             // the edge is tracked even while a change is pending: one that falls inside it is dropped, not kept
             if (this.armed && drive >= ThemeCycleHigh) {
                 this.armed = false;
-                next = (this.shown + 1) % themes.length;
+                next = themes[(this.shown === undefined ? 0 : themes.indexOf(this.shown) + 1) % themes.length];
             } else if (!this.armed && drive <= ThemeCycleLow) {
                 this.armed = true;
             }
         } else {
             this.picked = pickThemeIndex(drive, themes.length, this.picked);
-            if (this.picked !== this.shown) next = this.picked;
+            if (themes[this.picked] !== this.shown) next = themes[this.picked];
         }
-        if (next < 0 || this.pending) return;
+        if (next === undefined || this.pending) return;
         const now = p.now();
         if (now - this.lastMs < p.minIntervalMs()) return;
         this.lastMs = now;
-        this.run(next);
+        this.run(next, false);
     }
 
     /** the structures changed under the route (a new load takes the preset's theme): the shown theme is applied again at the next tick */
     invalidate() {
-        this.stale = this.shown >= 0;
+        this.stale = this.shown !== undefined;
     }
 
-    private run(index: number) {
+    private run(theme: string | undefined, wasStale: boolean) {
         const p = this.ports;
         const before = this.shown;
         this.pending = true;
-        const themes = p.themes();
-        const task = index >= 0 ? p.apply(themes[index]) : p.restore();
-        this.shown = index;
+        const task = theme !== undefined ? p.apply(theme) : p.restore();
+        this.shown = theme;
         task.catch(() => false).then(done => {
             this.pending = false;
             if (!done) {
-                // not made: what is shown is what was, and a restore waits the interval before it tries again
+                // not made: what is shown is what was, a restore or a re-apply waits the interval before it tries again
                 this.shown = before;
+                this.stale = this.stale || wasStale;
                 this.retryAt = p.now() + p.minIntervalMs();
             }
             // the route stopped while this was applying: the original comes back now, not at the next draw
-            if (!p.active() && this.shown >= 0) this.update();
+            if (!p.active() && this.shown !== undefined) this.update();
         });
     }
 }
