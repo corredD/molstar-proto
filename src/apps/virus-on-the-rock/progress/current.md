@@ -8,6 +8,7 @@ queue ([TODO.md](../TODO.md)).
 
 - **theme-route** PR #90 ([progress](2026-11-30-theme-route.md)): colour theme route; a swap still hitches 47-118 ms on Machinery of Life (chunked commit). Waits on Ludo.
 - **order-tower** PR #91 ([progress](2026-12-01-order-tower.md)): parts fly to a tower; culling relaxed while out. Waits on Ludo (look, latch, chip). #90/#91 both add a target: the second to merge rebases.
+- **routes-night** PR #92 ([progress](2026-12-01-routes-night.md)): Tower Rise, Section Palette, Steady & Hits; stacked on #90 + #91 (carries their conflict resolution). Waits on Ludo.
 
 ## Waiting on Ludo
 
