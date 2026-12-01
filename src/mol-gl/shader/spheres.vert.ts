@@ -138,7 +138,9 @@ void main(void){
         if (uModelScale != 1.0) {
             vRadius *= uLod.w;
         } else {
-            d = (dot(uCameraPlane.xyz, vModelPosition) + uCameraPlane.w) / uModelScale;
+            // the level was chosen on the CPU by the instance's home position: a part away in the tower keeps it
+            vec3 lodPosition = (uOrderDrive > OrderRest && uOrderLayout.x > 0.0) ? (uModel * aTransform * position4).xyz : vModelPosition;
+            d = (dot(uCameraPlane.xyz, lodPosition) + uCameraPlane.w) / uModelScale;
             float f = min(
                 smoothstep(uLod.x, uLod.x + uLod.z, d),
                 1.0 - smoothstep(uLod.y - uLod.z, uLod.y, d)
