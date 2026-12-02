@@ -551,16 +551,16 @@ export class VirusOnTheRockApp {
         // Apply the mesoscale preset: single 'all' spacefill component with instance
         // granularity and tuned LOD. Large structures get vor's balanced LOD via the
         // post-walk override below.
+        // No removal of the components first: the preset updates its tagged 'all' component in place and the component
+        // manager deletes every other one. Removed first, the preset's 'all' came back empty after a mesoscale scene, the
+        // manager then cleared every component, and the structure stayed listed with nothing drawn (Ludo, 2026-12-01)
         const preApply = this.getAllStructures().find(s => s.cell.transform.ref === ref) ?? structureRef;
-        const existingComponents = preApply.components.map(c => c.cell.transform.ref);
-        if (existingComponents.length > 0) {
-            await plugin.managers.structure.hierarchy.remove(existingComponents, false);
-        }
         await plugin.managers.structure.component.applyPreset(
             [preApply], PresetStructureRepresentations['mesoscale']);
 
         const styled = this.getAllStructures().find(s => s.cell.transform.ref === ref);
-        if (!styled) return;
+        // nothing drawn: not styled, so the next sync tries again
+        if (!styled || !styled.components.some(c => c.representations.length > 0)) return;
 
         const animation = plugin.managers.structure.component.state.options.animation;
         const structure = this.getDisplayedStructureData(styled);
