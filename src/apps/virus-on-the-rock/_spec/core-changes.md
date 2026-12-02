@@ -319,10 +319,12 @@ Each its own commit, no app hunks; see [progress/2026-12-01-attract.md](../progr
 
 No app hunks; see [progress/2026-12-01-stem-cache.md](../progress/2026-12-01-stem-cache.md). *votr only*.
 
-- **`mol-plugin-state/manager/audio-stems/stem-model-cache.ts`** (new): `loadModelBytes(url, ports)` reads a weight file from Cache Storage
-  (`votr-stem-models-v1`, key the full URL) or fetches it, and stores it only when whole (good status, body read to its end, announced
-  length); a cache that cannot open or write costs the cache, not the load. `clearStemModelCache(caches)` deletes it.
-- **`stem-models.ts`**: `StemRunnerContext.loadBytes`; the sessions and the HTDemucs manifest load through it
-  (`InferenceSession.create(Uint8Array)`). The three `remoteBaseUrl`s pinned to a revision SHA (they said "pinned", were `main`).
-- **`stem-worker.ts`**: wires `loadBytes` to the worker's `caches` and `fetch`; only cross-origin (remote) URLs are cached, local files stay
-  the HTTP cache's. Test: `_spec/stem-model-cache.spec.ts`.
+- **`mol-plugin-state/manager/audio-stems/stem-model-cache.ts`** (new): `loadModelBytes(url, ports, fresh?)` returns `{ bytes, cached }`: a weight
+  file from Cache Storage (`votr-stem-models-v1`, key the full URL) or fetched, stored only when whole (good status, body read to its end);
+  `fresh` skips the cache and fetches past the HTTP cache (`cache: 'reload'`). A cache that cannot open or write costs the cache, not the
+  load. `clearStemModelCache(caches)` deletes it (no caller yet: the control belongs to the card in `app.tsx`).
+- **`stem-models.ts`**: `StemRunnerContext.loadBytes`; the sessions and the HTDemucs manifest load through `fromFile`
+  (`InferenceSession.create(Uint8Array)`), which fetches again once when cached bytes fail. `isPinnedStemModelUrl` (the cache rule: only URLs
+  under a model's `remoteBaseUrl`). The three `remoteBaseUrl`s pinned to a revision SHA (the comment said "pinned", the URLs were `main`).
+- **`stem-worker.ts`**: wires `loadBytes` to the worker's `caches` and `fetch`. Tests: `_spec/stem-model-cache.spec.ts`; `htdemucs-yield.spec.ts`
+  passes `loadBytes` in place of a stubbed `fetch`.

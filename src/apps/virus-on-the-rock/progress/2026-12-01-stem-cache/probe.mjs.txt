@@ -1,0 +1,35 @@
+import { createRequire } from 'module'; import { homedir } from 'os'; import { join } from 'path'; import { readdirSync, existsSync } from 'fs';
+let pw; const root = join(homedir(), '.npm', '_npx');
+for (const d of readdirSync(root)) { const p = join(root, d, 'node_modules', 'playwright'); if (existsSync(p)) { pw = createRequire(join(p, 'x.js'))('playwright'); break; } }
+const model = process.argv[2] || 'htdemucs', ep = process.argv[3] || 'webgpu';
+const ctx = await pw.chromium.launchPersistentContext('/private/tmp/claude-501/stemprobe/profile-' + model, { headless: true, args: ['--use-angle=metal', '--enable-unsafe-webgpu', '--autoplay-policy=no-user-gesture-required'] });
+const page = ctx.pages()[0] || await ctx.newPage();
+let net = { onnx: 0, bytes: 0 };
+page.on('response', async r => { if (/\.onnx(\?|$)/.test(r.url()) && r.status() < 400 && /huggingface|hf\.co|xethub|cas-bridge/.test(r.url())) net.onnx++; });
+page.on('pageerror', e => console.error('pageerror', e.message));
+async function turn(label) {
+  net = { onnx: 0 };
+  const t = await page.evaluate(async ([model, ep]) => {
+    const m = window.__vorProbe.viewer.plugin.managers.audioReactive; const t0 = performance.now(); const log = [];
+    m.setParams({ stemModel: model, stemExecutionProvider: ep });
+    let last = '';
+    for (let i = 0; i < 6000; i++) {
+      const s = m.state.status.value.stemStatus; const st = s.state;
+      if (st !== last) { log.push([st, Math.round(performance.now() - t0), (s.message || '').slice(0, 80)]); last = st; }
+      if (st === 'running' || st === 'ready' || st === 'error') break;
+      await new Promise(r => setTimeout(r, 50));
+    }
+    return { total: Math.round(performance.now() - t0), log };
+  }, [model, ep]);
+  console.log(label, JSON.stringify(t), 'remote .onnx responses:', net.onnx);
+}
+async function off() { await page.evaluate(() => window.__vorProbe.viewer.plugin.managers.audioReactive.setParams({ stemModel: 'off' })); await page.waitForTimeout(1500); }
+await page.goto('http://localhost:1357/build/virus-on-the-rock/'); await page.waitForFunction(() => !!window.__vorProbe, null, { timeout: 90000 }); await page.waitForTimeout(5000);
+console.log('initial', await page.evaluate(() => { const m = window.__vorProbe.viewer.plugin.managers.audioReactive; return [m.state.params.value.stemModel, m.state.status.value.stemStatus.state]; }));
+await off(); await page.evaluate(async () => { await caches.delete('votr-stem-models-v1'); }); await page.waitForTimeout(1000);
+await turn('cold');
+await off(); await turn('second on');
+await page.reload(); await page.waitForFunction(() => !!window.__vorProbe, null, { timeout: 90000 }); await page.waitForTimeout(5000);
+await turn('after reload');
+console.log('cache entries', await page.evaluate(async () => (await (await caches.open('votr-stem-models-v1')).keys()).length));
+await ctx.close();
