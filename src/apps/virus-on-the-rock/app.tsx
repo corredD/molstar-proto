@@ -1356,6 +1356,8 @@ export class VirusOnTheRockApp {
 
     async removeStructures(refs: string[]) {
         await this.viewer.plugin.managers.structure.hierarchy.remove(refs, false);
+        // the last model gone: its name goes with it
+        if (this.getAllStructures().length === 0) this.nameFlight.clear();
         await this.pruneDataWithoutStructures();
         await this.syncSelectedStructure();
         await this.resetCamera();
