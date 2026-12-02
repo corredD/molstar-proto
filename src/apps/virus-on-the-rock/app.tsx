@@ -20,7 +20,7 @@ import { clearStructureWiggle } from '../../mol-plugin-state/helpers/structure-w
 import { AudioReactivePresetName, getAudioReactivePreset, getPresetRoutes } from '../../mol-plugin-state/helpers/audio-reactive-presets';
 import { audioAffectForEntry, getMesoscalePartLabel } from '../../mol-plugin-state/helpers/audio-affect';
 import { type AudioAffect, loadStoredAudioRouting, routesFromDrafts, storeAudioRouting } from '../../mol-plugin-state/manager/audio-routing';
-import { AudioReactiveAnimationManagerValues } from '../../mol-plugin-state/manager/audio-reactive-animation';
+import { AudioReactiveAnimationManagerValues, getAudioDelaySeconds } from '../../mol-plugin-state/manager/audio-reactive-animation';
 import { AudioReactiveAssemblyAxisOrder } from '../../mol-plugin-state/helpers/assembly-symmetry-axis';
 import { StructureRef } from '../../mol-plugin-state/manager/structure/hierarchy-state';
 import { PluginStateObject } from '../../mol-plugin-state/objects';
@@ -957,7 +957,9 @@ export class VirusOnTheRockApp {
         const audio = this.viewer.plugin.managers.audioReactive.state.audioPlayer.value;
         const src = audio?.src;
         if (!src || !/^https?:/.test(src) || !this.state.value.randomPerSong) return;
-        const reading = await this.titleReader.start(src, title => void this.onSongChange('title', title));
+        const audioReactive = this.viewer.plugin.managers.audioReactive;
+        const reading = await this.titleReader.start(src, title => void this.onSongChange('title', title),
+            () => getAudioDelaySeconds(audioReactive.state.params.value) * 1000);
         this.titleReaderActive = reading;
     }
     private titleReaderActive = false;

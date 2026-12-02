@@ -180,7 +180,7 @@ or text). CPU channels run in the app after each draw, so they exist only in Vot
 
 | Feature | Expected behaviour | Status | Where |
 | --- | --- | --- | --- |
-| By title (ICY) | On a stream that sends `icy-metaint` with CORS, a new `StreamTitle` = a new song (the first is ignored) | Built | song-change.ts:123-194 |
+| By title (ICY) | On a stream that sends `icy-metaint` with CORS, a new `StreamTitle` = a new song (the first is ignored), reported after the audio delay, when its song is heard (Ludo, 2026-12-01: it came 25 s early) | Built | song-change.ts `IcyTitleReader` |
 | By sound | A gap (< 0.012 for 600 ms, then sound) or a shift of the band balance (6 s vs the 16 s before, ≥ 0.2 and ≥ 2.2 × the median shift), at most one per 75 s | Tested | song-change.ts:13-97 |
 | New audio source | counts as a new song | Built | `app.tsx › onNewAudioSource` |
 | Note | "<model>, on <reason>" | Built | `app.tsx › onSongChange` |
