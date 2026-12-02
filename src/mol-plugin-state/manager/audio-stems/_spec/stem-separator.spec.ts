@@ -161,6 +161,37 @@ describe('stem separator', () => {
             expect(types()).toEqual(['unload', 'load']);
         });
 
+        it('retry after a failure loads the same model again on a fresh worker (Ludo, 2026-12-01: the Failed badge retries)', async () => {
+            const { sep, modules } = make();
+            const p1 = sep.setModel('htdemucs', 'webgpu');
+            await flush();
+            modules[0].reject(new Error('no worklet'));
+            await p1;
+            expect(sep.currentStatus.state).toBe('error');
+            (workers[0] as any).terminate = () => { (workers[0] as any).terminated = true; };
+            const p2 = sep.retry();
+            await flush();
+            expect(sep.currentStatus.state).toBe('loading');
+            modules[1].resolve();
+            await p2;
+            expect((workers[0] as any).terminated).toBe(true);
+            expect(workers.length).toBe(2);
+            expect(workers[1].messages.map(m => [m.type, m.model, m.executionProvider])).toEqual([['load', 'htdemucs', 'webgpu']]);
+        });
+
+        it('retry does nothing unless the model failed', async () => {
+            const { sep, modules } = make();
+            await sep.retry();
+            expect(workers.length).toBe(0);
+            const p1 = sep.setModel('htdemucs', 'wasm');
+            await flush();
+            modules[0].resolve();
+            await p1;
+            await sep.retry();
+            expect(workers.length).toBe(1);
+            expect(types()).toEqual(['load']);
+        });
+
         it('request, Off, then the tap fails: the final status is off and no error is emitted', async () => {
             const { sep, modules, statuses } = make();
             const p1 = sep.setModel('htdemucs', 'wasm');

@@ -276,6 +276,20 @@ export class StemSeparator {
         await this.tapLoading;
     }
 
+    /**
+     * The model that failed, loaded again on a fresh worker with the same provider (the app's Failed badge); nothing
+     * unless the last load failed
+     */
+    async retry() {
+        const id = this.model, executionProvider = this.requestedExecutionProvider;
+        if (this.status.state !== 'error' || !id || !executionProvider) return;
+        // a worker that failed may be dead: the load goes to a new one
+        this.worker?.terminate();
+        this.worker = undefined;
+        this.model = undefined;
+        await this.setModel(id, executionProvider);
+    }
+
     async setModel(id: StemModelId | undefined, executionProvider: 'webgpu' | 'wasm') {
         // the same request again (any params change calls this): no reload, and no retry of a failed one either; picking
         // the model again after Off retries it

@@ -315,6 +315,12 @@ Each its own commit, no app hunks; see [progress/2026-12-01-attract.md](../progr
 - **`mol-gl/renderer.ts`, `mol-canvas3d/canvas3d.ts`, `mol-plugin/animation-loop.ts`**: `setAttractState`, one `AttractSim.update` per render, frame fields `loopRound`, `loopSpeed`, `attractWanted`.
 - **`mol-plugin-state/helpers/audio-reactive-presets.ts`**: Parts attract; Cycle description.
 
+## stem-retry (2026-12-01)
+
+- `StemSeparator.retry()` (`mol-plugin-state/manager/audio-stems/stem-separator.ts`): after a failed load, the same model and
+  provider loaded again on a fresh worker (the old one terminated); nothing unless the last load failed.
+  `AudioReactiveAnimationManager.retryStemModel()` calls it. Tests: `stem-separator.spec.ts` (retry after a failure, none otherwise).
+
 ## stem-cache (2026-12-01)
 
 No app hunks; see [progress/2026-12-01-stem-cache.md](../progress/2026-12-01-stem-cache.md). *votr only*.
