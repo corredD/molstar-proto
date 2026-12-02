@@ -10,20 +10,23 @@ import type { AnimationData } from '../../mol-geo/geometry/animation';
 import { Vec4 } from '../../mol-math/linear-algebra/3d/vec4';
 import { Vec3 } from '../../mol-math/linear-algebra/3d/vec3';
 import type { PluginContext } from '../../mol-plugin/context';
+import { frameCameraOnSphere } from './camera-frame';
 import { getAudioAffectBinding } from '../../mol-repr/structure/audio-affect-binding';
-import { OrderCamera, OrderPart, OrderScene, OrderTowerPorts } from './order-tower';
+import { mergeSpheres, OrderCamera, OrderPart, OrderScene, OrderTowerPorts } from './order-tower';
 
 /**
  * Ports on `plugin`: every render object of a units visual (a chain kind and its copies; the cartoon and the surface of
  * one are two objects of one group) that moves its instances. A complex visual, or an object whose copies are baked
- * into one mesh (uAudioAffectInstances 0), stays where it is. The walk is the one `syncAudioAffect` makes each frame
+ * into one mesh (uAudioAffectInstances 0), stays where it is. The walk is the one `syncAudioAffect` makes each frame.
+ * `alsoFrame`: a sphere the loop's framing keeps in view too (the name, name-flight.ts), when there is one
  */
-export function createOrderTowerPorts(plugin: PluginContext): OrderTowerPorts {
+export function createOrderTowerPorts(plugin: PluginContext, alsoFrame?: () => { center: Vec3, radius: number } | undefined): OrderTowerPorts {
     const audio = plugin.managers.audioReactive;
     const part: OrderPart = { values: undefined as unknown as OrderPart['values'], instanceCount: 0, group: undefined as unknown as object, pivot: Vec3(), radius: 0 };
     const camera: { -readonly [K in keyof OrderCamera]: OrderCamera[K] } = { position: Vec3(), target: Vec3(), up: Vec3(), aspect: 1 };
     const scene: { -readonly [K in keyof OrderScene]: OrderScene[K] } = { center: Vec3(), radius: 1 };
     let savedMaxDistance: number | undefined;
+    const merged = Vec4();
     return {
         drive: () => audio.loopClock.amplitude,
         phase: () => audio.loopClock.phase,
@@ -54,22 +57,16 @@ export function createOrderTowerPorts(plugin: PluginContext): OrderTowerPorts {
             }
         },
         frame: (center, radius) => {
-            // the whole sphere in view, in both directions of the viewport, from where the camera looks now
-            const cam = plugin.canvas3d?.camera;
-            if (!cam || !(radius > 0)) return;
-            const { state, viewport } = cam;
-            const aspect = viewport.height > 0 ? viewport.width / viewport.height : 1;
-            const half = Math.min(state.fov, 2 * Math.atan(Math.tan(state.fov / 2) * aspect)) / 2;
-            const dir = Vec3.sub(Vec3(), state.position, state.target);
-            const distance = 1.05 * radius / Math.sin(half);
-            Vec3.setMagnitude(dir, dir, distance);
-            // the controls keep the camera within 10 x the scene's radius of it (a reset sets that): the tower may be farther
-            const canvas3d = plugin.canvas3d!;
-            if (canvas3d.props.trackball.maxDistance < 1.1 * distance) {
-                savedMaxDistance ??= canvas3d.props.trackball.maxDistance;
-                canvas3d.setProps({ trackball: { maxDistance: 1.1 * distance } });
+            // a sphere the camera must keep in view as well (the model's name beside a small scene): framed with the loop's
+            const also = alsoFrame?.();
+            if (also) {
+                mergeSpheres(merged, center, radius, also.center, also.radius);
+                center = Vec3.create(merged[0], merged[1], merged[2]);
+                radius = merged[3];
             }
-            cam.setState({ target: Vec3.clone(center), position: Vec3.add(Vec3(), center, dir), radius }, 600);
+            // the controls' distance limit a reset set is given back when the loop is off (setReach)
+            const previous = frameCameraOnSphere(plugin, center, radius, { holdDepth: !!also });
+            if (previous !== void 0) savedMaxDistance ??= previous;
         },
         requestDraw: () => plugin.canvas3d?.requestDraw(),
         forEachPart: visit => {

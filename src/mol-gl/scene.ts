@@ -22,11 +22,15 @@ import { ValueCell } from '../mol-util/value-cell';
 
 const boundaryHelper = new BoundaryHelper('98');
 
-function calculateBoundingSphere(renderables: GraphicsRenderable[], boundingSphere: Sphere3D, onlyVisible: boolean): Sphere3D {
+/**
+ * the bounding sphere of `renderables`; when `onlyVisible`, of the visible ones that are not excluded from bounds (the
+ * full sphere keeps those: it is the camera's radiusMax, the reach its near and far planes hold)
+ */
+export function calculateBoundingSphere(renderables: ReadonlyArray<Pick<GraphicsRenderable, 'state' | 'values'>>, boundingSphere: Sphere3D, onlyVisible: boolean): Sphere3D {
     boundaryHelper.reset();
 
     for (let i = 0, il = renderables.length; i < il; ++i) {
-        if (onlyVisible && !renderables[i].state.visible) continue;
+        if (onlyVisible && (!renderables[i].state.visible || renderables[i].state.excludeFromBounds)) continue;
         if (!renderables[i].values.drawCount.ref.value) continue;
 
         const boundingSphere = renderables[i].values.boundingSphere.ref.value;
@@ -36,7 +40,7 @@ function calculateBoundingSphere(renderables: GraphicsRenderable[], boundingSphe
     }
     boundaryHelper.finishedIncludeStep();
     for (let i = 0, il = renderables.length; i < il; ++i) {
-        if (onlyVisible && !renderables[i].state.visible) continue;
+        if (onlyVisible && (!renderables[i].state.visible || renderables[i].state.excludeFromBounds)) continue;
         if (!renderables[i].values.drawCount.ref.value) continue;
 
         const boundingSphere = renderables[i].values.boundingSphere.ref.value;

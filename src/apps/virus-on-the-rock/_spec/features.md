@@ -44,6 +44,7 @@ References are `file › symbol`, the file relative to `src/apps/virus-on-the-ro
 | Loaded structures tree | Mesoscale parts under their example; eye, remove, a Who picker per row | Built (wip) | `ui/cards/entries.tsx › EntriesTree`, `EntryRow` |
 | Load while loading | A second load waits or is refused; every load control is disabled meanwhile | Partial | only the Mesoscale chips are disabled (`ui/cards/load-structure.tsx › LoadStructureCard`) |
 | Load a PDB after a virion | The PDB comes into view (D1) | Partial | it goes on the grid 2.75 virion radii away, off screen |
+| The model's name in protein letters | At each load (PDB id, chip, file, Random, a mesoscale example) the name flies in from the right, holds 4 bars above the scene (centred on it, a word a line, a word never cut), and flies out to the top; it comes back a minute after its last start (Ludo, 2026-12-01); once an hour, at a random moment, the greeting AUTINLAB / SCRIPPS / 2026 BY LUDO flies by on three lines in its place. Mark Howarth's alphabet, real size, never mirrored, at most 16 glyphs; when the name does not fit above the scene the camera frames the scene and the name once, at the load (never when the name comes back). The name: the Capsid menu's for the Random PDB ids (`CapsidNames`, Ludo: the full name as in the loader), the example's label, else the mmCIF title when 12 glyphs or fewer, else the ID or the file name. Digits: 0 as O, 2 as Z, 6 and 9 from 7phy, others skipped; - _ . / are word spaces. A load cancels the name in flight; Clear scene removes it and its return. The letters move with the audio (the scene's motions but instance tumble) and are outside the state tree and the scene's bounds (no route, theme, loop, camera reset or Entries row sees them) | Built | `name-flight.ts`, `name-flight-ports.ts`, `alphabet.ts`, `alphabet/`, `random-structures.ts › CapsidNames`; core `applyFly`, `excludeFromBounds` |
 
 ## 3. Audio input and playback
 
@@ -78,6 +79,7 @@ References are `file › symbol`, the file relative to `src/apps/virus-on-the-ro
 | Feature | Expected behaviour | Status | Where |
 | --- | --- | --- | --- |
 | Separation in the browser | Off, Spleeter 4-stem (4 × 19.7 MB, 6 s late), HTDemucs (126 MB, 10 s), SCNet (12.9 MB int8, 11 s); drums / bass / other / vocals; a model change during a run is safe; HTDemucs' energy is its stems' audio | Tested | stem-models.ts › StemModels, demucsStemEnergies; stem-worker-core.ts. Stem study 2026-11-27 ([progress](../progress/2026-11-27-stem-study.md)): all three on time (kicks within ±5 ms), levels follow the reference 0.94–0.999, live WebGPU matches the offline replay |
+| Model files kept | A model's weight files are read from the browser's Cache Storage (`votr-stem-models-v1`) after their first download: turning Separation off and on, or a reload, fetches no `.onnx` (HTDemucs: 126 MB downloaded once, then about 5-7 s to ready, most of it the WebGPU warm-up); only whole responses are stored; a cached file (or manifest) that fails to load is fetched again once; the remote URLs are pinned to a revision; no control to clear it yet (`clearStemModelCache`) | Tested, Measured | stem-model-cache.ts, stem-models.ts › createSession, stem-worker.ts; `_spec/stem-model-cache.spec.ts`; [progress](../progress/2026-12-01-stem-cache.md) |
 | Stem events | kicks, snare/hats and bass notes found in the separated drums and bass by every model (the study's reference detector, in the worker, 0.35 s behind each run inside the delay); each fires once on the frame it is heard, its strength against its kind's loud level | Tested, Measured | stem-events.ts, stem-worker-core.ts, stem-separator.ts › sampleEvents. `angine.mp3` on the study's stems: kicks 100 % / 0.5 % extra against the reference; Drums & Bass Burst kicks 77.5 % hit, valley/peak 0.25 (59 %, 0.73 before); Ludo: "working nicely" (study page preview). Spleeter and SCNet events not yet checked on their own separation |
 | Listen to a stem | A speaker toggle per stem on the Stem Separation card: the separated stem (mono, 4 stems from each model) is heard instead of the mix, started on the context clock at its start + D, so in time with the capsid; the mix is muted from the first stem chunk while any is on; a stretch the model lost is silence; off by default, not saved; while the mix is muted the routes of the stems not heard and of the mix rest at 0 and the bars and waveform follow the stems heard (heard-sync) | Tested, Measured | stem-player.ts, stem-worker-core.ts › listening, `scripts/votr-sync/listensync.mjs` (numbers in the stem-listen progress) |
 | Heard in time with the stems | Playback is delayed by the model's latency, so the bands and stems match what is heard | Built | DelayNode, `ensureAnalyser` |
@@ -180,7 +182,7 @@ or text). CPU channels run in the app after each draw, so they exist only in Vot
 
 | Feature | Expected behaviour | Status | Where |
 | --- | --- | --- | --- |
-| By title (ICY) | On a stream that sends `icy-metaint` with CORS, a new `StreamTitle` = a new song (the first is ignored) | Built | song-change.ts:123-194 |
+| By title (ICY) | On a stream that sends `icy-metaint` with CORS, a new `StreamTitle` = a new song (the first is ignored), reported after the audio delay, when its song is heard (Ludo, 2026-12-01: it came 25 s early) | Built | song-change.ts `IcyTitleReader` |
 | By sound | A gap (< 0.012 for 600 ms, then sound) or a shift of the band balance (6 s vs the 16 s before, ≥ 0.2 and ≥ 2.2 × the median shift), at most one per 75 s | Tested | song-change.ts:13-97 |
 | New audio source | counts as a new song | Built | `app.tsx › onNewAudioSource` |
 | Note | "<model>, on <reason>" | Built | `app.tsx › onSongChange` |
@@ -243,3 +245,7 @@ edit the code while testing (each rebuild reloads).
 10. Visualizers: each toggle; drag the ring and its handle.
 11. Who within one representation: on 2TBV alone, narrow the drums route to one chain (Who › Chain). Only that chain's
     instances should burst; if other chains move with it, the material-uniform leak (§8) is real.
+12. The name: load `2tbv`; TBSV flies in letter by letter right of the capsid, holds about 8 s (4 bars at 120 bpm), and
+    flies out to the top. Drop a file: its name (title or file name) does the same. Load during the flight: the old
+    name is gone at once. Clear scene during the hold: the name goes too. Beside a capsid the camera never moves for the letters; drop a
+    single-protein file (`examples/1crn.cif`): the camera frames the protein and its name once, no letter cut.

@@ -1,0 +1,27 @@
+import { createRequire } from 'module';
+const pw = '/Users/ludovicautin/molstar-prism-me/node_modules/.pnpm/playwright@1.63.0/node_modules/playwright/index.js';
+const { chromium } = createRequire(pw)(pw);
+const browser = await chromium.launch({ headless: true, args: ['--use-angle=metal', '--disable-renderer-backgrounding', '--disable-background-timer-throttling', '--autoplay-policy=no-user-gesture-required'] });
+const page = await browser.newPage({ viewport: { width: 1200, height: 800 } });
+page.on('pageerror', e => console.log('[pageerror]', String(e).slice(0, 300)));
+page.on('console', m => { if (m.type() === 'error' || m.type() === 'warning') console.log('[console]', m.type(), m.text().slice(0, 200)); });
+await page.goto('http://localhost:1356/build/virus-on-the-rock/');
+await page.waitForFunction(() => !!window.__vorProbe, null, { timeout: 90000 });
+await page.waitForFunction(() => (window.__vorProbe.viewer.plugin.canvas3d?.getRenderObjects().length ?? 0) > 5, null, { timeout: 240000 });
+await page.waitForTimeout(5000);
+const info = () => page.evaluate(() => { const a = window.__vorProbe, p = a.viewer.plugin, c = p.canvas3d, cam = c.camera;
+  const bs = c.boundingSphereVisible;
+  return JSON.stringify({ structs: a.getAllStructures().map(s => s.cell.obj?.label + ':' + (s.cell.obj?.data?.elementCount)), ro: c.getRenderObjects().length, visRo: c.getRenderObjects().filter(r => r.state.visible).length,
+    bs: [...bs.center.map(v => +v.toFixed(0)), +bs.radius.toFixed(0)], clip: Array.from(cam.clipSphere).map(v => +v.toFixed(0)), near: +cam.near.toFixed(1), far: +cam.far.toFixed(1),
+    pos: Array.from(cam.state.position).map(v => +v.toFixed(0)), target: Array.from(cam.state.target).map(v => +v.toFixed(0)), loading: a.state.value.loadingModel, note: a.state.value.songChangeNote, mode: a.state.value.representationMode }); });
+console.log('start', await info());
+await page.screenshot({ path: 'a.png' });
+await page.evaluate(() => window.__vorProbe.setRandomPerSong(true));
+await page.waitForTimeout(15000);
+console.log('random1', await info());
+await page.screenshot({ path: 'b.png' });
+await page.evaluate(() => window.__vorProbe.loadRandomModel());
+await page.waitForTimeout(15000);
+console.log('random2', await info());
+await page.screenshot({ path: 'c.png' });
+await browser.close();

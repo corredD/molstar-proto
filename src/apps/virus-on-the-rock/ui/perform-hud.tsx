@@ -13,7 +13,7 @@ import { getAudioDelaySeconds } from '../../../mol-plugin-state/manager/audio-re
 import { AudioScopeSlotCount, narrowedRouteCount } from '../../../mol-plugin-state/manager/audio-routing';
 import type { VirusOnTheRockApp } from '../app';
 import { AudioUrlPresets, DefaultAudioUrlPreset, DefaultPdbId, FeaturedPresetNames, IsLocalHost, MesoscaleExamples } from '../catalog';
-import { RandomStructurePdbIds } from '../random-structures';
+import { CapsidNames, RandomStructurePdbIds } from '../random-structures';
 import { formatPresetLabel, type VirusOnTheRockState } from '../state';
 import { AxisModeCard } from './cards/axis-mode';
 import { EntriesCard } from './cards/entries';
@@ -44,22 +44,6 @@ const selectPerform = (s: VirusOnTheRockState) => ({
     audioClipEnabled: s.audioClipEnabled,
 });
 
-/** Short names for the capsids Random picks from. The menu lists every one, not only the two example chips. */
-const CapsidShort: Record<(typeof RandomStructurePdbIds)[number], string> = {
-    '2tbv': 'Tomato bushy stunt',
-    '2plv': 'Poliovirus',
-    '4rhv': 'Rhinovirus 14',
-    '1al2': 'Polio Mahoney',
-    '1stm': 'Panicum mosaic',
-    '1a34': 'Tobacco mosaic',
-    '2buk': 'Tobacco necrosis',
-    '2ms2': 'Phage MS2',
-    '1cwp': 'Cowpea chlorotic',
-    '1smv': 'Sesbania mosaic',
-    '2bbv': 'Black beetle',
-    '1f8v': 'Pariacoto',
-    '1sva': 'SV40',
-};
 
 const BlobTitle = 'Blob Surface. A single coarse mesh per structure: much less to redraw each frame, but built once on the CPU and without level-of-detail.';
 const SpacefillTitle = 'Spacefill. One impostor sphere per atom with level-of-detail strides.';
@@ -256,7 +240,7 @@ export function PerformHud({ app }: { app: VirusOnTheRockApp }) {
                                 onClick={() => { void app.loadPdb(id); setPdbDraft(id); setVirusOpen(false); }}
                             >
                                 <b>{id.toUpperCase()}</b>
-                                <span>{CapsidShort[id]}</span>
+                                <span>{CapsidNames[id]}</span>
                             </button>;
                         })}
                     </div>

@@ -12,6 +12,8 @@ export type ClearScenePorts = {
     stopRandomPerSong(): Promise<void>,
     /** a sync in flight must not restyle what is being removed */
     cancelSync(): void,
+    /** the model's name in protein letters goes too (it is not in the state tree: deleteAllData does not reach it) */
+    clearName(): void,
     /** deletes everything under the root in one commit */
     deleteAllData(): Promise<void>,
     /** gives back the representation mode a mesoscale example switched */
@@ -39,6 +41,7 @@ export async function deleteAllData(state: State) {
 export async function clearScene(ports: ClearScenePorts) {
     await ports.stopRandomPerSong();
     ports.cancelSync();
+    ports.clearName();
     await ports.deleteAllData();
     ports.restoreMode();
     await ports.sync();

@@ -320,3 +320,39 @@ Each its own commit, no app hunks; see [progress/2026-12-01-attract.md](../progr
 - `StemSeparator.retry()` (`mol-plugin-state/manager/audio-stems/stem-separator.ts`): after a failed load, the same model and
   provider loaded again on a fresh worker (the old one terminated); nothing unless the last load failed.
   `AudioReactiveAnimationManager.retryStemModel()` calls it. Tests: `stem-separator.spec.ts` (retry after a failure, none otherwise).
+
+## stem-cache (2026-12-01)
+
+No app hunks; see [progress/2026-12-01-stem-cache.md](../progress/2026-12-01-stem-cache.md). *votr only*.
+
+- **`mol-plugin-state/manager/audio-stems/stem-model-cache.ts`** (new): `loadModelBytes(url, ports, fresh?)` returns `{ bytes, cached }`: a weight
+  file from Cache Storage (`votr-stem-models-v1`, key the full URL) or fetched, stored only when whole (good status, body read to its end);
+  `fresh` skips the cache and fetches past the HTTP cache (`cache: 'reload'`). A cache that cannot open or write costs the cache, not the
+  load. `clearStemModelCache(caches)` deletes it (no caller yet: the control belongs to the card in `app.tsx`).
+- **`stem-models.ts`**: `StemRunnerContext.loadBytes`; the sessions and the HTDemucs manifest load through `fromFile`
+  (`InferenceSession.create(Uint8Array)`), which fetches again once when cached bytes fail. `isPinnedStemModelUrl` (the cache rule: only URLs
+  under a model's `remoteBaseUrl`). The three `remoteBaseUrl`s pinned to a revision SHA (the comment said "pinned", the URLs were `main`).
+- **`stem-worker.ts`**: wires `loadBytes` to the worker's `caches` and `fetch`. Tests: `_spec/stem-model-cache.spec.ts`; `htdemucs-yield.spec.ts`
+  passes `loadBytes` in place of a stubbed `fetch`.
+
+## alphabet-name (2026-12-01)
+
+Each its own commit, no app hunks; see [progress/2026-12-01-alphabet-name.md](../progress/2026-12-01-alphabet-name.md).
+
+- **`mol-gl/renderable.ts`, `mol-gl/scene.ts`, `mol-canvas3d/canvas3d.ts`**: `RenderableState.excludeFromBounds`
+  (optional): the visible scene's bounding sphere (what a camera reset frames, the loop's scene sphere) and the camera's
+  automatic reset skip such a render object, so an overlay (the model's name) moves neither; the whole scene's sphere
+  keeps it, so the camera's radiusMax (near and far) holds it. The auto reset's test on the renderables is the exported
+  `renderablesNeedCameraReset`. Tests: `mol-gl/_spec/scene-bounds.spec.ts`, `mol-canvas3d/_spec/camera-auto-reset.spec.ts`.
+  *needs work* (an upstream would want it on the representation state).
+- **`mol-geo/geometry/animation.ts`, `mol-gl/renderable/schema.ts`, `shader/chunks/common-animation.glsl.ts`**:
+  per-object `uFlyFrom`, `uFlyTo` (vec4: offset from the rest pose, departure on `uTime`), `uFlyLeg` (0: off, the
+  default); `applyFly`, last in `applyTransformAnimation`: a flight to and from the rest pose, a closed form of the
+  shaders' clock. Test: `mol-geo/geometry/_spec/fly.spec.ts`. *votr only*.
+- **`mol-canvas3d/canvas3d.ts`**: `Canvas3D.time`, the shaders' clock (`uTime`, s) at the last tick (the plugin ticks
+  on a clamped clock, so `didDraw`'s wall time is not it). *needs work*.
+- **`mol-repr/visual.ts`**: `Visual.setTransform`'s bounding sphere is computed from `aTransform` (matrix included), as
+  every geometry's update does; it used `transform`, which leaves the matrix out, so a representation moved with
+  `setState({ transform })` was frustum-culled where it had been. Test: `mol-repr/_spec/visual-transform.spec.ts`.
+  *Upstream bug as well* (the line predates `d49629a08`, which split the matrix from `transform`).
+- **`scripts/build.mjs`**: `alphabet/protein-alphabet.json` (364 KB) copied next to the page. *votr only*.
