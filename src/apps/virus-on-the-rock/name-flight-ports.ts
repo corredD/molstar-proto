@@ -21,6 +21,7 @@ import { CartoonRepresentationProvider } from '../../mol-repr/structure/represen
 import { SyncRuntimeContext } from '../../mol-task/execution/synchronous';
 import { Color } from '../../mol-util/color';
 import { ValueCell } from '../../mol-util/value-cell';
+import { frameCameraOnSphere } from './camera-frame';
 import { decodeGlyph, glyphMmcif, type AlphabetFile, type Glyph } from './alphabet';
 import { barSeconds, NameNotYet, type NameFlightPorts, type NameLetters, type NameStage } from './name-flight';
 
@@ -131,6 +132,7 @@ export function createNameFlightPorts(plugin: PluginContext, frameRadius: (r: nu
             return letterSet;
         },
         requestDraw: () => plugin.canvas3d?.requestDraw(),
+        frame: (center, radius) => { frameCameraOnSphere(plugin, center, radius); },
         nextDraw: () => new Promise<void>(resolve => {
             const canvas3d = plugin.canvas3d;
             if (!canvas3d) return resolve();

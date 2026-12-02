@@ -8,6 +8,7 @@ import { Mat4 } from '../../../mol-math/linear-algebra/3d/mat4';
 import { Vec3 } from '../../../mol-math/linear-algebra/3d/vec3';
 import { Vec4 } from '../../../mol-math/linear-algebra/3d/vec4';
 import { common_animation } from '../../../mol-gl/shader/chunks/common-animation.glsl';
+import { nameGlyphKeys, type AlphabetFile } from '../alphabet';
 import { barSeconds, fileStem, NameFlight, NameHoldBars, NameLeftEdge, NameNotYet, pickModelName, planName, type NameFlightPorts, type NameLetters, type NameStage, type PlannedLetter } from '../name-flight';
 
 /** the shader's applyFly (common-animation.glsl.ts) in TypeScript: the offset from the rest pose at the time t */
@@ -90,6 +91,38 @@ describe('planName', () => {
     });
 });
 
+describe('planName on a small scene (a single protein)', () => {
+    const alphabet = JSON.parse(require('fs').readFileSync(require('path').join(__dirname, '../alphabet/protein-alphabet.json'), 'utf8')) as AlphabetFile;
+    const real = (k: string) => alphabet.letters[k];
+
+    it('asks the camera to frame the scene and the name once, so every letter is in view and its depth inside the frame', () => {
+        for (const [name, r] of [['CRAMBIN', 15], ['UBQ', 18], ['PARKOUR JR', 30], ['TBSV', 60], ['NIPAH', 100]] as const) {
+            const s = stage({ center: Vec3.create(0, 0, 0), radius: r, frame: 1.3 * r, aspect: 16 / 9 });
+            const plan = planName(nameGlyphKeys(name), real, s, 2)!;
+            expect(plan.frame).toBeDefined();
+            const f = plan.frame!;
+            const halfHeight = f.radius, halfWidth = f.radius * s.aspect;
+            for (const l of plan.letters) {
+                const g = real(l.key);
+                // the letter's box (its centre x, baseline y, width, height, depth) is inside the framed sphere's view
+                const x = l.pose[12] - f.center[0], y = l.pose[13] - f.center[1];
+                expect(Math.abs(x) + g.width / 2).toBeLessThanOrEqual(halfWidth + 1e-6);
+                expect(y).toBeGreaterThanOrEqual(-halfHeight - 1e-6);
+                expect(y + g.height).toBeLessThanOrEqual(halfHeight + 1e-6);
+                // the near plane is the framed radius in front of its centre: the letter's front is behind it
+                expect(g.depth / 2).toBeLessThan(f.radius);
+            }
+            // the scene stays in the frame too
+            expect(Vec3.distance(f.center, s.center) + r).toBeLessThanOrEqual(f.radius + 1e-6);
+        }
+    });
+
+    it('leaves the camera alone when the name fits beside a capsid', () => {
+        const s = stage({ center: Vec3.create(0, 0, 0), radius: 170, frame: 1.3 * 170, aspect: 16 / 9 });
+        expect(planName(nameGlyphKeys('TBSV'), real, s, 2)!.frame).toBeUndefined();
+    });
+});
+
 describe('the name of a model', () => {
     it('is the catalog\'s, else a short title, else the ID or the file name', () => {
         expect(pickModelName('TBSV', 'TOMATO BUSHY STUNT VIRUS', '2TBV')).toBe('TBSV');
@@ -134,6 +167,7 @@ function makePorts(over: Partial<NameFlightPorts> = {}) {
         },
         requestDraw: () => { draws++; },
         nextDraw: async () => { },
+        frame: () => { },
         ...over,
     };
     return { ports, shown, draws: () => draws };
@@ -229,6 +263,16 @@ describe('NameFlight', () => {
         drawn();
         await p;
         expect(log).toEqual(['wait', 'drawn', 'stage']);
+    });
+
+    it('frames the camera once when the name does not fit beside the scene, never when it does', async () => {
+        const framed: number[] = [];
+        const small = makePorts({ stage: () => stage({ radius: 15, frame: 19.5 }), frame: (_, r) => { framed.push(r); } });
+        await new NameFlight(small.ports).show('ABC');
+        expect(framed.length).toBe(1);
+        const big = makePorts({ frame: (_, r) => { framed.push(r); } });
+        await new NameFlight(big.ports).show('AB');
+        expect(framed.length).toBe(1);
     });
 
     it('a new load in flight cancels the old name: only the second one stays', async () => {

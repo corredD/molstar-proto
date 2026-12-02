@@ -10,6 +10,7 @@ import type { AnimationData } from '../../mol-geo/geometry/animation';
 import { Vec4 } from '../../mol-math/linear-algebra/3d/vec4';
 import { Vec3 } from '../../mol-math/linear-algebra/3d/vec3';
 import type { PluginContext } from '../../mol-plugin/context';
+import { frameCameraOnSphere } from './camera-frame';
 import { getAudioAffectBinding } from '../../mol-repr/structure/audio-affect-binding';
 import { OrderCamera, OrderPart, OrderScene, OrderTowerPorts } from './order-tower';
 
@@ -54,22 +55,9 @@ export function createOrderTowerPorts(plugin: PluginContext): OrderTowerPorts {
             }
         },
         frame: (center, radius) => {
-            // the whole sphere in view, in both directions of the viewport, from where the camera looks now
-            const cam = plugin.canvas3d?.camera;
-            if (!cam || !(radius > 0)) return;
-            const { state, viewport } = cam;
-            const aspect = viewport.height > 0 ? viewport.width / viewport.height : 1;
-            const half = Math.min(state.fov, 2 * Math.atan(Math.tan(state.fov / 2) * aspect)) / 2;
-            const dir = Vec3.sub(Vec3(), state.position, state.target);
-            const distance = 1.05 * radius / Math.sin(half);
-            Vec3.setMagnitude(dir, dir, distance);
-            // the controls keep the camera within 10 x the scene's radius of it (a reset sets that): the tower may be farther
-            const canvas3d = plugin.canvas3d!;
-            if (canvas3d.props.trackball.maxDistance < 1.1 * distance) {
-                savedMaxDistance ??= canvas3d.props.trackball.maxDistance;
-                canvas3d.setProps({ trackball: { maxDistance: 1.1 * distance } });
-            }
-            cam.setState({ target: Vec3.clone(center), position: Vec3.add(Vec3(), center, dir), radius }, 600);
+            // the controls' distance limit a reset set is given back when the loop is off (setReach)
+            const previous = frameCameraOnSphere(plugin, center, radius);
+            if (previous !== void 0) savedMaxDistance ??= previous;
         },
         requestDraw: () => plugin.canvas3d?.requestDraw(),
         forEachPart: visit => {

@@ -140,7 +140,8 @@ export function nameGlyphKeys(name: string): string[] {
     return keys;
 }
 
-export type GlyphSize = { width: number, height: number };
+/** a glyph's size (A); its depth, toward the viewer, when known */
+export type GlyphSize = { width: number, height: number, depth?: number };
 
 /** a letter of a laid-out name: its glyph, its centre's x and its baseline's y, from the block's bottom-left corner */
 export type PlacedGlyph = { key: string, x: number, y: number };

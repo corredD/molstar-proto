@@ -13,7 +13,8 @@
 import { Mat4 } from '../../mol-math/linear-algebra/3d/mat4';
 import { Vec3 } from '../../mol-math/linear-algebra/3d/vec3';
 import { Vec4 } from '../../mol-math/linear-algebra/3d/vec4';
-import { layoutName, letterPose, nameGlyphKeys, type GlyphSize } from './alphabet';
+import { GlyphGap, layoutName, letterPose, LineGap, nameGlyphKeys, type GlyphSize } from './alphabet';
+import { mergeSpheres } from './order-tower';
 
 /** how long a letter takes to fly in or out, and how long the name holds, in bars */
 export const NameLegBars = 1;
@@ -72,27 +73,63 @@ export type PlannedLetter = {
     to: Vec4,
 };
 
-export type NamePlan = { letters: PlannedLetter[], leg: number, duration: number, width: number, height: number };
+export type NamePlan = {
+    letters: PlannedLetter[], leg: number, duration: number, width: number, height: number,
+    /**
+     * The sphere to frame the camera on once (the scene and the name), when the name does not fit the frame beside the
+     * scene: a small scene, smaller than one letter (Ludo's call, see the PR; else nothing readable would show)
+     */
+    frame?: { center: Vec3, radius: number },
+};
 
 const tmpOrigin = Vec3();
+const tmpBlock = Vec3();
+const tmpReach = Vec4();
+
+/** the block of letters fits the frame: below that share of its height, its depth in front of the near plane */
+const NameFitShare = 0.95;
 
 /**
  * The name `keys` at the letters' real size, in lines that fit the free band right of the scene in the frame (a letter
  * wider than the band stands alone on its line), the block centred on the scene's height. Each letter flies in from the
- * right, off the frame, and out to the top, off the frame: along right and up only, so the camera's near and far planes
- * (depth only) never cut a letter in flight. The first letter leaves first.
+ * right, off the frame, and out to the top, off the frame: along right and up only, so the depth stays the rest pose's.
+ * When the block does not fit the frame (its height, or its depth past the near plane: a scene smaller than the letters),
+ * it is laid out about as wide as the view against its height, still right of the scene, and the plan asks the camera to
+ * frame the scene and the name once (`frame`); the flight then starts and ends off that frame. The first letter leaves first.
  */
 export function planName(keys: ReadonlyArray<string>, size: (key: string) => GlyphSize, stage: NameStage, bar: number): NamePlan | undefined {
     if (keys.length === 0 || !(stage.radius > 0)) return;
-    const halfWidth = stage.frame * Math.max(1, stage.aspect);
-    const halfHeight = stage.frame * Math.max(1, 1 / Math.max(stage.aspect, 1e-6));
+    const aspect = Math.max(stage.aspect, 1e-6);
+    let halfWidth = stage.frame * Math.max(1, aspect);
+    let halfHeight = stage.frame * Math.max(1, 1 / aspect);
     const left = NameLeftEdge * stage.radius;
     const band = Math.max(0, halfWidth - left - 0.05 * stage.frame);
-    const layout = layoutName(keys, size, band);
+    let layout = layoutName(keys, size, band);
     if (layout.glyphs.length === 0) return;
+    let depth = 0, area = 0, widest = 0;
+    for (const k of keys) {
+        if (k === ' ') continue;
+        const g = size(k);
+        depth = Math.max(depth, g.depth ?? 0);
+        widest = Math.max(widest, g.width);
+        area += (g.width + GlyphGap) * (g.height + LineGap);
+    }
+    const fits = layout.height <= 2 * halfHeight * NameFitShare && depth / 2 < stage.frame * NameFitShare && layout.width <= band;
+    if (!fits) layout = layoutName(keys, size, Math.max(widest, Math.sqrt(area * aspect)));
 
-    Vec3.scaleAndAdd(tmpOrigin, stage.center, stage.right, left + Math.max(0, (band - layout.width) / 2));
+    Vec3.scaleAndAdd(tmpOrigin, stage.center, stage.right, left + (fits ? Math.max(0, (band - layout.width) / 2) : 0));
     Vec3.scaleAndAdd(tmpOrigin, tmpOrigin, stage.up, -layout.height / 2);
+    let frame: NamePlan['frame'];
+    if (!fits) {
+        // the scene and the block (its depth included), in one sphere; the view holds it in both directions
+        Vec3.scaleAndAdd(tmpBlock, tmpOrigin, stage.right, layout.width / 2);
+        Vec3.scaleAndAdd(tmpBlock, tmpBlock, stage.up, layout.height / 2);
+        mergeSpheres(tmpReach, stage.center, stage.radius, tmpBlock, Math.hypot(layout.width / 2, layout.height / 2, depth / 2));
+        const radius = tmpReach[3];
+        frame = { center: Vec3.create(tmpReach[0], tmpReach[1], tmpReach[2]), radius };
+        halfWidth = radius * Math.max(1, aspect);
+        halfHeight = radius * Math.max(1, 1 / aspect);
+    }
     const leg = NameLegBars * bar;
     const hold = NameHoldBars * bar;
     const n = layout.glyphs.length;
@@ -105,7 +142,7 @@ export function planName(keys: ReadonlyArray<string>, size: (key: string) => Gly
         from: Vec4.create(stage.right[0] * inDistance, stage.right[1] * inDistance, stage.right[2] * inDistance, k * stagger),
         to: Vec4.create(stage.up[0] * outDistance, stage.up[1] * outDistance, stage.up[2] * outDistance, (1 + NameStagger) * leg + hold + k * stagger),
     }));
-    return { letters, leg, duration: 2 * (1 + NameStagger) * leg + hold, width: layout.width, height: layout.height };
+    return { letters, leg, duration: 2 * (1 + NameStagger) * leg + hold, width: layout.width, height: layout.height, frame };
 }
 
 /** the letters of one name as drawn: the ports' handle */
@@ -126,6 +163,8 @@ export interface NameFlightPorts {
     /** draws the letters at their rest poses, each waiting at its start (`from`, never leaving) until `fly` */
     show(letters: ReadonlyArray<PlannedLetter>): Promise<NameLetters>,
     requestDraw(): void,
+    /** frames the camera once on a sphere (a name that does not fit beside a small scene) */
+    frame(center: Vec3, radius: number): void,
     /** resolves after the next draw (asks for one) */
     nextDraw(): Promise<void>,
 }
@@ -186,6 +225,7 @@ export class NameFlight {
         this.letters = letters;
         this.plan = plan;
         this.waiting = true;
+        if (plan.frame) this.ports.frame(plan.frame.center, plan.frame.radius);
         this.ports.requestDraw();
     }
 
