@@ -314,3 +314,15 @@ Each its own commit, no app hunks; see [progress/2026-12-01-attract.md](../progr
 - **`mol-geo/geometry/attract.ts`, `mol-gl/attract-sim.ts`, `shader/attract.frag.ts`**: the reference step, the one-pass simulation over all parts (RGBA32F ping-pong, needs `colorBufferFloat`, else Attract is Off).
 - **`mol-gl/renderer.ts`, `mol-canvas3d/canvas3d.ts`, `mol-plugin/animation-loop.ts`**: `setAttractState`, one `AttractSim.update` per render, frame fields `loopRound`, `loopSpeed`, `attractWanted`.
 - **`mol-plugin-state/helpers/audio-reactive-presets.ts`**: Parts attract; Cycle description.
+
+## stem-cache (2026-12-01)
+
+No app hunks; see [progress/2026-12-01-stem-cache.md](../progress/2026-12-01-stem-cache.md). *votr only*.
+
+- **`mol-plugin-state/manager/audio-stems/stem-model-cache.ts`** (new): `loadModelBytes(url, ports)` reads a weight file from Cache Storage
+  (`votr-stem-models-v1`, key the full URL) or fetches it, and stores it only when whole (good status, body read to its end, announced
+  length); a cache that cannot open or write costs the cache, not the load. `clearStemModelCache(caches)` deletes it.
+- **`stem-models.ts`**: `StemRunnerContext.loadBytes`; the sessions and the HTDemucs manifest load through it
+  (`InferenceSession.create(Uint8Array)`). The three `remoteBaseUrl`s pinned to a revision SHA (they said "pinned", were `main`).
+- **`stem-worker.ts`**: wires `loadBytes` to the worker's `caches` and `fetch`; only cross-origin (remote) URLs are cached, local files stay
+  the HTTP cache's. Test: `_spec/stem-model-cache.spec.ts`.
