@@ -100,7 +100,8 @@ describe('the name on a plugin', () => {
         const flight = new NameFlight({ ...ports, stage: () => stage });
         let built = 0;
         const letters = await ports.show(planName(['L', 'I', 'L'], k => ({ width: k === 'I' ? 17 : 55, height: 80 }), stage, 2)!.letters, () => ++built < 2);
-        expect(built).toBe(2);
+        // two letters built (one check each), the third never; one last check before adding
+        expect(built).toBe(3);
         letters.remove();
         expect(added.length).toBe(0);
         expect(flight.isShown).toBe(false);
