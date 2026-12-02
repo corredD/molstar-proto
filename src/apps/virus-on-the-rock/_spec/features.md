@@ -44,6 +44,7 @@ References are `file › symbol`, the file relative to `src/apps/virus-on-the-ro
 | Loaded structures tree | Mesoscale parts under their example; eye, remove, a Who picker per row | Built (wip) | `ui/cards/entries.tsx › EntriesTree`, `EntryRow` |
 | Load while loading | A second load waits or is refused; every load control is disabled meanwhile | Partial | only the Mesoscale chips are disabled (`ui/cards/load-structure.tsx › LoadStructureCard`) |
 | Load a PDB after a virion | The PDB comes into view (D1) | Partial | it goes on the grid 2.75 virion radii away, off screen |
+| The model's name in protein letters | At each load (PDB id, chip, file, Random, a mesoscale example) the name flies in from the right, holds 4 bars beside the scene (right of it, centred on its height), and flies out to the top; Mark Howarth's alphabet, real size, never mirrored, wrapped to the free band of the frame, at most 16 glyphs. The name: the catalog's (a short virus name for the Random PDB ids, the example's label), else the mmCIF title when 12 glyphs or fewer, else the ID or the file name. Digits: 0 as O, 2 as Z, others skipped; - _ . / are word spaces. A load cancels the name in flight; Clear scene removes it. The letters move with the audio (the scene's motions but instance tumble) and are outside the state tree and the scene's bounds (no route, theme, loop, camera reset or Entries row sees them) | Built | `name-flight.ts`, `name-flight-ports.ts`, `alphabet.ts`, `alphabet/`, `random-structures.ts › PdbVirusNames`; core `applyFly`, `excludeFromBounds` |
 
 ## 3. Audio input and playback
 
@@ -243,3 +244,6 @@ edit the code while testing (each rebuild reloads).
 10. Visualizers: each toggle; drag the ring and its handle.
 11. Who within one representation: on 2TBV alone, narrow the drums route to one chain (Who › Chain). Only that chain's
     instances should burst; if other chains move with it, the material-uniform leak (§8) is real.
+12. The name: load `2tbv`; TBSV flies in letter by letter right of the capsid, holds about 8 s (4 bars at 120 bpm), and
+    flies out to the top. Drop a file: its name (title or file name) does the same. Load during the flight: the old
+    name is gone at once. Clear scene during the hold: the name goes too. The camera never jumps for the letters.

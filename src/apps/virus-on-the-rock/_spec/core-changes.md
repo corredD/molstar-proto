@@ -314,3 +314,23 @@ Each its own commit, no app hunks; see [progress/2026-12-01-attract.md](../progr
 - **`mol-geo/geometry/attract.ts`, `mol-gl/attract-sim.ts`, `shader/attract.frag.ts`**: the reference step, the one-pass simulation over all parts (RGBA32F ping-pong, needs `colorBufferFloat`, else Attract is Off).
 - **`mol-gl/renderer.ts`, `mol-canvas3d/canvas3d.ts`, `mol-plugin/animation-loop.ts`**: `setAttractState`, one `AttractSim.update` per render, frame fields `loopRound`, `loopSpeed`, `attractWanted`.
 - **`mol-plugin-state/helpers/audio-reactive-presets.ts`**: Parts attract; Cycle description.
+
+## alphabet-name (2026-12-01)
+
+Each its own commit, no app hunks; see [progress/2026-12-01-alphabet-name.md](../progress/2026-12-01-alphabet-name.md).
+
+- **`mol-gl/renderable.ts`, `mol-gl/scene.ts`, `mol-canvas3d/canvas3d.ts`**: `RenderableState.excludeFromBounds`
+  (optional): the scene's two bounding spheres and the camera's automatic reset (`shouldResetCamera`) skip such a render
+  object, so an overlay (the model's name) moves neither the camera reset nor the loop's scene sphere. Test:
+  `mol-gl/_spec/scene-bounds.spec.ts`. *needs work* (an upstream would want it on the representation state).
+- **`mol-geo/geometry/animation.ts`, `mol-gl/renderable/schema.ts`, `shader/chunks/common-animation.glsl.ts`**:
+  per-object `uFlyFrom`, `uFlyTo` (vec4: offset from the rest pose, departure on `uTime`), `uFlyLeg` (0: off, the
+  default); `applyFly`, last in `applyTransformAnimation`: a flight to and from the rest pose, a closed form of the
+  shaders' clock. Test: `mol-geo/geometry/_spec/fly.spec.ts`. *votr only*.
+- **`mol-canvas3d/canvas3d.ts`**: `Canvas3D.time`, the shaders' clock (`uTime`, s) at the last tick (the plugin ticks
+  on a clamped clock, so `didDraw`'s wall time is not it). *needs work*.
+- **`mol-repr/visual.ts`**: `Visual.setTransform`'s bounding sphere is computed from `aTransform` (matrix included), as
+  every geometry's update does; it used `transform`, which leaves the matrix out, so a representation moved with
+  `setState({ transform })` was frustum-culled where it had been. Test: `mol-repr/_spec/visual-transform.spec.ts`.
+  *Upstream bug as well* (the line predates `d49629a08`, which split the matrix from `transform`).
+- **`scripts/build.mjs`**: `alphabet/protein-alphabet.json` (364 KB) copied next to the page. *votr only*.
