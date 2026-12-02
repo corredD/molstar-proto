@@ -111,7 +111,14 @@ export function planName(keys: ReadonlyArray<string>, size: (key: string) => Gly
     let halfWidth = stage.frame * Math.max(1, aspect);
     let halfHeight = stage.frame * Math.max(1, 1 / aspect);
     const top = NameTopEdge * stage.radius;
-    const band = 2 * halfWidth * NameWidthShare;
+    // a word is never cut between its letters: the widest word sets the least width (the camera frames it if need be)
+    let widestWord = 0, word = 0;
+    for (const k of keys) {
+        if (k === ' ' || k === '\n') { word = 0; continue; }
+        word += (word > 0 ? GlyphGap : 0) + size(k).width;
+        widestWord = Math.max(widestWord, word);
+    }
+    const band = Math.max(2 * halfWidth * NameWidthShare, widestWord);
     let layout = layoutName(keys, size, band);
     if (layout.glyphs.length === 0) return;
     let depth = 0, area = 0, widest = 0;
@@ -124,8 +131,8 @@ export function planName(keys: ReadonlyArray<string>, size: (key: string) => Gly
     }
     // the block between the scene's top and the frame's
     const free = halfHeight - top - 0.05 * stage.frame;
-    const fits = layout.height <= free && depth / 2 < stage.frame * NameFitShare && layout.width <= band;
-    if (!fits) layout = layoutName(keys, size, Math.max(widest, Math.sqrt(area * aspect)));
+    const fits = layout.height <= free && depth / 2 < stage.frame * NameFitShare && layout.width <= 2 * halfWidth * NameWidthShare;
+    if (!fits) layout = layoutName(keys, size, Math.max(widestWord, Math.sqrt(area * aspect)));
 
     // centred above the scene: the block's bottom-left corner
     Vec3.scaleAndAdd(tmpOrigin, stage.center, stage.right, -layout.width / 2);
@@ -234,7 +241,9 @@ export class NameFlight {
         if (!options?.once) this.repeatName = name;
         this.repeatAt = Infinity;
         this.removeLetters();
-        const keys = nameGlyphKeys(name, options?.greeting ? GreetingMaxGlyphs : void 0);
+        // a word a line (Ludo, 2026-12-01), unless the text sets its own lines (the greeting)
+        const glyphKeys = nameGlyphKeys(name, options?.greeting ? GreetingMaxGlyphs : void 0);
+        const keys = name.includes('\n') ? glyphKeys : glyphKeys.map(k => k === ' ' ? '\n' : k);
         if (keys.length === 0) return;
         const sizes = await this.ports.glyphSizes();
         if (token !== this.token) return;

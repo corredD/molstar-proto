@@ -83,10 +83,10 @@ describe('planName', () => {
         expect(plan.letters[0].pose[13] + plan.letters[0].to[1] - s.center[1]).toBeGreaterThan(s.frame);
     });
 
-    it('wraps a long name to the width of the frame', () => {
+    it('wraps a long name to the width of the frame, between words', () => {
         const s = stage({ aspect: 1.5 });
         const band = 2 * s.frame * s.aspect * 0.9;
-        const plan = planName('ABCDEFGHABCDEFGHABCDEFGH'.split(''), size, s, 2)!;
+        const plan = planName('ABCDEFGH ABCDEFGH ABCDEFGH'.split(''), size, s, 2)!;
         expect(plan.width).toBeLessThanOrEqual(band);
         expect(new Set(plan.letters.map(l => l.pose[13])).size).toBeGreaterThan(1);
     });
@@ -241,6 +241,22 @@ describe('NameFlight', () => {
         flight.update(71 + NameRepeatSeconds + 1);
         await new Promise(r => setTimeout(r, 0));
         expect(shown.length).toBe(2);
+    });
+
+    it('puts each word of a name on a line of its own: Machinery of Life on three, Tomato bushy stunt on three, Phage MS2 on two (Ludo, 2026-12-01)', async () => {
+        for (const [name, lines] of [['Machinery of Life', 3], ['Phage MS2', 2], ['Poliovirus', 1], ['Tomato bushy stunt', 3]] as const) {
+            const { ports, shown } = makePorts({ stage: () => stage({ frame: 4000 }) });
+            await new NameFlight(ports).show(name);
+            expect(new Set(shown[0].letters.map(l => l.pose[13])).size).toBe(lines);
+        }
+    });
+
+    it('never cuts a word between its letters: a word wider than the frame stays on one line, and the camera frames it', async () => {
+        const framed: number[] = [];
+        const { ports, shown } = makePorts({ stage: () => stage({ radius: 50, frame: 65 }), frame: (_, r) => { framed.push(r); } });
+        await new NameFlight(ports).show('Poliovirus');
+        expect(new Set(shown[0].letters.map(l => l.pose[13])).size).toBe(1);
+        expect(framed.length).toBe(1);
     });
 
     it('greets once an hour at a random moment: AUTINLAB, SCRIPPS, 2026 BY LUDO on three lines, then the model\'s name again (Ludo, 2026-12-01)', async () => {
