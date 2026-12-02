@@ -6,6 +6,13 @@ queue ([TODO.md](../TODO.md)).
 
 ## In flight
 
+Merge order: #94, then #95 and #96 (both stacked on #94; retarget to `virus-on-the-rock` once it merges). #97 and #98 any time. #96 and #98 both add to `_spec/core-changes.md`: keep both entries.
+
+- title-delay ([PR #94](https://github.com/corredD/molstar-proto/pull/94)): Random per song changes the model when the new song is heard, not the audio delay early.
+- random-empty ([PR #95](https://github.com/corredD/molstar-proto/pull/95), [progress](2026-12-01-random-empty.md)): Random draws the new model after a mesoscale scene.
+- alphabet-name ([PR #96](https://github.com/corredD/molstar-proto/pull/96), [progress](2026-12-01-alphabet-name.md)): the model's name in protein letters above it, a word a line, every minute; the AUTINLAB greeting once an hour; the alphabet tools (`alphabet/tools/`). Open: digits 2, 4, 5, 8 (Chroma on the workstation), 0 from 4z0c.
+- stem-cache ([PR #97](https://github.com/corredD/molstar-proto/pull/97), [progress](2026-12-01-stem-cache.md)): HTDemucs weights in Cache Storage. Open: keep the model loaded while Off, a Clear cached models control, hosting the weights ourselves.
+- stem-retry ([PR #98](https://github.com/corredD/molstar-proto/pull/98)): the Failed stem badge retries the model.
 
 ## Waiting on Ludo
 
