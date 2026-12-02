@@ -75,9 +75,22 @@ saying in the body to retarget to `virus-on-the-rock` once #94 merges. Ludo merg
 - The letters take the scene's animation props but instance tumble (its axes are the scene's); wiggle, glow and hue
   are the audio motion during the hold.
 - Checked headless (Playwright, Metal, port 1355): boot scene (Machinery of Life) and a 1GRM file: the name flies in,
-  holds, flies out and is removed; `boundingSphereVisible` and the camera radius unchanged throughout; framed at hold,
-  "PARKOUR JR" reads right way round. 2TBV draws no representation in headless Chromium (no repr cell at all; the same
+  holds, flies out and is removed; `boundingSphereVisible` and the camera radius unchanged throughout; with the camera
+  moved by hand onto the block at the hold, "PARKOUR JR" reads right way round. 2TBV draws no representation in headless Chromium (no repr cell at all; the same
   at the base commit 2cf0ceeb7c), so its name could not be checked there: stage() sees an empty scene and shows nothing.
-- Size: ~770 production lines against 300-450 (alphabet.ts 226 with the layout and mmCIF writer, name-flight.ts 206,
+- Size (first pass): ~770 production lines against 300-450 (alphabet.ts 226 with the layout and mmCIF writer, name-flight.ts 206,
   ports 142, the encoder 93, core ~40, app wiring ~50); the room went to the out-of-tree drawing and the layout.
   Asset 364 KB.
+- Review gate (lane-reviewer, lane-skeptic, Opus): 12 findings, 0 refuted. Fixed, a failing test first each: M1 a name
+  bigger than a small scene's frame (one F is 291 A) was out of view and cut by the near plane: the camera now frames
+  the scene and the name once (Ludo's call to confirm; alternative: skip the name), the tower's framing moved to
+  camera-frame.ts and is shared; M2 the shaders' clock jumps (setClipPlane's `tick(now())`, a screenshot's resetTime(0)):
+  the name keeps its progress; S3 the scene's sphere read after one draw (stale after a replace); S4 the auto reset's
+  skip extracted (`renderablesNeedCameraReset`) and tested; NEW-1/N2 a load ticket (the last load started shows its
+  name, none after Clear scene during a load); N1 a cancelled build stops; N3 removing the last model removes its name.
+  Left open: N4 a title of digits beats the ID, N5 tiny on mesoscale scenes (real size, by design), N6 the hold uses the
+  clamped clock, N7 order-tower.spec fails between d21b5b7bb5 and 66617d9df9 (not bisect-clean), and a loop route
+  (Tower Rise) reframing on its own reach mid-hold after a new scene can zoom back in on a small scene.
+- Re-checked headless after the fixes: 1CRN file (r 22 A): "CRN" (its file name; title too long) flies in fully in view
+  beside crambin and leaves; camera framed once.
+- Size after review: ~915 production lines (encoder 93), against 300-450.
