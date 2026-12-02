@@ -93,4 +93,12 @@ saying in the body to retarget to `virus-on-the-rock` once #94 merges. Ludo merg
   (Tower Rise) reframing on its own reach mid-hold after a new scene can zoom back in on a small scene.
 - Re-checked headless after the fixes: 1CRN file (r 22 A): "CRN" (its file name; title too long) flies in fully in view
   beside crambin and leaves; camera framed once.
-- Size after review: ~915 production lines (encoder 93), against 300-450.
+- After the gate (advisor): the camera transition clamps its radius to radiusMax (the scene's), so the name's framing
+  was clamped back and near still cut deep letters; fixed: excludeFromBounds now keeps the overlay in the whole scene's
+  sphere (radiusMax) and out of the visible one only (core commit), the name's framing raises radiusMax at once, and the
+  loop's own framing (a round starting mid-hold zoomed back in on the scene) merges the name's sphere. Re-checked
+  headless: "OXFORD" (deepest glyphs, O 136 A) beside 1CRN, camera radius 270-288 A through the hold, no letter cut.
+- Final: lint 0 errors (2 old warnings in app.tsx), tsc clean, jest 57 suites, 709 passed, 2 skipped; `--prd` build
+  OK. clicksync not run: no change to the signal path, the route math or the animation loop (applyFly is off unless
+  uFlyLeg > 0; the didDraw handler adds one O(1) call).
+- Size after review: ~940 production lines (encoder 93), against 300-450.
