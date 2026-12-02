@@ -394,6 +394,8 @@ interface Canvas3D {
     readonly camera: Camera
     readonly boundingSphere: Readonly<Sphere3D>
     readonly boundingSphereVisible: Readonly<Sphere3D>
+    /** the shaders' clock (uTime) at the last tick, in seconds */
+    readonly time: number
     setProps(props: PartialCanvas3DProps | ((old: Canvas3DProps) => Partial<Canvas3DProps> | void), doNotRequestDraw?: boolean /* = false */): void
     setAttribs(attribs: PartialCanvas3DAttribs): void
     getImagePass(props: Partial<ImageProps>): ImagePass
@@ -1290,6 +1292,7 @@ namespace Canvas3D {
             tick,
             animate,
             resetTime,
+            get time() { return (currentTime - startTime) / 1000; },
             setAudioFrame: frame => {
                 lastAudioFrame = frame;
                 renderer.setAudioFrame(frame);
