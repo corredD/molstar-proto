@@ -868,7 +868,7 @@ export class VirusOnTheRockApp {
     async loadMesoscaleExample(example: MesoscaleExample) {
         const plugin = this.viewer.plugin;
         const previousRefs = this.getAllStructures().map(structure => structure.cell.transform.ref);
-        this.nameFlight.clear();
+        const nameTicket = this.nameFlight.beginLoad();
         this.patchState({ loadingModel: example.label });
         try {
             // a whole virion is millions of atoms: spacefill with its LOD rather than the blob surface (one CPU mesh
@@ -901,7 +901,7 @@ export class VirusOnTheRockApp {
             await this.syncSelectedStructure();
             await this.applyAudioPreset(this.state.value.activePreset, 'keep');
             await this.resetCamera(true);
-            this.showName(example.label);
+            this.showName(example.label, nameTicket);
         } finally {
             this.syncSuspended = false;
             this.patchState({ loadingModel: void 0 });
@@ -1014,7 +1014,7 @@ export class VirusOnTheRockApp {
     }
 
     private async loadPdbNow(pdbId: string, replaceCurrent: boolean) {
-        this.nameFlight.clear();
+        const nameTicket = this.nameFlight.beginLoad();
         this.restoreModeAfterMesoscale();
         const previousRefs = new Set(this.getAllStructures().map(structure => structure.cell.transform.ref));
         await this.viewer.loadPdb(pdbId);
@@ -1027,7 +1027,7 @@ export class VirusOnTheRockApp {
         await this.syncSelectedStructure();
         await this.applyAudioPreset(this.state.value.activePreset, 'keep');
         await this.resetCamera(replaceCurrent);
-        if (newStructures.length > 0) this.showName(pickModelName(PdbVirusNames[pdbId.toLowerCase()], getStructureTitle(newStructures[0]), pdbId.toUpperCase()));
+        if (newStructures.length > 0) this.showName(pickModelName(PdbVirusNames[pdbId.toLowerCase()], getStructureTitle(newStructures[0]), pdbId.toUpperCase()), nameTicket);
     }
 
     async loadStructureFiles(files: File[]) {
@@ -1036,7 +1036,7 @@ export class VirusOnTheRockApp {
     }
 
     private async loadStructureFilesNow(files: File[]) {
-        this.nameFlight.clear();
+        const nameTicket = this.nameFlight.beginLoad();
         this.restoreModeAfterMesoscale();
         const previousRefs = new Set(this.getAllStructures().map(structure => structure.cell.transform.ref));
         await this.viewer.loadFiles(files);
@@ -1045,12 +1045,12 @@ export class VirusOnTheRockApp {
         await this.syncSelectedStructure();
         await this.applyAudioPreset(this.state.value.activePreset, 'keep');
         await this.resetCamera();
-        if (newStructures.length > 0) this.showName(pickModelName(void 0, getStructureTitle(newStructures[0]), fileStem(files[0].name)));
+        if (newStructures.length > 0) this.showName(pickModelName(void 0, getStructureTitle(newStructures[0]), fileStem(files[0].name)), nameTicket);
     }
 
     /** the loaded model's name flies in (a failure only costs the name) */
-    private showName(name: string) {
-        this.nameFlight.show(name).catch(error => this.viewer.plugin.log.warn(`The name ${name} could not be drawn: ${error}`));
+    private showName(name: string, ticket: number) {
+        this.nameFlight.show(name, ticket).catch(error => this.viewer.plugin.log.warn(`The name ${name} could not be drawn: ${error}`));
     }
 
     async loadAudioFile(file: File) {

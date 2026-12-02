@@ -151,8 +151,18 @@ export class NameFlight {
     /** whether a name is in the scene */
     get isShown() { return this.letters !== void 0; }
 
-    /** the name of the model just loaded, in place of the one in flight */
-    async show(name: string) {
+    /**
+     * A load starts: the name in flight goes, and the returned ticket is what `show` takes at the load's end. Loads can
+     * overlap: only the one that started last shows its name, and none does after a `clear` (Clear scene) meanwhile
+     */
+    beginLoad(): number {
+        this.clear();
+        return this.token;
+    }
+
+    /** the name of the model just loaded (`ticket`: its load's, from `beginLoad`), in place of the one in flight */
+    async show(name: string, ticket?: number) {
+        if (ticket !== void 0 && ticket !== this.token) return;
         const token = ++this.token;
         this.removeLetters();
         const keys = nameGlyphKeys(name);

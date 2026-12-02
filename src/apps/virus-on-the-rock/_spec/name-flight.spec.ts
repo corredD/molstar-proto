@@ -197,6 +197,22 @@ describe('NameFlight', () => {
         expect(flight.isShown).toBe(false);
     });
 
+    it('shows the name of the load that started last, and none after a Clear scene during the load', async () => {
+        const { ports, shown } = makePorts();
+        const flight = new NameFlight(ports);
+        const a = flight.beginLoad();
+        const b = flight.beginLoad();
+        await flight.show('BB', b);
+        await flight.show('AAA', a);
+        expect(shown.map(x => x.letters.length)).toEqual([2]);
+        expect(flight.isShown).toBe(true);
+        const c = flight.beginLoad();
+        flight.clear();
+        await flight.show('CC', c);
+        expect(shown.length).toBe(1);
+        expect(flight.isShown).toBe(false);
+    });
+
     it('a new load in flight cancels the old name: only the second one stays', async () => {
         let release!: () => void;
         const gate = new Promise<void>(r => { release = r; });
