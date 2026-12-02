@@ -624,6 +624,11 @@ export class AudioReactiveAnimationManager {
         void this.separator.setModel(params.stemModel === 'off' ? undefined : params.stemModel, params.stemExecutionProvider);
     }
 
+    /** the stem model that failed to load, loaded again (the app's Failed badge) */
+    retryStemModel() {
+        return this.separator?.retry() ?? Promise.resolve();
+    }
+
     private getReactorParams() {
         const params = this.state.params.value;
         return {
