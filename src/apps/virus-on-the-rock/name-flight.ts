@@ -195,6 +195,9 @@ export class NameFlight {
     /** whether a name is in the scene */
     get isShown() { return this.letters !== void 0; }
 
+    /** the sphere the camera was framed on for the name in the scene (a small scene), else undefined */
+    get frameSphere() { return this.letters ? this.plan?.frame : void 0; }
+
     /**
      * A load starts: the name in flight goes, and the returned ticket is what `show` takes at the load's end. Loads can
      * overlap: only the one that started last shows its name, and none does after a `clear` (Clear scene) meanwhile

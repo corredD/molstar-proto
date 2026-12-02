@@ -226,8 +226,9 @@ export class VirusOnTheRockApp {
             });
         }));
 
-        const orderTower = new OrderTower(createOrderTowerPorts(this.viewer.plugin));
         this.nameFlight = new NameFlight(createNameFlightPorts(this.viewer.plugin, radius => radius * FrameRadiusPadding));
+        // the loop's framing keeps the name in view on a small scene
+        const orderTower = new OrderTower(createOrderTowerPorts(this.viewer.plugin, () => this.nameFlight.frameSphere));
         const canvas3d = this.viewer.plugin.canvas3d!;
         this.subscriptions.add(
             canvas3d.didDraw.subscribe(() => {

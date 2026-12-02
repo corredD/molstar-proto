@@ -268,8 +268,13 @@ describe('NameFlight', () => {
     it('frames the camera once when the name does not fit beside the scene, never when it does', async () => {
         const framed: number[] = [];
         const small = makePorts({ stage: () => stage({ radius: 15, frame: 19.5 }), frame: (_, r) => { framed.push(r); } });
-        await new NameFlight(small.ports).show('ABC');
+        const smallFlight = new NameFlight(small.ports);
+        await smallFlight.show('ABC');
         expect(framed.length).toBe(1);
+        // the loop's framing reads it while the name is shown, not after
+        expect(smallFlight.frameSphere?.radius).toBe(framed[0]);
+        smallFlight.clear();
+        expect(smallFlight.frameSphere).toBeUndefined();
         const big = makePorts({ frame: (_, r) => { framed.push(r); } });
         await new NameFlight(big.ports).show('AB');
         expect(framed.length).toBe(1);

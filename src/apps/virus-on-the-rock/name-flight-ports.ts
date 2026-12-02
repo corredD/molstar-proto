@@ -138,7 +138,7 @@ export function createNameFlightPorts(plugin: PluginContext, frameRadius: (r: nu
             return letterSet;
         },
         requestDraw: () => plugin.canvas3d?.requestDraw(),
-        frame: (center, radius) => { frameCameraOnSphere(plugin, center, radius); },
+        frame: (center, radius) => { frameCameraOnSphere(plugin, center, radius, { holdDepth: true }); },
         nextDraw: () => new Promise<void>(resolve => {
             const canvas3d = plugin.canvas3d;
             if (!canvas3d) return resolve();
