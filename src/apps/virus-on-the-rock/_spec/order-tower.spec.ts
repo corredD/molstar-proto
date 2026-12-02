@@ -282,7 +282,8 @@ describe('the motion loop (the shader\'s math, mirrored)', () => {
             expect(common_animation).toContain(`#define ${name} ${v}`);
         }
         expect(common_animation).toContain('clamp(uLoopPhase * (1.0 + LoopStagger) - rank * LoopStagger, 0.0, 1.0)');
-        expect(common_animation).toContain('return applyLoop(applyObjectTransform(applyTumble(transform, instanceIndex, uObjectId), instanceIndex, uObjectId), transform, instanceIndex);');
+        // the loop on top of the routes; only the name's flight (applyFly, off unless uFlyLeg > 0) comes after it
+        expect(common_animation).toContain('return applyFly(applyLoop(applyObjectTransform(applyTumble(transform, instanceIndex, uObjectId), instanceIndex, uObjectId), transform, instanceIndex));');
         // an object with no slot is untouched, and so is every object at rest
         expect(common_animation).toMatch(/if \(uOrderDrive <= LoopRest \|\| uOrderLayout\.x <= 0\.0\) return transform;/);
         // the rotation about the axis, column by column (Rodrigues, column-major mat3): a transposed matrix turns the other way

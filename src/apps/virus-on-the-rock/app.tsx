@@ -33,7 +33,10 @@ import { StructureElement, StructureProperties } from '../../mol-model/structure
 import { Color } from '../../mol-util/color';
 import { Viewer } from '../viewer/app';
 import { areAnimationPropsEqual, type AnimationProps, type ObjectTransformModeName, type TumbleAxisName } from '../../mol-geo/geometry/animation';
-import { RandomStructurePdbIds } from './random-structures';
+import { CapsidNames, RandomStructurePdbIds } from './random-structures';
+import { fileStem, NameFlight, pickModelName } from './name-flight';
+import { createNameFlightPorts } from './name-flight-ports';
+import { MmcifFormat } from '../../mol-model-formats/structure/mmcif';
 import { feedSongDetector, IcyTitleReader, SongChangeDetector, type SongChangeReason } from './song-change';
 import { BeatCycle } from './beat-cycle';
 import { clearScene, deleteAllData } from './clear-scene';
@@ -62,6 +65,12 @@ function getStructureLabel(structureRef: StructureRef | undefined) {
     const entryId = structure.models[0]?.entryId;
     const label = structureRef?.cell.obj?.label;
     return entryId ? `${entryId.toUpperCase()}${label ? ` | ${label}` : ''}` : label;
+}
+
+/** the mmCIF title of a structure's model, if it has one */
+function getStructureTitle(structureRef: StructureRef | undefined) {
+    const source = structureRef?.cell.obj?.data.models[0]?.sourceData;
+    return source && MmcifFormat.is(source) ? source.data.db.struct.title.value(0) || void 0 : void 0;
 }
 
 function isPlaylistAudioUrl(url: string) {
@@ -120,6 +129,8 @@ export class VirusOnTheRockApp {
     /** each representation's colour theme before the route first changed it, to give back when it stops */
     private readonly themeBaseline = new Map<string, unknown>();
     private lastRandomPdbId: string | undefined;
+    /** the loaded model's name in protein letters: flies in at each load, out after a few bars */
+    private readonly nameFlight: NameFlight;
     private songFeedMs = 0;
 
     private constructor(readonly viewer: Viewer, uiTarget: HTMLElement, channelTarget: CpuChannelTarget) {
@@ -215,12 +226,16 @@ export class VirusOnTheRockApp {
             });
         }));
 
-        const orderTower = new OrderTower(createOrderTowerPorts(this.viewer.plugin));
+        this.nameFlight = new NameFlight(createNameFlightPorts(this.viewer.plugin, radius => radius * FrameRadiusPadding));
+        // the loop's framing keeps the name in view on a small scene
+        const orderTower = new OrderTower(createOrderTowerPorts(this.viewer.plugin, () => this.nameFlight.frameSphere));
+        const canvas3d = this.viewer.plugin.canvas3d!;
         this.subscriptions.add(
-            this.viewer.plugin.canvas3d!.didDraw.subscribe(() => {
+            canvas3d.didDraw.subscribe(() => {
                 this.channels.update();
                 this.themeCycle.update();
                 orderTower.update();
+                this.nameFlight.update(canvas3d.time);
             })
         );
 
@@ -854,6 +869,7 @@ export class VirusOnTheRockApp {
     async loadMesoscaleExample(example: MesoscaleExample) {
         const plugin = this.viewer.plugin;
         const previousRefs = this.getAllStructures().map(structure => structure.cell.transform.ref);
+        const nameTicket = this.nameFlight.beginLoad();
         this.patchState({ loadingModel: example.label });
         try {
             // a whole virion is millions of atoms: spacefill with its LOD rather than the blob surface (one CPU mesh
@@ -886,6 +902,7 @@ export class VirusOnTheRockApp {
             await this.syncSelectedStructure();
             await this.applyAudioPreset(this.state.value.activePreset, 'keep');
             await this.resetCamera(true);
+            this.showName(example.label, nameTicket);
         } finally {
             this.syncSuspended = false;
             this.patchState({ loadingModel: void 0 });
@@ -998,6 +1015,7 @@ export class VirusOnTheRockApp {
     }
 
     private async loadPdbNow(pdbId: string, replaceCurrent: boolean) {
+        const nameTicket = this.nameFlight.beginLoad();
         this.restoreModeAfterMesoscale();
         const previousRefs = new Set(this.getAllStructures().map(structure => structure.cell.transform.ref));
         await this.viewer.loadPdb(pdbId);
@@ -1010,6 +1028,7 @@ export class VirusOnTheRockApp {
         await this.syncSelectedStructure();
         await this.applyAudioPreset(this.state.value.activePreset, 'keep');
         await this.resetCamera(replaceCurrent);
+        if (newStructures.length > 0) this.showName(pickModelName((CapsidNames as Record<string, string | undefined>)[pdbId.toLowerCase()], getStructureTitle(newStructures[0]), pdbId.toUpperCase()), nameTicket);
     }
 
     async loadStructureFiles(files: File[]) {
@@ -1018,6 +1037,7 @@ export class VirusOnTheRockApp {
     }
 
     private async loadStructureFilesNow(files: File[]) {
+        const nameTicket = this.nameFlight.beginLoad();
         this.restoreModeAfterMesoscale();
         const previousRefs = new Set(this.getAllStructures().map(structure => structure.cell.transform.ref));
         await this.viewer.loadFiles(files);
@@ -1026,6 +1046,12 @@ export class VirusOnTheRockApp {
         await this.syncSelectedStructure();
         await this.applyAudioPreset(this.state.value.activePreset, 'keep');
         await this.resetCamera();
+        if (newStructures.length > 0) this.showName(pickModelName(void 0, getStructureTitle(newStructures[0]), fileStem(files[0].name)), nameTicket);
+    }
+
+    /** the loaded model's name flies in (a failure only costs the name) */
+    private showName(name: string, ticket: number) {
+        this.nameFlight.show(name, ticket).catch(error => this.viewer.plugin.log.warn(`The name ${name} could not be drawn: ${error}`));
     }
 
     async loadAudioFile(file: File) {
@@ -1331,6 +1357,8 @@ export class VirusOnTheRockApp {
 
     async removeStructures(refs: string[]) {
         await this.viewer.plugin.managers.structure.hierarchy.remove(refs, false);
+        // the last model gone: its name goes with it
+        if (this.getAllStructures().length === 0) this.nameFlight.clear();
         await this.pruneDataWithoutStructures();
         await this.syncSelectedStructure();
         await this.resetCamera();
@@ -1345,6 +1373,7 @@ export class VirusOnTheRockApp {
         return this.whileLoading('Clearing', () => clearScene({
             stopRandomPerSong: () => this.setRandomPerSong(false),
             cancelSync: () => { this.syncToken += 1; },
+            clearName: () => this.nameFlight.clear(),
             deleteAllData: () => deleteAllData(this.viewer.plugin.state.data),
             restoreMode: () => this.restoreModeAfterMesoscale(),
             sync: () => this.syncSelectedStructure(),

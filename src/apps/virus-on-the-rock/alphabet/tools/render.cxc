@@ -1,0 +1,11 @@
+open out/autinlab-scripps-2026.cif
+hide atoms
+cartoon
+cartoon style protein modeHelix tube
+color bychain
+view orient
+view
+lighting soft
+set bgColor white
+save out/autinlab-scripps-2026.png width 1600 supersample 2
+exit

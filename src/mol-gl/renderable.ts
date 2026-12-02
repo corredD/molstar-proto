@@ -32,6 +32,11 @@ export type RenderableState = {
     colorOnly: boolean
     opaque: boolean
     writeDepth: boolean
+    /**
+     * an overlay that is not part of the scene: the visible scene's bounding sphere (what a camera reset frames) and the
+     * camera's automatic reset ignore it; the full sphere keeps it, so the camera's reach (radiusMax) holds it
+     */
+    excludeFromBounds?: boolean
 }
 
 export interface Renderable<T extends RenderableValues> {

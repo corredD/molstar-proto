@@ -510,6 +510,14 @@ export const AnimationSchema = {
     uOrderPivot: UniformSpec('v4'),
     /** attract: the index of the object's first part in the simulation's state texture; -1 = not in it (the object stays home). Not 'material': each object has its own */
     uAttractBase: UniformSpec('f'),
+    /**
+     * A flight to and from the object's rest pose, a closed form of uTime (applyFly): where it starts from its rest pose
+     * (xyz, world) and the uTime it leaves for it (w); where it ends (uFlyTo xyz) and the uTime it leaves the rest pose
+     * (uFlyTo w); the seconds a leg takes (uFlyLeg, 0: no flight). Not 'material': each object has its own
+     */
+    uFlyFrom: UniformSpec('v4'),
+    uFlyTo: UniformSpec('v4'),
+    uFlyLeg: UniformSpec('f'),
 } as const;
 export type AnimationSchema = typeof AnimationSchema
 export type AnimationValues = Values<AnimationSchema>

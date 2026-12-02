@@ -22,11 +22,13 @@ const Apps = [
     {
         kind: 'app', name: 'virus-on-the-rock',
         // the stem separator's worker, and the onnxruntime-web WebGPU runtime it loads from ./ort/; the startup fallback
-        // song (catalog DefaultAudioFallbackUrl, examples/angine.mp3 next to the page)
+        // song (catalog DefaultAudioFallbackUrl, examples/angine.mp3 next to the page), the protein alphabet
         workers: [{ entry: './src/mol-plugin-state/manager/audio-stems/stem-worker.ts', outfile: 'stem-worker.js' }],
         copy: [
             ...['ort-wasm-simd-threaded.asyncify.wasm', 'ort-wasm-simd-threaded.asyncify.mjs'].map(f => ({ from: `./node_modules/onnxruntime-web/dist/${f}`, to: `ort/${f}` })),
             { from: './examples/angine.mp3', to: 'examples/angine.mp3' },
+            // the protein alphabet the loaded model's name is spelled with (src/apps/virus-on-the-rock/alphabet/README.md)
+            { from: './src/apps/virus-on-the-rock/alphabet/protein-alphabet.json', to: 'alphabet/protein-alphabet.json' },
         ],
     },
 

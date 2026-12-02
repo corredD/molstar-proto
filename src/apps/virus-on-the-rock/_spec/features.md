@@ -44,6 +44,7 @@ References are `file › symbol`, the file relative to `src/apps/virus-on-the-ro
 | Loaded structures tree | Mesoscale parts under their example; eye, remove, a Who picker per row | Built (wip) | `ui/cards/entries.tsx › EntriesTree`, `EntryRow` |
 | Load while loading | A second load waits or is refused; every load control is disabled meanwhile | Partial | only the Mesoscale chips are disabled (`ui/cards/load-structure.tsx › LoadStructureCard`) |
 | Load a PDB after a virion | The PDB comes into view (D1) | Partial | it goes on the grid 2.75 virion radii away, off screen |
+| The model's name in protein letters | At each load (PDB id, chip, file, Random, a mesoscale example) the name flies in from the right, holds 4 bars above the scene (centred on it, a word a line, a word never cut), and flies out to the top; it comes back a minute after its last start (Ludo, 2026-12-01); once an hour, at a random moment, the greeting AUTINLAB / SCRIPPS / 2026 BY LUDO flies by on three lines in its place. Mark Howarth's alphabet, real size, never mirrored, at most 16 glyphs; when the name does not fit above the scene the camera frames the scene and the name once, at the load (never when the name comes back). The name: the Capsid menu's for the Random PDB ids (`CapsidNames`, Ludo: the full name as in the loader), the example's label, else the mmCIF title when 12 glyphs or fewer, else the ID or the file name. Digits: 0 as O, 2 as Z, 6 and 9 from 7phy, others skipped; - _ . / are word spaces. A load cancels the name in flight; Clear scene removes it and its return. The letters move with the audio (the scene's motions but instance tumble) and are outside the state tree and the scene's bounds (no route, theme, loop, camera reset or Entries row sees them) | Built | `name-flight.ts`, `name-flight-ports.ts`, `alphabet.ts`, `alphabet/`, `random-structures.ts › CapsidNames`; core `applyFly`, `excludeFromBounds` |
 
 ## 3. Audio input and playback
 
@@ -243,3 +244,7 @@ edit the code while testing (each rebuild reloads).
 10. Visualizers: each toggle; drag the ring and its handle.
 11. Who within one representation: on 2TBV alone, narrow the drums route to one chain (Who › Chain). Only that chain's
     instances should burst; if other chains move with it, the material-uniform leak (§8) is real.
+12. The name: load `2tbv`; TBSV flies in letter by letter right of the capsid, holds about 8 s (4 bars at 120 bpm), and
+    flies out to the top. Drop a file: its name (title or file name) does the same. Load during the flight: the old
+    name is gone at once. Clear scene during the hold: the name goes too. Beside a capsid the camera never moves for the letters; drop a
+    single-protein file (`examples/1crn.cif`): the camera frames the protein and its name once, no letter cut.

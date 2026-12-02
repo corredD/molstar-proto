@@ -21,3 +21,24 @@ export const RandomStructurePdbIds = [
     '1f8v', // pariacoto virus
     '1sva', // simian virus 40
 ] as const;
+
+/**
+ * The capsids' names as the Capsid menu lists them (perform-hud.tsx), and as the name spelled in protein letters when the
+ * entry is loaded (name-flight.ts; Ludo, 2026-12-01: the full name, as in the loader). Digits without a glyph are skipped
+ * (alphabet.ts DigitGlyphs)
+ */
+export const CapsidNames: Readonly<Record<(typeof RandomStructurePdbIds)[number], string>> = {
+    '2tbv': 'Tomato bushy stunt',
+    '2plv': 'Poliovirus',
+    '4rhv': 'Rhinovirus 14',
+    '1al2': 'Polio Mahoney',
+    '1stm': 'Panicum mosaic',
+    '1a34': 'Tobacco mosaic',
+    '2buk': 'Tobacco necrosis',
+    '2ms2': 'Phage MS2',
+    '1cwp': 'Cowpea chlorotic',
+    '1smv': 'Sesbania mosaic',
+    '2bbv': 'Black beetle',
+    '1f8v': 'Pariacoto',
+    '1sva': 'SV40',
+};
