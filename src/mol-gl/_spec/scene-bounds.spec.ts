@@ -17,14 +17,17 @@ function renderable(center: Vec3, radius: number, excludeFromBounds?: boolean) {
 }
 
 describe('scene bounds', () => {
-    it('ignore a render object excluded from bounds, visible or not', () => {
+    it('of the visible scene ignore a render object excluded from bounds', () => {
         const scene = renderable(Vec3.create(0, 0, 0), 10);
         const overlay = renderable(Vec3.create(500, 0, 0), 100, true);
-        for (const onlyVisible of [true, false]) {
-            const s = calculateBoundingSphere([scene, overlay], Sphere3D(), onlyVisible);
-            expect(Vec3.magnitude(s.center)).toBeLessThan(1e-6);
-            expect(s.radius).toBeCloseTo(10, 3);
-        }
+        const s = calculateBoundingSphere([scene, overlay], Sphere3D(), true);
+        expect(Vec3.magnitude(s.center)).toBeLessThan(1e-6);
+        expect(s.radius).toBeCloseTo(10, 3);
+    });
+
+    it('of the whole scene keep it: the camera\'s radiusMax (its near and far) must hold the overlay', () => {
+        const s = calculateBoundingSphere([renderable(Vec3.create(0, 0, 0), 10), renderable(Vec3.create(500, 0, 0), 100, true)], Sphere3D(), false);
+        expect(s.radius).toBeGreaterThan(300);
     });
 
     it('still count it when it is not excluded', () => {
