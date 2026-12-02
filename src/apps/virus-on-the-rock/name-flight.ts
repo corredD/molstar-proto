@@ -24,6 +24,8 @@ export const NameStagger = 0.5;
 export const NameLeftEdge = 1.1;
 /** a start the shader never reaches: a letter waits off the frame until its flight is written */
 export const NameNotYet = 1e9;
+/** a step of the shaders' clock longer than this between two draws, or a step back, is a jump, not time passing (s) */
+export const NameClockJump = 1;
 /** a title with more glyphs than this is not short: the ID or the file name is the name */
 export const ShortTitleGlyphs = 12;
 
@@ -137,6 +139,9 @@ export class NameFlight {
     private letters: NameLetters | undefined = void 0;
     private plan: NamePlan | undefined = void 0;
     private waiting = false;
+    /** the clock at the name's start, at the last draw, at its end (moved together when the clock jumps) */
+    private startAt = 0;
+    private lastTime = 0;
     private endAt = 0;
     private readonly from = Vec4();
     private readonly to = Vec4();
@@ -180,21 +185,32 @@ export class NameFlight {
         if (!this.letters || !this.plan) return;
         if (this.waiting) {
             this.waiting = false;
-            const { letters, leg, duration } = this.plan;
-            for (let i = 0; i < letters.length; i++) {
-                Vec4.copy(this.from, letters[i].from);
-                Vec4.copy(this.to, letters[i].to);
-                this.from[3] += time;
-                this.to[3] += time;
-                this.letters.fly(i, this.from, this.to, leg);
-            }
-            this.endAt = time + duration;
-        } else if (time >= this.endAt) {
+            this.writeFlights(time);
+        } else if (time < this.lastTime || time - this.lastTime > NameClockJump) {
+            // the clock jumped (a synchronous tick on the wall clock, a restarted loop at 0): the name keeps its progress
+            this.writeFlights(this.startAt + time - this.lastTime);
+        }
+        this.lastTime = time;
+        if (time >= this.endAt) {
             this.removeLetters();
             return;
         }
         // a paused song draws nothing: the flight asks for its frames
         this.ports.requestDraw();
+    }
+
+    /** every letter's flight from the start `startAt` (O(letters): at the start and on a clock jump only) */
+    private writeFlights(startAt: number) {
+        const { letters, leg, duration } = this.plan!;
+        for (let i = 0; i < letters.length; i++) {
+            Vec4.copy(this.from, letters[i].from);
+            Vec4.copy(this.to, letters[i].to);
+            this.from[3] += startAt;
+            this.to[3] += startAt;
+            this.letters!.fly(i, this.from, this.to, leg);
+        }
+        this.startAt = startAt;
+        this.endAt = startAt + duration;
     }
 
     private removeLetters() {

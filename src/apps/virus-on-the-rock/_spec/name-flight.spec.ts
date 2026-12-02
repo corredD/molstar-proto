@@ -168,12 +168,33 @@ describe('NameFlight', () => {
         flight.update(11);
         expect(draws()).toBe(before + 1);
         expect(flight.isShown).toBe(true);
-        flight.update(10 + 100);
+        // the clock moves at most a frame's clamped step (33 ms) at a time
+        for (let t = 11; t <= 10 + 14 + 0.5; t += 0.5) flight.update(t);
         expect(shown[0].removed).toBe(true);
         expect(flight.isShown).toBe(false);
         const after = draws();
         flight.update(200);
         expect(draws()).toBe(after);
+    });
+
+    it('keeps its progress when the shaders\' clock jumps ahead (a synchronous tick) or back to 0 (a restarted loop)', async () => {
+        const { ports, shown } = makePorts();
+        const flight = new NameFlight(ports);
+        await flight.show('AB');
+        for (let t = 10; t <= 14; t += 0.5) flight.update(t);
+        // 4 s in, the clock jumps 20 s ahead: the name is still in its hold, its times moved with the clock
+        flight.update(34);
+        expect(flight.isShown).toBe(true);
+        expect(shown[0].flights.get(0)![0][3]).toBeCloseTo(30, 6);
+        // then back to 0: the same
+        flight.update(0.5);
+        expect(flight.isShown).toBe(true);
+        expect(shown[0].flights.get(0)![0][3]).toBeCloseTo(0.5 - 4, 6);
+        // and it ends when its 14 s are up on the new clock
+        for (let t = 1; t <= 10; t += 0.5) flight.update(t);
+        expect(flight.isShown).toBe(true);
+        flight.update(10.6);
+        expect(flight.isShown).toBe(false);
     });
 
     it('a new load in flight cancels the old name: only the second one stays', async () => {
