@@ -955,7 +955,7 @@ namespace Canvas3D {
             // check if any renderable has moved outside of the old bounding sphere
             // and if no renderable is overlapping with the camera sphere
             for (const r of scene.renderables) {
-                if (!r.state.visible) continue;
+                if (!r.state.visible || r.state.excludeFromBounds) continue;
 
                 const b = r.values.boundingSphere.ref.value;
                 if (!b.radius) continue;

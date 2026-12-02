@@ -32,6 +32,8 @@ export type RenderableState = {
     colorOnly: boolean
     opaque: boolean
     writeDepth: boolean
+    /** an overlay that is not part of the scene: the scene's bounding spheres and the camera's automatic reset ignore it */
+    excludeFromBounds?: boolean
 }
 
 export interface Renderable<T extends RenderableValues> {

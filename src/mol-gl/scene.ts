@@ -22,10 +22,12 @@ import { ValueCell } from '../mol-util/value-cell';
 
 const boundaryHelper = new BoundaryHelper('98');
 
-function calculateBoundingSphere(renderables: GraphicsRenderable[], boundingSphere: Sphere3D, onlyVisible: boolean): Sphere3D {
+/** the bounding sphere of `renderables` (only the visible ones when `onlyVisible`), without those excluded from bounds */
+export function calculateBoundingSphere(renderables: ReadonlyArray<Pick<GraphicsRenderable, 'state' | 'values'>>, boundingSphere: Sphere3D, onlyVisible: boolean): Sphere3D {
     boundaryHelper.reset();
 
     for (let i = 0, il = renderables.length; i < il; ++i) {
+        if (renderables[i].state.excludeFromBounds) continue;
         if (onlyVisible && !renderables[i].state.visible) continue;
         if (!renderables[i].values.drawCount.ref.value) continue;
 
@@ -36,6 +38,7 @@ function calculateBoundingSphere(renderables: GraphicsRenderable[], boundingSphe
     }
     boundaryHelper.finishedIncludeStep();
     for (let i = 0, il = renderables.length; i < il; ++i) {
+        if (renderables[i].state.excludeFromBounds) continue;
         if (onlyVisible && !renderables[i].state.visible) continue;
         if (!renderables[i].values.drawCount.ref.value) continue;
 
