@@ -64,7 +64,7 @@ describe('the name on a plugin', () => {
     it('is one cartoon a letter on the canvas, out of the bounds and the loop, at its slot, off the frame until it flies', async () => {
         const added: Representation.Any[] = [], removed: Representation.Any[] = [];
         const plugin = makePlugin(added, removed);
-        const flight = new NameFlight(createNameFlightPorts(plugin, r => 1.3 * r));
+        const flight = new NameFlight(createNameFlightPorts(plugin, r => 2 * r));
         await flight.show('Li');
         expect(added.length).toBe(2);
         for (const repr of added) {
@@ -78,8 +78,8 @@ describe('the name on a plugin', () => {
                 // waiting at its start until the flight is written
                 expect(v.uFlyLeg.ref.value).toBeGreaterThan(0);
                 expect(v.uFlyFrom.ref.value[3]).toBe(NameNotYet);
-                // its bounds are at its slot, right of the scene (the renderer culls by them)
-                expect(v.boundingSphere.ref.value.center[0]).toBeGreaterThan(200);
+                // its bounds are at its slot, above the scene (the renderer culls by them)
+                expect(v.boundingSphere.ref.value.center[1]).toBeGreaterThan(200);
             }
         }
         flight.update(5);

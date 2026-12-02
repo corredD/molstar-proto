@@ -21,8 +21,12 @@ export const NameLegBars = 1;
 export const NameHoldBars = 4;
 /** the last letter leaves this share of a leg after the first */
 export const NameStagger = 0.5;
-/** the name stands this many scene radii right of the scene's centre */
-export const NameLeftEdge = 1.1;
+/** the name's baseline stands this many scene radii above the scene's centre (Ludo, 2026-12-01: the name on top) */
+export const NameTopEdge = 1.1;
+/** the name comes back this long after its last start, seconds (Ludo, 2026-12-01: every minute) */
+export const NameRepeatSeconds = 60;
+/** the share of the frame's width a line of the name may take */
+const NameWidthShare = 0.9;
 /** a start the shader never reaches: a letter waits off the frame until its flight is written */
 export const NameNotYet = 1e9;
 /** a step of the shaders' clock longer than this between two draws, or a step back, is a jump, not time passing (s) */
@@ -90,11 +94,11 @@ const tmpReach = Vec4();
 const NameFitShare = 0.95;
 
 /**
- * The name `keys` at the letters' real size, in lines that fit the free band right of the scene in the frame (a letter
- * wider than the band stands alone on its line), the block centred on the scene's height. Each letter flies in from the
+ * The name `keys` at the letters' real size, in lines no wider than the frame (a letter wider than that stands alone
+ * on its line), the block centred above the scene, between its top and the frame's. Each letter flies in from the
  * right, off the frame, and out to the top, off the frame: along right and up only, so the depth stays the rest pose's.
  * When the block does not fit the frame (its height, or its depth past the near plane: a scene smaller than the letters),
- * it is laid out about as wide as the view against its height, still right of the scene, and the plan asks the camera to
+ * it is laid out about as wide as the view against its height, still above the scene, and the plan asks the camera to
  * frame the scene and the name once (`frame`); the flight then starts and ends off that frame. The first letter leaves first.
  */
 export function planName(keys: ReadonlyArray<string>, size: (key: string) => GlyphSize, stage: NameStage, bar: number): NamePlan | undefined {
@@ -102,8 +106,8 @@ export function planName(keys: ReadonlyArray<string>, size: (key: string) => Gly
     const aspect = Math.max(stage.aspect, 1e-6);
     let halfWidth = stage.frame * Math.max(1, aspect);
     let halfHeight = stage.frame * Math.max(1, 1 / aspect);
-    const left = NameLeftEdge * stage.radius;
-    const band = Math.max(0, halfWidth - left - 0.05 * stage.frame);
+    const top = NameTopEdge * stage.radius;
+    const band = 2 * halfWidth * NameWidthShare;
     let layout = layoutName(keys, size, band);
     if (layout.glyphs.length === 0) return;
     let depth = 0, area = 0, widest = 0;
@@ -114,11 +118,14 @@ export function planName(keys: ReadonlyArray<string>, size: (key: string) => Gly
         widest = Math.max(widest, g.width);
         area += (g.width + GlyphGap) * (g.height + LineGap);
     }
-    const fits = layout.height <= 2 * halfHeight * NameFitShare && depth / 2 < stage.frame * NameFitShare && layout.width <= band;
+    // the block between the scene's top and the frame's
+    const free = halfHeight - top - 0.05 * stage.frame;
+    const fits = layout.height <= free && depth / 2 < stage.frame * NameFitShare && layout.width <= band;
     if (!fits) layout = layoutName(keys, size, Math.max(widest, Math.sqrt(area * aspect)));
 
-    Vec3.scaleAndAdd(tmpOrigin, stage.center, stage.right, left + (fits ? Math.max(0, (band - layout.width) / 2) : 0));
-    Vec3.scaleAndAdd(tmpOrigin, tmpOrigin, stage.up, -layout.height / 2);
+    // centred above the scene: the block's bottom-left corner
+    Vec3.scaleAndAdd(tmpOrigin, stage.center, stage.right, -layout.width / 2);
+    Vec3.scaleAndAdd(tmpOrigin, tmpOrigin, stage.up, top);
     let frame: NamePlan['frame'];
     if (!fits) {
         // the scene and the block (its depth included), in one sphere; the view holds it in both directions
@@ -187,6 +194,9 @@ export class NameFlight {
     private startAt = 0;
     private lastTime = 0;
     private endAt = 0;
+    /** the name that comes back a minute after its last start, and when (on the shaders' clock); cleared by `clear` */
+    private repeatName: string | undefined = void 0;
+    private repeatAt = Infinity;
     private readonly from = Vec4();
     private readonly to = Vec4();
 
@@ -208,9 +218,12 @@ export class NameFlight {
     }
 
     /** the name of the model just loaded (`ticket`: its load's, from `beginLoad`), in place of the one in flight */
-    async show(name: string, ticket?: number) {
+    async show(name: string, ticket?: number, options?: { once?: boolean, comeBack?: boolean }) {
         if (ticket !== void 0 && ticket !== this.token) return;
         const token = ++this.token;
+        // a name shown once (a greeting) leaves the model's name to come back after it
+        if (!options?.once) this.repeatName = name;
+        this.repeatAt = Infinity;
         this.removeLetters();
         const keys = nameGlyphKeys(name);
         if (keys.length === 0) return;
@@ -231,19 +244,28 @@ export class NameFlight {
         this.letters = letters;
         this.plan = plan;
         this.waiting = true;
-        if (plan.frame) this.ports.frame(plan.frame.center, plan.frame.radius);
+        // framed at the load only: a name coming back leaves the camera where it is
+        if (plan.frame && !options?.comeBack) this.ports.frame(plan.frame.center, plan.frame.radius);
         this.ports.requestDraw();
     }
 
     /** the name is gone (Clear scene, a load starting) */
     clear() {
         this.token++;
+        this.repeatName = void 0;
+        this.repeatAt = Infinity;
         this.removeLetters();
     }
 
     /** after each draw: `time` is the shaders' clock (uTime, s) */
     update(time: number) {
-        if (!this.letters || !this.plan) return;
+        if (!this.letters || !this.plan) {
+            if (this.repeatName !== void 0 && time >= this.repeatAt) {
+                this.repeatAt = Infinity;
+                void this.show(this.repeatName, void 0, { comeBack: true }).catch(() => { });
+            }
+            return;
+        }
         if (this.waiting) {
             this.waiting = false;
             this.writeFlights(time);
@@ -272,6 +294,7 @@ export class NameFlight {
         }
         this.startAt = startAt;
         this.endAt = startAt + duration;
+        this.repeatAt = startAt + NameRepeatSeconds;
     }
 
     private removeLetters() {

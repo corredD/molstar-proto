@@ -9,7 +9,7 @@ import { Vec3 } from '../../../mol-math/linear-algebra/3d/vec3';
 import { Vec4 } from '../../../mol-math/linear-algebra/3d/vec4';
 import { common_animation } from '../../../mol-gl/shader/chunks/common-animation.glsl';
 import { nameGlyphKeys, type AlphabetFile } from '../alphabet';
-import { barSeconds, fileStem, NameFlight, NameHoldBars, NameLeftEdge, NameNotYet, pickModelName, planName, type NameFlightPorts, type NameLetters, type NameStage, type PlannedLetter } from '../name-flight';
+import { barSeconds, fileStem, NameFlight, NameHoldBars, NameNotYet, NameRepeatSeconds, NameTopEdge, pickModelName, planName, type NameFlightPorts, type NameLetters, type NameStage, type PlannedLetter } from '../name-flight';
 
 /** the shader's applyFly (common-animation.glsl.ts) in TypeScript: the offset from the rest pose at the time t */
 function applyFly(from: Vec4, to: Vec4, leg: number, t: number): Vec3 {
@@ -48,15 +48,21 @@ describe('the flight (the shader\'s math, mirrored)', () => {
 });
 
 describe('planName', () => {
-    it('stands right of the scene, centred on its height, at real size', () => {
-        const s = stage();
+    it('stands above the scene, centred on it, at real size (Ludo, 2026-12-01: the name on top)', () => {
+        const s = stage({ frame: 400 });
         const plan = planName(['A', 'B'], size, s, 2)!;
         for (const l of plan.letters) {
-            expect(l.pose[12] - 30).toBeGreaterThanOrEqual(s.center[0] + NameLeftEdge * s.radius - 1e-6);
+            // its baseline above the scene's top
+            expect(l.pose[13]).toBeGreaterThanOrEqual(s.center[1] + NameTopEdge * s.radius - 1e-6);
             expect(Mat4.getMaxScaleOnAxis(l.pose)).toBeCloseTo(1, 6);
             expect(Mat4.determinant(l.pose)).toBeCloseTo(1, 6);
         }
-        expect(plan.letters[0].pose[13]).toBeCloseTo(-plan.height / 2, 6);
+        // centred on the scene's centre, left to right
+        const xs = plan.letters.map(l => l.pose[12]);
+        expect((Math.min(...xs) - 30 + Math.max(...xs) + 30) / 2).toBeCloseTo(s.center[0], 6);
+        // and inside the frame's top
+        expect(plan.letters[0].pose[13] + 80).toBeLessThanOrEqual(s.center[1] + s.frame + 1e-6);
+        expect(plan.frame).toBeUndefined();
     });
 
     it('flies along right and up only: no depth, so near and far never cut it', () => {
@@ -77,10 +83,10 @@ describe('planName', () => {
         expect(plan.letters[0].pose[13] + plan.letters[0].to[1] - s.center[1]).toBeGreaterThan(s.frame);
     });
 
-    it('wraps a long name into the band beside the scene', () => {
+    it('wraps a long name to the width of the frame', () => {
         const s = stage({ aspect: 1.5 });
-        const band = s.frame * s.aspect - NameLeftEdge * s.radius - 0.05 * s.frame;
-        const plan = planName('ABCDEFGH'.split(''), size, s, 2)!;
+        const band = 2 * s.frame * s.aspect * 0.9;
+        const plan = planName('ABCDEFGHABCDEFGHABCDEFGH'.split(''), size, s, 2)!;
         expect(plan.width).toBeLessThanOrEqual(band);
         expect(new Set(plan.letters.map(l => l.pose[13])).size).toBeGreaterThan(1);
     });
@@ -117,9 +123,11 @@ describe('planName on a small scene (a single protein)', () => {
         }
     });
 
-    it('leaves the camera alone when the name fits beside a capsid', () => {
-        const s = stage({ center: Vec3.create(0, 0, 0), radius: 170, frame: 1.3 * 170, aspect: 16 / 9 });
-        expect(planName(nameGlyphKeys('TBSV'), real, s, 2)!.frame).toBeUndefined();
+    it('frames a capsid and the name above it once, and leaves the camera alone when the frame has room above', () => {
+        const tight = stage({ center: Vec3.create(0, 0, 0), radius: 170, frame: 1.3 * 170, aspect: 16 / 9 });
+        expect(planName(nameGlyphKeys('TBSV'), real, tight, 2)!.frame).toBeDefined();
+        const roomy = stage({ center: Vec3.create(0, 0, 0), radius: 170, frame: 2 * 170, aspect: 16 / 9 });
+        expect(planName(nameGlyphKeys('TBSV'), real, roomy, 2)!.frame).toBeUndefined();
     });
 });
 
@@ -208,8 +216,30 @@ describe('NameFlight', () => {
         expect(shown[0].removed).toBe(true);
         expect(flight.isShown).toBe(false);
         const after = draws();
-        flight.update(200);
+        flight.update(30);
         expect(draws()).toBe(after);
+    });
+
+    it('comes back every minute from its last start, and not after a Clear scene (Ludo, 2026-12-01)', async () => {
+        const { ports, shown } = makePorts();
+        const flight = new NameFlight(ports);
+        await flight.show('AB');
+        for (let t = 10; t <= 30; t += 0.5) flight.update(t);
+        expect(flight.isShown).toBe(false);
+        flight.update(10 + NameRepeatSeconds - 0.5);
+        expect(shown.length).toBe(1);
+        flight.update(10 + NameRepeatSeconds);
+        await new Promise(r => setTimeout(r, 0));
+        expect(shown.length).toBe(2);
+        expect(shown[1].letters.map(l => l.key).join('')).toBe('AB');
+        // its next start is the clock at its first draw; a minute after it, again
+        flight.update(71);
+        expect(shown[1].flights.get(0)![0][3]).toBe(71);
+        for (let t = 71.5; t <= 95; t += 0.5) flight.update(t);
+        flight.clear();
+        flight.update(71 + NameRepeatSeconds + 1);
+        await new Promise(r => setTimeout(r, 0));
+        expect(shown.length).toBe(2);
     });
 
     it('keeps its progress when the shaders\' clock jumps ahead (a synchronous tick) or back to 0 (a restarted loop)', async () => {
@@ -265,7 +295,7 @@ describe('NameFlight', () => {
         expect(log).toEqual(['wait', 'drawn', 'stage']);
     });
 
-    it('frames the camera once when the name does not fit beside the scene, never when it does', async () => {
+    it('frames the camera once when the name does not fit above the scene, never when it does, nor when it comes back', async () => {
         const framed: number[] = [];
         const small = makePorts({ stage: () => stage({ radius: 15, frame: 19.5 }), frame: (_, r) => { framed.push(r); } });
         const smallFlight = new NameFlight(small.ports);
@@ -273,9 +303,13 @@ describe('NameFlight', () => {
         expect(framed.length).toBe(1);
         // the loop's framing reads it while the name is shown, not after
         expect(smallFlight.frameSphere?.radius).toBe(framed[0]);
+        // the minute's return leaves the camera where Ludo put it
+        for (let t = 10; t <= 10 + NameRepeatSeconds; t += 0.5) smallFlight.update(t);
+        await new Promise(r => setTimeout(r, 0));
+        expect(framed.length).toBe(1);
         smallFlight.clear();
         expect(smallFlight.frameSphere).toBeUndefined();
-        const big = makePorts({ frame: (_, r) => { framed.push(r); } });
+        const big = makePorts({ stage: () => stage({ frame: 400 }), frame: (_, r) => { framed.push(r); } });
         await new NameFlight(big.ports).show('AB');
         expect(framed.length).toBe(1);
     });
