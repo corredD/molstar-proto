@@ -118,6 +118,14 @@ function StemStatusBadge({ app }: { app: VirusOnTheRockApp }) {
     const status = useBehavior(app.viewer.plugin.managers.audioReactive.state.status);
     if (!status) return null;
     const behind = !!status.stemStatus.lostMs && status.stemStatus.lostMs >= 50;
+    // a failed load is a button: a click loads the model again (Ludo, 2026-12-01)
+    if (status.stemStatus.state === 'error') {
+        return <button type='button' className='votr-badge is-warn votr-badge-button'
+            title={`${describeStemStatus(status.stemStatus, status.stemsSeparated)} Click to load the model again.`}
+            onClick={() => { void app.viewer.plugin.managers.audioReactive.retryStemModel(); }}>
+            {shortStemStatus(status.stemStatus)} · Retry
+        </button>;
+    }
     return <span className={`votr-badge ${behind ? 'is-warn' : 'is-ok'}`} title={describeStemStatus(status.stemStatus, status.stemsSeparated)}>
         {shortStemStatus(status.stemStatus)}
     </span>;

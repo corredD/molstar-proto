@@ -51,6 +51,7 @@ inputs below."
   (disabled with no model; off at startup, not saved): the separated stem is heard instead of the mix, in time with the
   visuals; the mix is muted while any is on (from the first stem chunk that plays), back when all are off.
 - Status line (`ui/cards/stem-status.ts`): provider, % of real time, seconds ahead, and "(behind: x s lost per run)" while the model falls behind the window and loses audio.
+- The HUD's stem badge (before Rec) and the Stems card's: "Failed · Retry" is a button when the model failed to load; a click loads the same model again on a fresh worker (Ludo, 2026-12-01).
 - Lookahead: Off / On chips (on at startup; title: the analysis reads ahead of what is heard by its own lag).
 - With a model or lookahead on: Audio Delay, a range row 0–25 s, step 0.5, committed on release, the value
   "Default (X s)" at 0 (the model's, else 0.25 s). With lookahead on: Lead Trim, −50 to 100 ms, step 1.

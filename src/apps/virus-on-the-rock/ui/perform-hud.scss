@@ -106,6 +106,15 @@
     color: #ffc078;
 }
 
+.votr-badge-button {
+    font-family: inherit;
+    cursor: pointer;
+}
+
+.votr-badge-button:hover {
+    background: rgba(255, 169, 77, 0.28);
+}
+
 .votr-badge.is-ok {
     background: rgba(31, 209, 165, 0.14);
     border: 1px solid rgba(31, 209, 165, 0.35);
