@@ -17,7 +17,7 @@ import { ColorTheme } from '../../../mol-theme/color';
 import { SizeTheme } from '../../../mol-theme/size';
 import { AssetManager } from '../../../mol-util/assets';
 import { ParamDefinition as PD } from '../../../mol-util/param-definition';
-import { NameFlight, NameNotYet } from '../name-flight';
+import { NameFlight, NameNotYet, planName } from '../name-flight';
 import { createNameFlightPorts } from '../name-flight-ports';
 
 /**
@@ -91,5 +91,18 @@ describe('the name on a plugin', () => {
         }
         flight.clear();
         expect(removed).toEqual(added);
+    }, 30000);
+
+    it('stops building the letters once the name is no longer current', async () => {
+        const added: Representation.Any[] = [], removed: Representation.Any[] = [];
+        const ports = createNameFlightPorts(makePlugin(added, removed), r => 1.3 * r);
+        const stage = ports.stage()!;
+        const flight = new NameFlight({ ...ports, stage: () => stage });
+        let built = 0;
+        const letters = await ports.show(planName(['L', 'I', 'L'], k => ({ width: k === 'I' ? 17 : 55, height: 80 }), stage, 2)!.letters, () => ++built < 2);
+        expect(built).toBe(2);
+        letters.remove();
+        expect(added.length).toBe(0);
+        expect(flight.isShown).toBe(false);
     }, 30000);
 });

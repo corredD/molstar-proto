@@ -88,7 +88,7 @@ export function createNameFlightPorts(plugin: PluginContext, frameRadius: (r: nu
             const tempo = plugin.managers.audioReactive.tempoValues;
             return barSeconds(tempo.locked ? tempo.bpm : 0);
         },
-        show: async letters => {
+        show: async (letters, isCurrent) => {
             const canvas3d = plugin.canvas3d;
             const glyphMap = await loadGlyphs();
             const ctx = {
@@ -115,6 +115,12 @@ export function createNameFlightPorts(plugin: PluginContext, frameRadius: (r: nu
                     writeFlight(ro.values as Partial<AnimationData>, Vec4.create(letters[i].from[0], letters[i].from[1], letters[i].from[2], NameNotYet), Vec4.create(0, 0, 0, NameNotYet), 1);
                 }
                 reprs.push(repr);
+                // another load or a clear came: the rest is not built
+                if (!isCurrent()) break;
+            }
+            if (!isCurrent()) {
+                for (const repr of reprs) repr.destroy();
+                reprs.length = 0;
             }
             for (const repr of reprs) canvas3d?.add(repr);
             const letterSet: NameLetters = {

@@ -160,8 +160,11 @@ export interface NameFlightPorts {
     stage(): NameStage | undefined,
     /** the length of a bar now, seconds */
     barSeconds(): number,
-    /** draws the letters at their rest poses, each waiting at its start (`from`, never leaving) until `fly` */
-    show(letters: ReadonlyArray<PlannedLetter>): Promise<NameLetters>,
+    /**
+     * draws the letters at their rest poses, each waiting at its start (`from`, never leaving) until `fly`; stops building
+     * them once `isCurrent` is false (the caller then removes what was built)
+     */
+    show(letters: ReadonlyArray<PlannedLetter>, isCurrent: () => boolean): Promise<NameLetters>,
     requestDraw(): void,
     /** frames the camera once on a sphere (a name that does not fit beside a small scene) */
     frame(center: Vec3, radius: number): void,
@@ -216,7 +219,7 @@ export class NameFlight {
         const stage = this.ports.stage();
         const plan = stage && planName(keys.filter(k => k === ' ' || sizes.has(k)), k => sizes.get(k)!, stage, this.ports.barSeconds());
         if (!plan) return;
-        const letters = await this.ports.show(plan.letters);
+        const letters = await this.ports.show(plan.letters, () => token === this.token);
         // another load, or a clear, came while the letters were built
         if (token !== this.token) {
             letters.remove();
