@@ -21,3 +21,23 @@ export const RandomStructurePdbIds = [
     '1f8v', // pariacoto virus
     '1sva', // simian virus 40
 ] as const;
+
+/**
+ * The virus's short name, spelled in protein letters when the entry is loaded (name-flight.ts): the usual acronym, or a
+ * short common name. Digits without a glyph yet are skipped (alphabet.ts DigitGlyphs)
+ */
+export const PdbVirusNames: Readonly<Record<string, string>> = {
+    '2tbv': 'TBSV',
+    '2plv': 'Polio',
+    '4rhv': 'HRV14',
+    '1al2': 'Polio',
+    '1stm': 'SPMV',
+    '1a34': 'STMV',
+    '2buk': 'STNV',
+    '2ms2': 'MS2',
+    '1cwp': 'CCMV',
+    '1smv': 'SeMV',
+    '2bbv': 'BBV',
+    '1f8v': 'PaV',
+    '1sva': 'SV40',
+};

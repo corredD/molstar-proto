@@ -1,0 +1,206 @@
+/**
+ * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ *
+ * @author Ludovic Autin <autin@scripps.edu>
+ *
+ * The model's name in protein letters (Ludo, 2026-12-01): at each load the name flies in beside the scene, holds a few
+ * bars and flies out. The letters are not models of the scene: they are drawn outside the state tree and the scene's
+ * bounds (name-flight-ports.ts), so nothing that walks the structures (Random, Clear scene, the grid, the camera reset,
+ * presets, the loop, the theme route, the selection sync) sees them. The flight is the shader's (`applyFly`, a closed
+ * form of its clock); this file plans it and writes its uniforms once a name.
+ */
+
+import { Mat4 } from '../../mol-math/linear-algebra/3d/mat4';
+import { Vec3 } from '../../mol-math/linear-algebra/3d/vec3';
+import { Vec4 } from '../../mol-math/linear-algebra/3d/vec4';
+import { layoutName, letterPose, nameGlyphKeys, type GlyphSize } from './alphabet';
+
+/** how long a letter takes to fly in or out, and how long the name holds, in bars */
+export const NameLegBars = 1;
+export const NameHoldBars = 4;
+/** the last letter leaves this share of a leg after the first */
+export const NameStagger = 0.5;
+/** the name stands this many scene radii right of the scene's centre */
+export const NameLeftEdge = 1.1;
+/** a start the shader never reaches: a letter waits off the frame until its flight is written */
+export const NameNotYet = 1e9;
+/** a title with more glyphs than this is not short: the ID or the file name is the name */
+export const ShortTitleGlyphs = 12;
+
+/** a bar's length in seconds: 4 beats at the held tempo, else 2 s; within 1.2-4 s */
+export function barSeconds(bpm: number): number {
+    if (!(bpm > 0)) return 2;
+    return Math.min(4, Math.max(1.2, 240 / bpm));
+}
+
+/** the name of a loaded model: the catalog's (a virus), else its title when short, else its ID or file name */
+export function pickModelName(catalog: string | undefined, title: string | undefined, id: string): string {
+    if (catalog) return catalog;
+    if (title) {
+        const glyphs = nameGlyphKeys(title).filter(k => k !== ' ').length;
+        if (glyphs > 0 && glyphs <= ShortTitleGlyphs) return title;
+    }
+    return id;
+}
+
+/** a file's name without its extensions: `nipah.bcif` and `2tbv.cif.gz` give `nipah` and `2tbv` */
+export function fileStem(fileName: string): string {
+    return fileName.replace(/\.(gz|zip)$/i, '').replace(/\.[^.]*$/, '') || fileName;
+}
+
+/** where the name stands: the scene's sphere, the radius the camera frames, the view's right and up (orthonormal) */
+export type NameStage = {
+    center: Vec3,
+    radius: number,
+    /** the radius the camera frames the scene on (its reset) */
+    frame: number,
+    right: Vec3,
+    up: Vec3,
+    /** width / height of the viewport */
+    aspect: number,
+};
+
+/** a letter of a planned name: its glyph, its rest pose (its slot), where it starts and ends from it, when it leaves */
+export type PlannedLetter = {
+    key: string,
+    pose: Mat4,
+    /** uFlyFrom: xyz from the rest pose, w = the departure, seconds after the name starts */
+    from: Vec4,
+    /** uFlyTo: xyz from the rest pose, w = the departure from the slot, seconds after the name starts */
+    to: Vec4,
+};
+
+export type NamePlan = { letters: PlannedLetter[], leg: number, duration: number, width: number, height: number };
+
+const tmpOrigin = Vec3();
+
+/**
+ * The name `keys` at the letters' real size, in lines that fit the free band right of the scene in the frame (a letter
+ * wider than the band stands alone on its line), the block centred on the scene's height. Each letter flies in from the
+ * right, off the frame, and out to the top, off the frame: along right and up only, so the camera's near and far planes
+ * (depth only) never cut a letter in flight. The first letter leaves first.
+ */
+export function planName(keys: ReadonlyArray<string>, size: (key: string) => GlyphSize, stage: NameStage, bar: number): NamePlan | undefined {
+    if (keys.length === 0 || !(stage.radius > 0)) return;
+    const halfWidth = stage.frame * Math.max(1, stage.aspect);
+    const halfHeight = stage.frame * Math.max(1, 1 / Math.max(stage.aspect, 1e-6));
+    const left = NameLeftEdge * stage.radius;
+    const band = Math.max(0, halfWidth - left - 0.05 * stage.frame);
+    const layout = layoutName(keys, size, band);
+    if (layout.glyphs.length === 0) return;
+
+    Vec3.scaleAndAdd(tmpOrigin, stage.center, stage.right, left + Math.max(0, (band - layout.width) / 2));
+    Vec3.scaleAndAdd(tmpOrigin, tmpOrigin, stage.up, -layout.height / 2);
+    const leg = NameLegBars * bar;
+    const hold = NameHoldBars * bar;
+    const n = layout.glyphs.length;
+    const stagger = n > 1 ? NameStagger * leg / (n - 1) : 0;
+    const inDistance = 2 * halfWidth + layout.width;
+    const outDistance = 2 * halfHeight + layout.height;
+    const letters: PlannedLetter[] = layout.glyphs.map((g, k) => ({
+        key: g.key,
+        pose: letterPose(Mat4(), tmpOrigin, stage.right, stage.up, g.x, g.y),
+        from: Vec4.create(stage.right[0] * inDistance, stage.right[1] * inDistance, stage.right[2] * inDistance, k * stagger),
+        to: Vec4.create(stage.up[0] * outDistance, stage.up[1] * outDistance, stage.up[2] * outDistance, (1 + NameStagger) * leg + hold + k * stagger),
+    }));
+    return { letters, leg, duration: 2 * (1 + NameStagger) * leg + hold, width: layout.width, height: layout.height };
+}
+
+/** the letters of one name as drawn: the ports' handle */
+export interface NameLetters {
+    /** writes letter `index`'s flight (the shader's uFlyFrom, uFlyTo, uFlyLeg), times on the shaders' clock */
+    fly(index: number, from: Vec4, to: Vec4, leg: number): void,
+    /** takes the letters out of the scene and frees them */
+    remove(): void,
+}
+
+export interface NameFlightPorts {
+    /** the size of each glyph the alphabet has (loaded once) */
+    glyphSizes(): Promise<ReadonlyMap<string, GlyphSize>>,
+    /** the scene and the view now; undefined for an empty scene */
+    stage(): NameStage | undefined,
+    /** the length of a bar now, seconds */
+    barSeconds(): number,
+    /** draws the letters at their rest poses, each waiting at its start (`from`, never leaving) until `fly` */
+    show(letters: ReadonlyArray<PlannedLetter>): Promise<NameLetters>,
+    requestDraw(): void,
+}
+
+/**
+ * One name at a time: `show` replaces the name in flight (the old one is gone at once), `clear` removes it. The flight
+ * starts at the first draw after the letters are in the scene: `update`, after each draw, writes their uniforms then
+ * (once, O(letters)); after that a frame only asks for the next draw until the name has flown out, and removes it then
+ * (O(1), nothing allocated).
+ */
+export class NameFlight {
+    private token = 0;
+    private letters: NameLetters | undefined = void 0;
+    private plan: NamePlan | undefined = void 0;
+    private waiting = false;
+    private endAt = 0;
+    private readonly from = Vec4();
+    private readonly to = Vec4();
+
+    constructor(private readonly ports: NameFlightPorts) { }
+
+    /** whether a name is in the scene */
+    get isShown() { return this.letters !== void 0; }
+
+    /** the name of the model just loaded, in place of the one in flight */
+    async show(name: string) {
+        const token = ++this.token;
+        this.removeLetters();
+        const keys = nameGlyphKeys(name);
+        if (keys.length === 0) return;
+        const sizes = await this.ports.glyphSizes();
+        if (token !== this.token) return;
+        const stage = this.ports.stage();
+        const plan = stage && planName(keys.filter(k => k === ' ' || sizes.has(k)), k => sizes.get(k)!, stage, this.ports.barSeconds());
+        if (!plan) return;
+        const letters = await this.ports.show(plan.letters);
+        // another load, or a clear, came while the letters were built
+        if (token !== this.token) {
+            letters.remove();
+            return;
+        }
+        this.letters = letters;
+        this.plan = plan;
+        this.waiting = true;
+        this.ports.requestDraw();
+    }
+
+    /** the name is gone (Clear scene, a load starting) */
+    clear() {
+        this.token++;
+        this.removeLetters();
+    }
+
+    /** after each draw: `time` is the shaders' clock (uTime, s) */
+    update(time: number) {
+        if (!this.letters || !this.plan) return;
+        if (this.waiting) {
+            this.waiting = false;
+            const { letters, leg, duration } = this.plan;
+            for (let i = 0; i < letters.length; i++) {
+                Vec4.copy(this.from, letters[i].from);
+                Vec4.copy(this.to, letters[i].to);
+                this.from[3] += time;
+                this.to[3] += time;
+                this.letters.fly(i, this.from, this.to, leg);
+            }
+            this.endAt = time + duration;
+        } else if (time >= this.endAt) {
+            this.removeLetters();
+            return;
+        }
+        // a paused song draws nothing: the flight asks for its frames
+        this.ports.requestDraw();
+    }
+
+    private removeLetters() {
+        this.letters?.remove();
+        this.letters = void 0;
+        this.plan = void 0;
+        this.waiting = false;
+    }
+}
