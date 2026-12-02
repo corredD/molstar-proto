@@ -9,6 +9,7 @@
  */
 
 import type * as Ort from 'onnxruntime-web';
+import type { StemModelBytes } from './stem-model-cache';
 import { fftOf, inverseRealFftInPlace, OverlapAddInverse, padSignal, periodicHann, Spectrogram, stft, StemFftSize, StemHop } from './dsp';
 
 export const StemNames = ['drums', 'bass', 'other', 'vocals'] as const;
@@ -75,6 +76,11 @@ export const StemModels: Record<StemModelId, StemModelInfo> = {
     },
 };
 
+/** a URL under a model's pinned remote base: the only ones whose files are kept in the cache */
+export function isPinnedStemModelUrl(url: string) {
+    return Object.values(StemModels).some(m => url.startsWith(m.remoteBaseUrl));
+}
+
 export type StemRunResult = {
     energies: StemEnergies,
     /** window-local sample position of each frame's centre */
@@ -101,7 +107,7 @@ export type StemRunnerContext = {
     ort: typeof Ort,
     baseUrl: string,
     /** a weight file's bytes (the worker's: through the Cache Storage) */
-    loadBytes: (url: string) => Promise<Uint8Array>,
+    loadBytes: (url: string, fresh?: boolean) => Promise<StemModelBytes>,
     executionProvider: 'webgpu' | 'wasm',
     /** awaited between the GPU submissions of one run, so the renderer sharing the GPU keeps its frames */
     yieldToRenderer: () => Promise<void>,
@@ -110,6 +116,25 @@ export type StemRunnerContext = {
 function emptyEnergies(frames: number): StemEnergies {
     return { drums: new Float32Array(frames), bass: new Float32Array(frames), other: new Float32Array(frames), vocals: new Float32Array(frames) };
 }
+
+/**
+ * `make` from the file's bytes. Bytes from the cache that fail are fetched again once (a bad entry is no dead end);
+ * a failure of fresh or uncached bytes is the runtime's, and is thrown as it is
+ */
+async function fromFile<T>(ctx: StemRunnerContext, url: string, make: (bytes: Uint8Array) => Promise<T>): Promise<T> {
+    const { bytes, cached } = await ctx.loadBytes(url);
+    try {
+        return await make(bytes);
+    } catch (e) {
+        if (!cached) throw e;
+        let again: StemModelBytes;
+        try { again = await ctx.loadBytes(url, true); } catch (_) { throw e; }
+        return make(again.bytes);
+    }
+}
+
+const createSession = (ctx: StemRunnerContext, url: string, options: Ort.InferenceSession.SessionOptions) =>
+    fromFile(ctx, url, bytes => ctx.ort.InferenceSession.create(bytes, options));
 
 function sessionOptions(ctx: StemRunnerContext, extra: object = {}): Ort.InferenceSession.SessionOptions {
     if (ctx.executionProvider === 'webgpu') {
@@ -170,7 +195,7 @@ async function createSpleeter(ctx: StemRunnerContext): Promise<StemRunner> {
     const { ort } = ctx;
     const sessions: Ort.InferenceSession[] = [];
     for (const stem of StemNames) {
-        sessions.push(await ort.InferenceSession.create(await ctx.loadBytes(`${ctx.baseUrl}${stem}.fp16.onnx`), sessionOptions(ctx)));
+        sessions.push(await createSession(ctx, `${ctx.baseUrl}${stem}.fp16.onnx`, sessionOptions(ctx)));
     }
     const { T, B } = SpleeterLayout;
     let inv: OverlapAddInverse | undefined;
@@ -359,14 +384,14 @@ export const DemucsYieldEveryPieces = 3;
  */
 async function createHTDemucs(ctx: StemRunnerContext): Promise<StemRunner> {
     const { ort } = ctx;
-    const manifest = JSON.parse(new TextDecoder().decode(await ctx.loadBytes(`${ctx.baseUrl}htdemucs_split_manifest.json`))) as DemucsManifest;
+    const manifest = await fromFile(ctx, `${ctx.baseUrl}htdemucs_split_manifest.json`, async bytes => JSON.parse(new TextDecoder().decode(bytes)) as DemucsManifest);
     const gpu = ctx.executionProvider === 'webgpu';
     const sessions: Ort.InferenceSession[] = [];
     for (let i = 0; i < manifest.pieces.length; i++) {
         // the input normalization is fp16-fragile on WebGPU (NaN): pinned to the CPU
         const options = sessionOptions(ctx, gpu && i === 0 ? { forceCpuNodeNames: DemucsCpuNodes } : {});
         if (gpu) options.preferredOutputLocation = 'gpu-buffer';
-        sessions.push(await ort.InferenceSession.create(await ctx.loadBytes(`${ctx.baseUrl}${manifest.pieces[i].file}`), options));
+        sessions.push(await createSession(ctx, `${ctx.baseUrl}${manifest.pieces[i].file}`, options));
     }
     const freqName = manifest.outputs?.freq ?? 'x';
     const timeName = manifest.outputs?.time ?? 'xt';
@@ -460,7 +485,7 @@ export function scnetStemAudio(y: Float32Array, stem: number, from: number, inv:
 /** SCNet: complex spectrogram [1, 4, 2049, 476] of an 11 s segment in (no window), each stem's [L, R] x [re, im] out */
 async function createSCNet(ctx: StemRunnerContext): Promise<StemRunner> {
     const { ort } = ctx;
-    const session = await ort.InferenceSession.create(await ctx.loadBytes(`${ctx.baseUrl}scnet.int8.onnx`), sessionOptions(ctx));
+    const session = await createSession(ctx, `${ctx.baseUrl}scnet.int8.onnx`, sessionOptions(ctx));
     const { L, F, B, frames } = ScnetLayout;
     const inv = new OverlapAddInverse(StemFftSize, L);
     const audio: Record<StemName, Float32Array> = { drums: new Float32Array(L), bass: new Float32Array(L), other: new Float32Array(L), vocals: new Float32Array(L) };

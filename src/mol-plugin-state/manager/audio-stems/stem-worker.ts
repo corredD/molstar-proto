@@ -9,7 +9,7 @@
 
 import * as ort from 'onnxruntime-web/webgpu';
 import { loadModelBytes } from './stem-model-cache';
-import { createWarmStemRunner } from './stem-models';
+import { createWarmStemRunner, isPinnedStemModelUrl } from './stem-models';
 import { StemWorkerCore } from './stem-worker-core';
 import type { StemWorkerRequest, StemWorkerResponse } from './stem-worker-protocol';
 
@@ -30,11 +30,11 @@ async function yieldToRenderer() {
     await sleep(12);
 }
 
-const loadBytes = (url: string) => loadModelBytes(url, {
+const loadBytes = (url: string, fresh?: boolean) => loadModelBytes(url, {
     caches: (self as unknown as { caches?: CacheStorage }).caches,
-    fetch: u => fetch(u),
-    shouldCache: u => new URL(u, self.location.href).origin !== self.location.origin,
-});
+    fetch: (u, reload) => fetch(u, reload ? { cache: 'reload' } : undefined),
+    shouldCache: isPinnedStemModelUrl,
+}, fresh);
 
 const core = new StemWorkerCore({
     post: (message, transfer) => scope.postMessage(message, transfer),
