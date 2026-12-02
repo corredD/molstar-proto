@@ -320,9 +320,11 @@ Each its own commit, no app hunks; see [progress/2026-12-01-attract.md](../progr
 Each its own commit, no app hunks; see [progress/2026-12-01-alphabet-name.md](../progress/2026-12-01-alphabet-name.md).
 
 - **`mol-gl/renderable.ts`, `mol-gl/scene.ts`, `mol-canvas3d/canvas3d.ts`**: `RenderableState.excludeFromBounds`
-  (optional): the scene's two bounding spheres and the camera's automatic reset (`shouldResetCamera`) skip such a render
-  object, so an overlay (the model's name) moves neither the camera reset nor the loop's scene sphere. Test:
-  `mol-gl/_spec/scene-bounds.spec.ts`. *needs work* (an upstream would want it on the representation state).
+  (optional): the visible scene's bounding sphere (what a camera reset frames, the loop's scene sphere) and the camera's
+  automatic reset skip such a render object, so an overlay (the model's name) moves neither; the whole scene's sphere
+  keeps it, so the camera's radiusMax (near and far) holds it. The auto reset's test on the renderables is the exported
+  `renderablesNeedCameraReset`. Tests: `mol-gl/_spec/scene-bounds.spec.ts`, `mol-canvas3d/_spec/camera-auto-reset.spec.ts`.
+  *needs work* (an upstream would want it on the representation state).
 - **`mol-geo/geometry/animation.ts`, `mol-gl/renderable/schema.ts`, `shader/chunks/common-animation.glsl.ts`**:
   per-object `uFlyFrom`, `uFlyTo` (vec4: offset from the rest pose, departure on `uTime`), `uFlyLeg` (0: off, the
   default); `applyFly`, last in `applyTransformAnimation`: a flight to and from the rest pose, a closed form of the

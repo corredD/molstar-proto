@@ -246,4 +246,5 @@ edit the code while testing (each rebuild reloads).
     instances should burst; if other chains move with it, the material-uniform leak (§8) is real.
 12. The name: load `2tbv`; TBSV flies in letter by letter right of the capsid, holds about 8 s (4 bars at 120 bpm), and
     flies out to the top. Drop a file: its name (title or file name) does the same. Load during the flight: the old
-    name is gone at once. Clear scene during the hold: the name goes too. The camera never jumps for the letters.
+    name is gone at once. Clear scene during the hold: the name goes too. Beside a capsid the camera never moves for the letters; drop a
+    single-protein file (`examples/1crn.cif`): the camera frames the protein and its name once, no letter cut.
