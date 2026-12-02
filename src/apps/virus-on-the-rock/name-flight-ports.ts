@@ -7,6 +7,7 @@
  * the state tree, and out of the scene's bounds.
  */
 
+import { skip, take } from 'rxjs';
 import type { AnimationData } from '../../mol-geo/geometry/animation';
 import { CIF } from '../../mol-io/reader/cif';
 import { Vec3 } from '../../mol-math/linear-algebra/3d/vec3';
@@ -130,6 +131,13 @@ export function createNameFlightPorts(plugin: PluginContext, frameRadius: (r: nu
             return letterSet;
         },
         requestDraw: () => plugin.canvas3d?.requestDraw(),
+        nextDraw: () => new Promise<void>(resolve => {
+            const canvas3d = plugin.canvas3d;
+            if (!canvas3d) return resolve();
+            // didDraw is a BehaviorSubject: skip the value it holds, take the next draw
+            canvas3d.didDraw.pipe(skip(1), take(1)).subscribe(() => resolve());
+            canvas3d.requestDraw();
+        }),
     };
 }
 

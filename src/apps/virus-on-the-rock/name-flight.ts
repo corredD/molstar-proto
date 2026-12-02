@@ -126,6 +126,8 @@ export interface NameFlightPorts {
     /** draws the letters at their rest poses, each waiting at its start (`from`, never leaving) until `fly` */
     show(letters: ReadonlyArray<PlannedLetter>): Promise<NameLetters>,
     requestDraw(): void,
+    /** resolves after the next draw (asks for one) */
+    nextDraw(): Promise<void>,
 }
 
 /**
@@ -168,6 +170,9 @@ export class NameFlight {
         const keys = nameGlyphKeys(name);
         if (keys.length === 0) return;
         const sizes = await this.ports.glyphSizes();
+        if (token !== this.token) return;
+        // the scene's sphere is read again at a draw (the load's camera reset reads it): after a replace it is stale until then
+        await this.ports.nextDraw();
         if (token !== this.token) return;
         const stage = this.ports.stage();
         const plan = stage && planName(keys.filter(k => k === ' ' || sizes.has(k)), k => sizes.get(k)!, stage, this.ports.barSeconds());

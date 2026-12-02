@@ -5,6 +5,7 @@
  */
 
 import * as fs from 'fs';
+import { BehaviorSubject } from 'rxjs';
 import * as path from 'path';
 import type { AnimationData } from '../../../mol-geo/geometry/animation';
 import { getAnimationParam } from '../../../mol-geo/geometry/animation';
@@ -33,13 +34,15 @@ function makePlugin(added: Representation.Any[], removed: Representation.Any[]) 
             return (target as any)[key];
         },
     });
+    const didDraw = new BehaviorSubject(0);
     const canvas3d = strict('canvas3d', {
         webgl: undefined,
         boundingSphereVisible: Sphere3D.create(Vec3.create(0, 0, 0), 200),
         camera: { state: { position: Vec3.create(0, 0, 1000), target: Vec3.create(0, 0, 0), up: Vec3.create(0, 1, 0) }, viewport: { width: 1600, height: 800 } },
         add: (r: Representation.Any) => { added.push(r); },
         remove: (r: Representation.Any) => { removed.push(r); },
-        requestDraw: () => { },
+        didDraw,
+        requestDraw: () => { setTimeout(() => didDraw.next(didDraw.value + 16), 0); },
     });
     return strict('plugin', {
         canvas3d,

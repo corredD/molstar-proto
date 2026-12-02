@@ -133,6 +133,7 @@ function makePorts(over: Partial<NameFlightPorts> = {}) {
             return handle;
         },
         requestDraw: () => { draws++; },
+        nextDraw: async () => { },
         ...over,
     };
     return { ports, shown, draws: () => draws };
@@ -211,6 +212,23 @@ describe('NameFlight', () => {
         await flight.show('CC', c);
         expect(shown.length).toBe(1);
         expect(flight.isShown).toBe(false);
+    });
+
+    it('reads the scene after a draw: the one where the load\'s camera reset reads the new scene\'s sphere', async () => {
+        const log: string[] = [];
+        let drawn!: () => void;
+        const draw = new Promise<void>(r => { drawn = r; });
+        const { ports } = makePorts({
+            nextDraw: () => { log.push('wait'); return draw.then(() => { log.push('drawn'); }); },
+            stage: () => { log.push('stage'); return stage(); },
+        });
+        const flight = new NameFlight(ports);
+        const p = flight.show('AB');
+        await new Promise(r => setTimeout(r, 0));
+        expect(log).toEqual(['wait']);
+        drawn();
+        await p;
+        expect(log).toEqual(['wait', 'drawn', 'stage']);
     });
 
     it('a new load in flight cancels the old name: only the second one stays', async () => {
