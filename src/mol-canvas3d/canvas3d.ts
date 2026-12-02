@@ -36,6 +36,7 @@ import { MultiSampleHelper, MultiSampleParams, MultiSamplePass } from './passes/
 import { AsyncPickData, DefaultPickOptions, PickData } from './passes/pick';
 import { PickHelper } from './helper/pick-helper';
 import { ImagePass, ImageProps } from './passes/image';
+import type { GraphicsRenderable } from '../mol-gl/renderable';
 import { Sphere3D } from '../mol-math/geometry';
 import { addConsoleStatsProvider, isDebugMode, isTimingMode, removeConsoleStatsProvider } from '../mol-util/debug';
 import { CameraHelperParams } from './helper/camera-helper';
@@ -329,6 +330,30 @@ namespace Canvas3DContext {
     }
 }
 
+/**
+ * Whether the camera must reset after a commit (`shouldResetCamera`'s test on the renderables): one that moved outside
+ * the visible scene's old sphere, or none overlapping the camera's sphere. A render object excluded from bounds (an
+ * overlay) counts for neither
+ */
+export function renderablesNeedCameraReset(renderables: ReadonlyArray<Pick<GraphicsRenderable, 'state' | 'values'>>, cameraSphere: Sphere3D, oldBoundingSphereVisible: Sphere3D, radiusMax: number): boolean {
+    let cameraSphereOverlapsNone = true, isEmpty = true;
+    // check if any renderable has moved outside of the old bounding sphere
+    // and if no renderable is overlapping with the camera sphere
+    for (const r of renderables) {
+        if (!r.state.visible || r.state.excludeFromBounds) continue;
+
+        const b = r.values.boundingSphere.ref.value;
+        if (!b.radius) continue;
+
+        isEmpty = false;
+        const cameraDist = Vec3.distance(cameraSphere.center, b.center);
+        if ((cameraDist > cameraSphere.radius || cameraDist > b.radius || b.radius > radiusMax) && !Sphere3D.includes(oldBoundingSphereVisible, b)) return true;
+        if (Sphere3D.overlaps(cameraSphere, b)) cameraSphereOverlapsNone = false;
+    }
+
+    return cameraSphereOverlapsNone || (!isEmpty && cameraSphere.radius <= 0.1);
+}
+
 export { Canvas3D };
 
 export interface Canvas3DCameraResetOptions {
@@ -394,6 +419,8 @@ interface Canvas3D {
     readonly camera: Camera
     readonly boundingSphere: Readonly<Sphere3D>
     readonly boundingSphereVisible: Readonly<Sphere3D>
+    /** the shaders' clock (uTime) at the last tick, in seconds */
+    readonly time: number
     setProps(props: PartialCanvas3DProps | ((old: Canvas3DProps) => Partial<Canvas3DProps> | void), doNotRequestDraw?: boolean /* = false */): void
     setAttribs(attribs: PartialCanvas3DAttribs): void
     getImagePass(props: Partial<ImageProps>): ImagePass
@@ -949,24 +976,8 @@ namespace Canvas3D {
 
             if (camera.transition.inTransition || nextCameraResetOptions.snapshot) return false;
 
-            let cameraSphereOverlapsNone = true, isEmpty = true;
             Sphere3D.set(cameraSphere, camera.state.target, camera.state.radius);
-
-            // check if any renderable has moved outside of the old bounding sphere
-            // and if no renderable is overlapping with the camera sphere
-            for (const r of scene.renderables) {
-                if (!r.state.visible) continue;
-
-                const b = r.values.boundingSphere.ref.value;
-                if (!b.radius) continue;
-
-                isEmpty = false;
-                const cameraDist = Vec3.distance(cameraSphere.center, b.center);
-                if ((cameraDist > cameraSphere.radius || cameraDist > b.radius || b.radius > camera.state.radiusMax) && !Sphere3D.includes(oldBoundingSphereVisible, b)) return true;
-                if (Sphere3D.overlaps(cameraSphere, b)) cameraSphereOverlapsNone = false;
-            }
-
-            return cameraSphereOverlapsNone || (!isEmpty && cameraSphere.radius <= 0.1);
+            return renderablesNeedCameraReset(scene.renderables, cameraSphere, oldBoundingSphereVisible, camera.state.radiusMax);
         }
 
         const sceneCommitTimeoutMs = 250;
@@ -1290,6 +1301,7 @@ namespace Canvas3D {
             tick,
             animate,
             resetTime,
+            get time() { return (currentTime - startTime) / 1000; },
             setAudioFrame: frame => {
                 lastAudioFrame = frame;
                 renderer.setAudioFrame(frame);

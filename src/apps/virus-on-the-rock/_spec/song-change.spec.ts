@@ -6,7 +6,7 @@
 
 import { getDefaultAudioRoutes } from '../../../mol-plugin-state/manager/audio-routing';
 import { runAudioPipeline, songMix } from '../../../mol-plugin-state/manager/_spec/audio-pipeline-helper';
-import { balanceShift, feedSongDetector, SongChangeDetector, SongChangeParams, SongChangeReason } from '../song-change';
+import { balanceShift, feedSongDetector, IcyTitleReader, SongChangeDetector, SongChangeParams, SongChangeReason } from '../song-change';
 
 const FrameMs = 33;
 
@@ -74,5 +74,68 @@ describe('song change fed from the audio status (the app\'s feed)', () => {
 
     it('latency 0: a 2 s pause is not a gap either (unchanged)', () => {
         expect(resumeRun(0)).toEqual([]);
+    });
+});
+
+/** an ICY stream body: `metaint` bytes of audio, then each title as a metadata block */
+function icyBody(metaint: number, titles: string[]) {
+    const chunks: number[] = [];
+    for (const t of titles) {
+        for (let i = 0; i < metaint; i++) chunks.push(0);
+        const text = Array.from(new TextEncoder().encode(`StreamTitle='${t}';`));
+        const blocks = Math.ceil(text.length / 16);
+        chunks.push(blocks, ...text, ...new Array(blocks * 16 - text.length).fill(0));
+    }
+    return new Uint8Array(chunks);
+}
+
+describe('stream titles (Ludo, 2026-12-01: the new model came 25 s early)', () => {
+    const realFetch = global.fetch;
+    afterEach(() => {
+        global.fetch = realFetch;
+        jest.useRealTimers();
+    });
+    function serve(titles: string[]) {
+        global.fetch = (async () => new Response(icyBody(8, titles), { headers: { 'icy-metaint': '8' } })) as typeof fetch;
+    }
+    async function flush() {
+        for (let i = 0; i < 20; i++) await Promise.resolve();
+    }
+
+    it('a new title is reported when it is heard, the audio delay after the stream sends it', async () => {
+        jest.useFakeTimers();
+        serve(['A', 'B']);
+        const reader = new IcyTitleReader();
+        const heard: string[] = [];
+        expect(await reader.start('http://radio', t => heard.push(t), () => 25000)).toBe(true);
+        await flush();
+        jest.advanceTimersByTime(24900);
+        expect(heard).toEqual([]);
+        jest.advanceTimersByTime(200);
+        expect(heard).toEqual(['B']);
+        reader.stop();
+    });
+
+    it('a title still waiting to be heard is dropped on stop', async () => {
+        jest.useFakeTimers();
+        serve(['A', 'B']);
+        const reader = new IcyTitleReader();
+        const heard: string[] = [];
+        await reader.start('http://radio', t => heard.push(t), () => 25000);
+        await flush();
+        reader.stop();
+        jest.advanceTimersByTime(30000);
+        expect(heard).toEqual([]);
+    });
+
+    it('no delay: the title is reported at once', async () => {
+        serve(['A', 'B']);
+        const reader = new IcyTitleReader();
+        const heard: string[] = [];
+        await reader.start('http://radio', t => heard.push(t), () => 0);
+        await flush();
+        await new Promise(r => setTimeout(r, 0));
+        expect(heard).toEqual(['B']);
+        reader.stop();
     });
 });

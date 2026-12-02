@@ -12,6 +12,7 @@ function makePorts(log: string[], over: Partial<ClearScenePorts> = {}): ClearSce
     return {
         stopRandomPerSong: async () => { log.push('random-off'); },
         cancelSync: () => { log.push('cancel-sync'); },
+        clearName: () => { log.push('name'); },
         deleteAllData: async () => { log.push('delete'); },
         restoreMode: () => { log.push('restore-mode'); },
         sync: async () => { log.push('sync'); },
@@ -21,10 +22,10 @@ function makePorts(log: string[], over: Partial<ClearScenePorts> = {}): ClearSce
 }
 
 describe('clearScene', () => {
-    it('turns Random off first, deletes the data in one call, then restores the mode, syncs and frames', async () => {
+    it('turns Random off first, removes the name, deletes the data in one call, then restores the mode, syncs and frames', async () => {
         const log: string[] = [];
         await clearScene(makePorts(log));
-        expect(log).toEqual(['random-off', 'cancel-sync', 'delete', 'restore-mode', 'sync', 'camera']);
+        expect(log).toEqual(['random-off', 'cancel-sync', 'name', 'delete', 'restore-mode', 'sync', 'camera']);
     });
 
     it('waits for Random to stop before it deletes', async () => {

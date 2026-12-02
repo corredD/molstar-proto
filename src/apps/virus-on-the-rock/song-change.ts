@@ -137,13 +137,23 @@ function median(values: number[]) {
 
 /**
  * Reads a stream's titles (ICY metadata) on a connection of its own, for as long as it runs. Resolves false at once
- * where the server does not let the page read them (CORS), so the caller can fall back on the estimate
+ * where the server does not let the page read them (CORS), so the caller can fall back on the estimate.
+ * The connection is live, ahead of what is heard by the audio delay (up to 25 s with a stem model): each new title is
+ * reported `heardDelayMs()` after it arrives, when its song is heard
  */
 export class IcyTitleReader {
     private controller?: AbortController;
+    private readonly pending = new Set<ReturnType<typeof setTimeout>>();
 
-    async start(url: string, onTitle: (title: string) => void): Promise<boolean> {
+    async start(url: string, onTitle: (title: string) => void, heardDelayMs: () => number): Promise<boolean> {
         this.stop();
+        const whenHeard = (title: string) => {
+            const timer = setTimeout(() => {
+                this.pending.delete(timer);
+                onTitle(title);
+            }, Math.max(0, heardDelayMs()));
+            this.pending.add(timer);
+        };
         const controller = this.controller = new AbortController();
         let res: Response;
         try {
@@ -156,7 +166,7 @@ export class IcyTitleReader {
             controller.abort();
             return false;
         }
-        void this.read(res.body.getReader(), metaint, onTitle, controller);
+        void this.read(res.body.getReader(), metaint, whenHeard, controller);
         return true;
     }
 
@@ -209,5 +219,8 @@ export class IcyTitleReader {
     stop() {
         this.controller?.abort();
         this.controller = undefined;
+        // a title not yet heard belongs to the stopped stream
+        for (const timer of this.pending) clearTimeout(timer);
+        this.pending.clear();
     }
 }

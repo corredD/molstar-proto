@@ -78,6 +78,9 @@ uniform vec3 uOrderUp;
 uniform vec4 uOrderLayout;
 uniform vec4 uOrderPivot;
 uniform float uAttractBase;
+uniform vec4 uFlyFrom;
+uniform vec4 uFlyTo;
+uniform float uFlyLeg;
 uniform vec2 uAttractDim;
 uniform sampler2D tAttractState;
 uniform int uAudioScopeCount;
@@ -514,7 +517,17 @@ mat4 applyLoop(mat4 transform, mat4 home, float instanceIndex) {
     return transform;
 }
 
+// a flight to the rest pose and away from it, a closed form of the time: at uFlyFrom.xyz from it until uFlyFrom.w, home
+// a leg later, away again from uFlyTo.w, at uFlyTo.xyz from it a leg after that
+mat4 applyFly(mat4 transform) {
+    if (uFlyLeg <= 0.0) return transform;
+    float arrive = smoothstep(0.0, 1.0, (uTime - uFlyFrom.w) / uFlyLeg);
+    float leave = smoothstep(0.0, 1.0, (uTime - uFlyTo.w) / uFlyLeg);
+    transform[3].xyz += uFlyFrom.xyz * (1.0 - arrive) + uFlyTo.xyz * leave;
+    return transform;
+}
+
 mat4 applyTransformAnimation(mat4 transform, float instanceIndex, float uObjectId) {
-    return applyLoop(applyObjectTransform(applyTumble(transform, instanceIndex, uObjectId), instanceIndex, uObjectId), transform, instanceIndex);
+    return applyFly(applyLoop(applyObjectTransform(applyTumble(transform, instanceIndex, uObjectId), instanceIndex, uObjectId), transform, instanceIndex));
 }
 `;
