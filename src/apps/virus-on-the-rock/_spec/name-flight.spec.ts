@@ -9,7 +9,7 @@ import { Vec3 } from '../../../mol-math/linear-algebra/3d/vec3';
 import { Vec4 } from '../../../mol-math/linear-algebra/3d/vec4';
 import { common_animation } from '../../../mol-gl/shader/chunks/common-animation.glsl';
 import { nameGlyphKeys, type AlphabetFile } from '../alphabet';
-import { barSeconds, fileStem, NameFlight, NameHoldBars, NameNotYet, NameRepeatSeconds, NameTopEdge, pickModelName, planName, type NameFlightPorts, type NameLetters, type NameStage, type PlannedLetter } from '../name-flight';
+import { barSeconds, fileStem, GreetingEverySeconds, GreetingText, NameFlight, NameHoldBars, NameNotYet, NameRepeatSeconds, NameTopEdge, pickModelName, planName, type NameFlightPorts, type NameLetters, type NameStage, type PlannedLetter } from '../name-flight';
 
 /** the shader's applyFly (common-animation.glsl.ts) in TypeScript: the offset from the rest pose at the time t */
 function applyFly(from: Vec4, to: Vec4, leg: number, t: number): Vec3 {
@@ -161,7 +161,7 @@ function makePorts(over: Partial<NameFlightPorts> = {}) {
     const shown: Shown[] = [];
     let draws = 0;
     const ports: NameFlightPorts = {
-        glyphSizes: async () => new Map('ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('').map(k => [k, size()])),
+        glyphSizes: async () => new Map([...'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split(''), 'D6', 'D9'].map(k => [k, size()])),
         stage: () => stage(),
         barSeconds: () => 2,
         show: async letters => {
@@ -173,6 +173,7 @@ function makePorts(over: Partial<NameFlightPorts> = {}) {
             };
             return handle;
         },
+        random: () => 0.5,
         requestDraw: () => { draws++; },
         nextDraw: async () => { },
         frame: () => { },
@@ -240,6 +241,33 @@ describe('NameFlight', () => {
         flight.update(71 + NameRepeatSeconds + 1);
         await new Promise(r => setTimeout(r, 0));
         expect(shown.length).toBe(2);
+    });
+
+    it('greets once an hour at a random moment: AUTINLAB, SCRIPPS, 2026 BY LUDO on three lines, then the model\'s name again (Ludo, 2026-12-01)', async () => {
+        const { ports, shown } = makePorts({ stage: () => stage({ frame: 2000 }) });
+        const flight = new NameFlight(ports);
+        await flight.show('AB');
+        const tick = async (t: number) => { flight.update(t); await new Promise(r => setTimeout(r, 0)); };
+        await tick(10);
+        // random 0.5: half an hour into the first hour
+        for (let t = 10.5; t < 10 + 0.5 * GreetingEverySeconds; t += 30) await tick(t);
+        expect(shown.every(x => x.letters.map(l => l.key).join('') !== 'AUTINLABSCRIPPSZOD6BYLUDO')).toBe(true);
+        // it waits for the name in flight (the minute's), if any, to fly out
+        for (let t = 10 + 0.5 * GreetingEverySeconds; t < 10 + 0.5 * GreetingEverySeconds + 20; t += 0.5) {
+            await tick(t);
+            if (shown[shown.length - 1].letters.length > 2) break;
+        }
+        const greeting = shown[shown.length - 1];
+        expect(greeting.letters.map(l => l.key).join('')).toBe('AUTINLABSCRIPPSZOZD6BYLUDO');
+        expect(new Set(greeting.letters.map(l => l.pose[13])).size).toBe(3);
+        // the model's name comes back after it, the greeting not again within the hour
+        const n = shown.length;
+        for (let t = 10 + 0.5 * GreetingEverySeconds + 1; t < 10 + 1.4 * GreetingEverySeconds; t += 1) flight.update(t);
+        await new Promise(r => setTimeout(r, 0));
+        const after = shown.slice(n).map(x => x.letters.map(l => l.key).join(''));
+        expect(after.length).toBeGreaterThan(0);
+        expect(after.every(k => k === 'AB')).toBe(true);
+        expect(GreetingText.split('\n').length).toBe(3);
     });
 
     it('keeps its progress when the shaders\' clock jumps ahead (a synchronous tick) or back to 0 (a restarted loop)', async () => {

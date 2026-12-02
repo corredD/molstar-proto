@@ -23,7 +23,8 @@ const OneLetter = {
     LEU: 'L', LYS: 'K', MET: 'M', MSE: 'M', PHE: 'F', PRO: 'P', SER: 'S', THR: 'T', TRP: 'W', TYR: 'Y', VAL: 'V',
 };
 const Credit = 'Letters from the protein alphabet of Mark Howarth (howarthgroup.org/alphabet; Nat Struct Mol Biol 2015): '
-    + '"Please use these files freely for any non-commercial purposes". Backbone only, in his PyMOL views.';
+    + '"Please use these files freely for any non-commercial purposes". Backbone only, in his PyMOL views. '
+    + 'Digits D6 and D9: PDB 7phy chain A, in the views a search of 5,000 PDB chains found for them (Ludo, 2026-12-01).';
 
 function varint(out, v) {
     let z = v < 0 ? -2 * v - 1 : 2 * v;
@@ -85,8 +86,9 @@ function encodeLetter(src) {
 const [dir, out = 'src/apps/virus-on-the-rock/alphabet/protein-alphabet.json'] = process.argv.slice(2);
 if (!dir) throw new Error('usage: encode-alphabet.mjs <letters dir> [out.json]');
 const letters = {};
-for (const file of fs.readdirSync(dir).filter(f => /^[A-Z]\.json$/.test(f)).sort()) {
-    letters[file[0]] = encodeLetter(JSON.parse(fs.readFileSync(path.join(dir, file), 'utf8')));
+// the letters A-Z, and digits as D0-D9
+for (const file of fs.readdirSync(dir).filter(f => /^([A-Z]|D[0-9])\.json$/.test(f)).sort()) {
+    letters[file.replace(/\.json$/, '')] = encodeLetter(JSON.parse(fs.readFileSync(path.join(dir, file), 'utf8')));
 }
 fs.writeFileSync(out, JSON.stringify({ credit: Credit, scale: 1 / Scale, letters }) + '\n');
 const dropped = Object.values(letters).reduce((n, l) => n + l.dropped, 0);

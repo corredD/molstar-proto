@@ -27,8 +27,10 @@ function encode(values: number[]) {
 }
 
 describe('the protein alphabet file', () => {
-    it('has the 26 letters, with the credit', () => {
-        expect(Object.keys(file.letters).sort().join('')).toBe('ABCDEFGHIJKLMNOPQRSTUVWXYZ');
+    it('has the 26 letters and the digits 6 and 9 (7phy), with the credit', () => {
+        expect(Object.keys(file.letters).filter(k => k.length === 1).sort().join('')).toBe('ABCDEFGHIJKLMNOPQRSTUVWXYZ');
+        expect(Object.keys(file.letters).filter(k => k.length > 1).sort()).toEqual(['D6', 'D9']);
+        expect(file.credit).toContain('7phy');
         expect(file.credit).toContain('non-commercial');
         expect(file.credit).toContain('Howarth');
     });

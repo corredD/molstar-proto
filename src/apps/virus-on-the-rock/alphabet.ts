@@ -41,7 +41,7 @@ export const GlyphBackbone = ['N', 'CA', 'C', 'O'] as const;
  * A digit is drawn with the glyph of a letter, until the alphabet has digits of its own: 0 is O (2wcd) and 2 is Z (4bta)
  * for now; a digit not here is skipped. The one table to change
  */
-export const DigitGlyphs: Readonly<Record<string, string>> = { '0': 'O', '2': 'Z' };
+export const DigitGlyphs: Readonly<Record<string, string>> = { '0': 'O', '2': 'Z', '6': 'D6', '9': 'D9' };
 
 /** between two letters, between two words, between two lines (A), as tools/compose.py */
 export const GlyphGap = 12;
@@ -119,16 +119,23 @@ export function glyphMmcif(glyph: Glyph): string {
 }
 
 /**
- * The glyphs of `name`, ' ' between words: letters as capitals, digits by `DigitGlyphs`, blanks and - _ . / as a word
- * space, anything else (a glyph the alphabet does not have) skipped; at most `MaxNameGlyphs` glyphs
+ * The glyphs of `name`, ' ' between words and '\n' at a line break: letters as capitals, digits by `DigitGlyphs`, blanks
+ * and - _ . / as a word space, anything else (a glyph the alphabet does not have) skipped; at most `maxGlyphs` glyphs
  */
-export function nameGlyphKeys(name: string): string[] {
+export function nameGlyphKeys(name: string, maxGlyphs = MaxNameGlyphs): string[] {
     const keys: string[] = [];
     let glyphs = 0;
+    const trim = () => { while (keys.length > 0 && (keys[keys.length - 1] === ' ' || keys[keys.length - 1] === '\n')) keys.pop(); };
     for (const ch of name.toUpperCase()) {
-        if (glyphs >= MaxNameGlyphs) break;
+        if (glyphs >= maxGlyphs) break;
+        if (ch === '\n') {
+            // a line break: the next word starts a line
+            trim();
+            if (keys.length > 0) keys.push('\n');
+            continue;
+        }
         if (/[\s\-_./]/.test(ch)) {
-            if (keys.length > 0 && keys[keys.length - 1] !== ' ') keys.push(' ');
+            if (keys.length > 0 && keys[keys.length - 1] !== ' ' && keys[keys.length - 1] !== '\n') keys.push(' ');
             continue;
         }
         const key = ch >= 'A' && ch <= 'Z' ? ch : DigitGlyphs[ch];
@@ -136,7 +143,7 @@ export function nameGlyphKeys(name: string): string[] {
         keys.push(key);
         glyphs++;
     }
-    while (keys[keys.length - 1] === ' ') keys.pop();
+    trim();
     return keys;
 }
 
@@ -148,13 +155,15 @@ export type PlacedGlyph = { key: string, x: number, y: number };
 
 /**
  * The name in lines no wider than `maxWidth` (a word that is wider alone is cut between letters; a letter is never
- * scaled): words fill a line, the lines are centred, from the top down. Returns the block's size
+ * scaled), a '\n' key ending a line: words fill a line, the lines are centred, from the top down. Returns the block's size
  */
 export function layoutName(keys: ReadonlyArray<string>, size: (key: string) => GlyphSize, maxWidth: number): { glyphs: PlacedGlyph[], width: number, height: number } {
     // the words, then the lines: each line a list of words, each word a list of keys
     const words: string[][] = [];
     for (const k of keys) {
         if (k === ' ') words.push([]);
+        // a line break is a word of its own: it ends the line
+        else if (k === '\n') words.push(['\n'], []);
         else if (words.length === 0) words.push([k]);
         else words[words.length - 1].push(k);
     }
@@ -162,6 +171,11 @@ export function layoutName(keys: ReadonlyArray<string>, size: (key: string) => G
     const lines: string[][][] = [];
     let line: string[][] = [], lineWidth = 0;
     const pushWord = (w: string[]) => {
+        if (w[0] === '\n') {
+            if (line.length > 0) lines.push(line);
+            line = []; lineWidth = 0;
+            return;
+        }
         const ww = wordWidth(w);
         const add = line.length > 0 ? WordSpace + ww : ww;
         if (line.length > 0 && lineWidth + add > maxWidth) {

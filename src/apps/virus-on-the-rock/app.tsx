@@ -33,7 +33,7 @@ import { StructureElement, StructureProperties } from '../../mol-model/structure
 import { Color } from '../../mol-util/color';
 import { Viewer } from '../viewer/app';
 import { areAnimationPropsEqual, type AnimationProps, type ObjectTransformModeName, type TumbleAxisName } from '../../mol-geo/geometry/animation';
-import { PdbVirusNames, RandomStructurePdbIds } from './random-structures';
+import { CapsidNames, RandomStructurePdbIds } from './random-structures';
 import { fileStem, NameFlight, pickModelName } from './name-flight';
 import { createNameFlightPorts } from './name-flight-ports';
 import { MmcifFormat } from '../../mol-model-formats/structure/mmcif';
@@ -1028,7 +1028,7 @@ export class VirusOnTheRockApp {
         await this.syncSelectedStructure();
         await this.applyAudioPreset(this.state.value.activePreset, 'keep');
         await this.resetCamera(replaceCurrent);
-        if (newStructures.length > 0) this.showName(pickModelName(PdbVirusNames[pdbId.toLowerCase()], getStructureTitle(newStructures[0]), pdbId.toUpperCase()), nameTicket);
+        if (newStructures.length > 0) this.showName(pickModelName((CapsidNames as Record<string, string | undefined>)[pdbId.toLowerCase()], getStructureTitle(newStructures[0]), pdbId.toUpperCase()), nameTicket);
     }
 
     async loadStructureFiles(files: File[]) {

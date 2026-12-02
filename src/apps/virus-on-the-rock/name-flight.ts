@@ -25,6 +25,10 @@ export const NameStagger = 0.5;
 export const NameTopEdge = 1.1;
 /** the name comes back this long after its last start, seconds (Ludo, 2026-12-01: every minute) */
 export const NameRepeatSeconds = 60;
+/** once an hour, at a random moment of it, the lab's greeting flies by in the model's name's place (Ludo, 2026-12-01) */
+export const GreetingText = 'AUTINLAB\nSCRIPPS\n2026 BY LUDO';
+export const GreetingEverySeconds = 3600;
+const GreetingMaxGlyphs = 32;
 /** the share of the frame's width a line of the name may take */
 const NameWidthShare = 0.9;
 /** a start the shader never reaches: a letter waits off the frame until its flight is written */
@@ -44,7 +48,7 @@ export function barSeconds(bpm: number): number {
 export function pickModelName(catalog: string | undefined, title: string | undefined, id: string): string {
     if (catalog) return catalog;
     if (title) {
-        const glyphs = nameGlyphKeys(title).filter(k => k !== ' ').length;
+        const glyphs = nameGlyphKeys(title).filter(k => k !== ' ' && k !== '\n').length;
         if (glyphs > 0 && glyphs <= ShortTitleGlyphs) return title;
     }
     return id;
@@ -112,7 +116,7 @@ export function planName(keys: ReadonlyArray<string>, size: (key: string) => Gly
     if (layout.glyphs.length === 0) return;
     let depth = 0, area = 0, widest = 0;
     for (const k of keys) {
-        if (k === ' ') continue;
+        if (k === ' ' || k === '\n') continue;
         const g = size(k);
         depth = Math.max(depth, g.depth ?? 0);
         widest = Math.max(widest, g.width);
@@ -161,6 +165,8 @@ export interface NameLetters {
 }
 
 export interface NameFlightPorts {
+    /** a number in [0, 1): when in the hour the greeting comes */
+    random(): number,
     /** the size of each glyph the alphabet has (loaded once) */
     glyphSizes(): Promise<ReadonlyMap<string, GlyphSize>>,
     /** the scene and the view now; undefined for an empty scene */
@@ -197,6 +203,9 @@ export class NameFlight {
     /** the name that comes back a minute after its last start, and when (on the shaders' clock); cleared by `clear` */
     private repeatName: string | undefined = void 0;
     private repeatAt = Infinity;
+    /** the hour the greeting is in (its start on the shaders' clock), and when in it the greeting comes */
+    private greetHour = NaN;
+    private greetAt = Infinity;
     private readonly from = Vec4();
     private readonly to = Vec4();
 
@@ -218,14 +227,14 @@ export class NameFlight {
     }
 
     /** the name of the model just loaded (`ticket`: its load's, from `beginLoad`), in place of the one in flight */
-    async show(name: string, ticket?: number, options?: { once?: boolean, comeBack?: boolean }) {
+    async show(name: string, ticket?: number, options?: { once?: boolean, comeBack?: boolean, greeting?: boolean }) {
         if (ticket !== void 0 && ticket !== this.token) return;
         const token = ++this.token;
         // a name shown once (a greeting) leaves the model's name to come back after it
         if (!options?.once) this.repeatName = name;
         this.repeatAt = Infinity;
         this.removeLetters();
-        const keys = nameGlyphKeys(name);
+        const keys = nameGlyphKeys(name, options?.greeting ? GreetingMaxGlyphs : void 0);
         if (keys.length === 0) return;
         const sizes = await this.ports.glyphSizes();
         if (token !== this.token) return;
@@ -233,7 +242,7 @@ export class NameFlight {
         await this.ports.nextDraw();
         if (token !== this.token) return;
         const stage = this.ports.stage();
-        const plan = stage && planName(keys.filter(k => k === ' ' || sizes.has(k)), k => sizes.get(k)!, stage, this.ports.barSeconds());
+        const plan = stage && planName(keys.filter(k => k === ' ' || k === '\n' || sizes.has(k)), k => sizes.get(k)!, stage, this.ports.barSeconds());
         if (!plan) return;
         const letters = await this.ports.show(plan.letters, () => token === this.token);
         // another load, or a clear, came while the letters were built
@@ -259,7 +268,18 @@ export class NameFlight {
 
     /** after each draw: `time` is the shaders' clock (uTime, s) */
     update(time: number) {
+        if (Number.isNaN(this.greetHour)) {
+            this.greetHour = time;
+            this.greetAt = time + this.ports.random() * GreetingEverySeconds;
+        }
         if (!this.letters || !this.plan) {
+            if (time >= this.greetAt) {
+                // the greeting of this hour; the next one at a random moment of the next hour
+                while (this.greetHour + GreetingEverySeconds <= time) this.greetHour += GreetingEverySeconds;
+                this.greetAt = this.greetHour + GreetingEverySeconds + this.ports.random() * GreetingEverySeconds;
+                void this.show(GreetingText, void 0, { once: true, greeting: true }).catch(() => { });
+                return;
+            }
             if (this.repeatName !== void 0 && time >= this.repeatAt) {
                 this.repeatAt = Infinity;
                 void this.show(this.repeatName, void 0, { comeBack: true }).catch(() => { });

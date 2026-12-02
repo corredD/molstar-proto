@@ -84,6 +84,7 @@ export function createNameFlightPorts(plugin: PluginContext, frameRadius: (r: nu
             };
             return stage;
         },
+        random: () => Math.random(),
         barSeconds: () => {
             const tempo = plugin.managers.audioReactive.tempoValues;
             return barSeconds(tempo.locked ? tempo.bpm : 0);
