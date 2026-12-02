@@ -8,7 +8,8 @@
  */
 
 import * as ort from 'onnxruntime-web/webgpu';
-import { createWarmStemRunner } from './stem-models';
+import { loadModelBytes } from './stem-model-cache';
+import { createWarmStemRunner, isPinnedStemModelUrl } from './stem-models';
 import { StemWorkerCore } from './stem-worker-core';
 import type { StemWorkerRequest, StemWorkerResponse } from './stem-worker-protocol';
 
@@ -29,6 +30,12 @@ async function yieldToRenderer() {
     await sleep(12);
 }
 
+const loadBytes = (url: string, fresh?: boolean) => loadModelBytes(url, {
+    caches: (self as unknown as { caches?: CacheStorage }).caches,
+    fetch: (u, reload) => fetch(u, reload ? { cache: 'reload' } : undefined),
+    shouldCache: isPinnedStemModelUrl,
+}, fresh);
+
 const core = new StemWorkerCore({
     post: (message, transfer) => scope.postMessage(message, transfer),
     prepare(wasmPath, executionProvider) {
@@ -37,7 +44,7 @@ const core = new StemWorkerCore({
         ort.env.logLevel = 'error';
         return executionProvider === 'webgpu' && !(navigator as { gpu?: unknown }).gpu ? 'wasm' : executionProvider;
     },
-    createRunner: (id, baseUrl, executionProvider) => createWarmStemRunner(id, { ort, baseUrl, executionProvider, yieldToRenderer }),
+    createRunner: (id, baseUrl, executionProvider) => createWarmStemRunner(id, { ort, baseUrl, loadBytes, executionProvider, yieldToRenderer }),
     now: () => performance.now(),
 });
 

@@ -315,6 +315,20 @@ Each its own commit, no app hunks; see [progress/2026-12-01-attract.md](../progr
 - **`mol-gl/renderer.ts`, `mol-canvas3d/canvas3d.ts`, `mol-plugin/animation-loop.ts`**: `setAttractState`, one `AttractSim.update` per render, frame fields `loopRound`, `loopSpeed`, `attractWanted`.
 - **`mol-plugin-state/helpers/audio-reactive-presets.ts`**: Parts attract; Cycle description.
 
+## stem-cache (2026-12-01)
+
+No app hunks; see [progress/2026-12-01-stem-cache.md](../progress/2026-12-01-stem-cache.md). *votr only*.
+
+- **`mol-plugin-state/manager/audio-stems/stem-model-cache.ts`** (new): `loadModelBytes(url, ports, fresh?)` returns `{ bytes, cached }`: a weight
+  file from Cache Storage (`votr-stem-models-v1`, key the full URL) or fetched, stored only when whole (good status, body read to its end);
+  `fresh` skips the cache and fetches past the HTTP cache (`cache: 'reload'`). A cache that cannot open or write costs the cache, not the
+  load. `clearStemModelCache(caches)` deletes it (no caller yet: the control belongs to the card in `app.tsx`).
+- **`stem-models.ts`**: `StemRunnerContext.loadBytes`; the sessions and the HTDemucs manifest load through `fromFile`
+  (`InferenceSession.create(Uint8Array)`), which fetches again once when cached bytes fail. `isPinnedStemModelUrl` (the cache rule: only URLs
+  under a model's `remoteBaseUrl`). The three `remoteBaseUrl`s pinned to a revision SHA (the comment said "pinned", the URLs were `main`).
+- **`stem-worker.ts`**: wires `loadBytes` to the worker's `caches` and `fetch`. Tests: `_spec/stem-model-cache.spec.ts`; `htdemucs-yield.spec.ts`
+  passes `loadBytes` in place of a stubbed `fetch`.
+
 ## alphabet-name (2026-12-01)
 
 Each its own commit, no app hunks; see [progress/2026-12-01-alphabet-name.md](../progress/2026-12-01-alphabet-name.md).
