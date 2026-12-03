@@ -481,6 +481,17 @@ async function main() {
             return;
         }
 
+        // an unreadable file, or one esbuild replaced since the stat, was an unhandled 'error' that ended the server (review S2)
+        // the headers go out once the file is open, so an open that fails is an honest 500 and the server keeps going
+        const send = (status, headers, options) => {
+            const stream = fs.createReadStream(filePath, options);
+            stream.on('open', () => { res.writeHead(status, headers); stream.pipe(res); });
+            stream.on('error', () => {
+                if (!res.headersSent) res.writeHead(500, { 'Content-Type': 'text/plain; charset=utf-8' });
+                res.end();
+            });
+        };
+
         const ext = path.extname(filePath).toLowerCase();
         const contentType = ext === '.html' ? 'text/html; charset=utf-8'
             : ext === '.js' || ext === '.mjs' ? 'text/javascript; charset=utf-8'
@@ -506,20 +517,18 @@ async function main() {
                 res.end();
                 return;
             }
-            res.writeHead(206, {
+            send(206, {
                 'Content-Type': contentType, 'Cache-Control': 'no-store', 'Accept-Ranges': 'bytes',
                 'Content-Range': `bytes ${start}-${end}/${size}`, 'Content-Length': end - start + 1,
-            });
-            fs.createReadStream(filePath, { start, end }).pipe(res);
+            }, { start, end });
             return;
         }
 
-        res.writeHead(200, {
+        send(200, {
             'Content-Type': contentType,
             'Cache-Control': 'no-store',
             'Accept-Ranges': 'bytes',
         });
-        fs.createReadStream(filePath).pipe(res);
     };
     const server = sslEnabled
         ? https.createServer({
