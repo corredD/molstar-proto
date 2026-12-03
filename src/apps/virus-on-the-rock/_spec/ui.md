@@ -91,7 +91,7 @@ are no such controls.
 
 **Representation.** Spacefill / Blob Surface (default).
 
-**Audio Presets.** Drums & Bass Burst (default; the page opens on its motions), Lpump, Viruspump, Heartbeat, Club Pump, Phrase Tour, Parts tower, Soft Focus, Spectral Garden, Steady & Hits, Section Palette, Full
+**Audio Presets.** Drums & Bass Burst, Lpump, Viruspump (default, Ludo 2026-12-03), Heartbeat, Club Pump, Phrase Tour, Parts tower, Soft Focus, Spectral Garden, Steady & Hits, Section Palette, Full
 Spectrum. Replace the routes. The routes the page opens on are the saved routing pump2, not this preset's. Each chip's tooltip says what moves on what. Subtle Drift, Stem Drift, Bass + Spectrum,
 Bass Groove Strong and Ambient Pulse left the chips (lane presets, 2026-11-28: scored, they saturate or go dead on some
 clips; they stay in the shared list). **Mismatch**: Stem Drift's description says it is picked when separation goes on.
@@ -128,7 +128,7 @@ Structure ("ENTRYID | label"), Audio, Playback (Playing / Stopped), Preset, Axis
 
 ## The entry card (top right, Ludo 2026-12-02)
 
-What the entry is and where it comes from, for the structure loaded last (a mesoscale example is one entry, its parts together). Top right, 66 px from the top and 56 px from the right (clear of Mol*'s viewport icons), 290 px wide, scrolling if long; the glass of the HUD pills. Shown by default; the **(i)** at the end of the top-left row (after Clear scene) hides and shows it (`aria-pressed`), the choice kept per browser in `localStorage` (`votr.entryCard.shown`, in try/catch). Zen hides it with the rest of the HUD.
+What the entry is and where it comes from, for the structure loaded last (a mesoscale example is one entry, its parts together). Top right, 66 px from the top (118 px below 1440 px wide, 166 px below 860 px) and 56 px from the right (clear of Mol*'s viewport icons), 290 px wide, scrolling if long; the glass of the HUD pills. Shown by default; the **(i)** at the end of the top-left row (after Clear scene) hides and shows it (`aria-pressed`), the choice kept while the tab is open in `sessionStorage` (`votr.entryCard.shown`, in try/catch), so every visit opens with the card shown (Ludo, 2026-12-03). Zen hides it with the rest of the HUD.
 
 - **The name**, then a line saying which one when several are loaded ("2 of 3 loaded").
 - **A summary with a source link**, for the 13 capsids and the mesoscale examples with a verified line (`entry-info.ts › EntryInfos`, each line sourced by a DOI; no T number unless the source states it). An entry with no verified line (Machinery of Life, Nipah, a file, a PDB id outside the catalog) shows provenance only.
