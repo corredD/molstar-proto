@@ -296,6 +296,14 @@ function fakePorts(failStructure?: (s: unknown) => boolean, blockPlay = false) {
 }
 
 describe('share link: opening one at boot', () => {
+    it('a hostile preset name never reaches the toast as markup (Mol*\'s toast renders its message as HTML)', async () => {
+        const { calls, ports } = fakePorts();
+        await openShareLink(await encodeShareDocument({ v: 1, preset: '<img src=x onerror=alert(1)>' } as never), ports);
+        const said = calls.filter(c => c[0] === 'note' || c[0] === 'error').map(c => String(c[1])).join(' ');
+        expect(said).toContain('not known here');
+        expect(said).not.toMatch(/[<>"]/);
+    });
+
     it('loads the structure first, then the preset and its overlays, the note, and the audio last', async () => {
         const state = baselineState('parts-vortex');
         state.animation = { ...state.animation, tumbleAmplitude: 4.4 };

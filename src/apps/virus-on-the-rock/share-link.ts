@@ -432,8 +432,14 @@ export type ShareApplyPorts = {
     loadAudio(audio: ShareAudio | undefined): Promise<unknown>,
     /** rejects when autoplay is blocked (a tab opened from a link has no user gesture); may stay pending */
     play(): Promise<unknown>,
+    /** the message is HTML-escaped already (a toast renders markup) */
     notify(message: string, error: boolean): void,
 };
+
+const HtmlEscapes: Record<string, string> = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', '\'': '&#39;' };
+export function escapeHtml(text: string) {
+    return text.replace(/[&<>"']/g, c => HtmlEscapes[c]);
+}
 
 async function loadSharedStructure(ports: ShareApplyPorts, structure: ShareStructure, notes: string[]) {
     try {
@@ -460,7 +466,9 @@ async function loadSharedStructure(ports: ShareApplyPorts, structure: ShareStruc
  * routes before the motions, so the route follower's switches do not undo the document's; the audio last, as its
  * play() may stay pending.
  */
-export async function openShareLink(hash: string, ports: ShareApplyPorts): Promise<boolean> {
+export async function openShareLink(hash: string, rawPorts: ShareApplyPorts): Promise<boolean> {
+    // Mol*'s toast renders its message as HTML and a note quotes the link's own text: what the port gets is escaped
+    const ports: ShareApplyPorts = { ...rawPorts, notify: (message, error) => rawPorts.notify(escapeHtml(message), error) };
     const decoded = await decodeShareFragment(hash);
     if (!decoded) return false;
     if (!decoded.ok) {
