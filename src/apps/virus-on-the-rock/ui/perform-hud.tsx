@@ -25,6 +25,8 @@ import { MotionTargetsCard } from './cards/motion-targets';
 import { ProminenceCard } from './cards/prominence';
 import { StemMeters, StemSeparationCard } from './cards/stem-separation';
 import { describeStemStatus, shortStemStatus } from './cards/stem-status';
+import { copyShareLink, type ShareResult } from './share-copy';
+import { SharePopover } from './share-link';
 import { useStateSlice } from './state-slice';
 import './perform-hud.scss';
 
@@ -169,6 +171,7 @@ export function PerformHud({ app }: { app: VirusOnTheRockApp }) {
     const [fold, setFold] = React.useState({ motions: false, stems: false, clip: false, prominence: false, axis: false, entries: false, session: false });
     const [virusOpen, setVirusOpen] = React.useState(false);
     const [audioOpen, setAudioOpen] = React.useState(false);
+    const [shared, setShared] = React.useState<ShareResult>();
     const [pdbDraft, setPdbDraft] = React.useState(DefaultPdbId);
     const [urlDraft, setUrlDraft] = React.useState<string>(DefaultAudioUrlPreset.url);
 
@@ -343,7 +346,11 @@ export function PerformHud({ app }: { app: VirusOnTheRockApp }) {
                     >
                         {drawerOpen ? 'Close Patch' : 'Edit Patch'}
                     </button>
+                    <button type='button' className='votr-alt-btn' title='Copy a link to this preset, model and audio' onClick={() => { setShared(undefined); void copyShareLink(app).then(setShared); }}>
+                        Share
+                    </button>
                 </div>
+                {shared && <SharePopover result={shared} onClose={() => setShared(undefined)} />}
                 {audioOpen && <div className='votr-c-pop' role='menu' aria-label='Audio source'>
                     {AudioUrlPresets.map(preset => (
                         <button
