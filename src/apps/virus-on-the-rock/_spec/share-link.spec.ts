@@ -87,7 +87,6 @@ describe('share link: round trip', () => {
         pump2.routes = DefaultRoutingDrafts.map(r => ({ ...r }));
         const routed = await createShareLink(Loc, pump2);
         const fragment = (url: string) => url.slice(url.indexOf('#'));
-        // eslint-disable-next-line no-console
         console.log(`share link lengths: default preset fragment ${fragment(plain.url).length} (url ${plain.url.length}), pump2 fragment ${fragment(routed.url).length} (url ${routed.url.length})`);
         expect(fragment(plain.url).length).toBeLessThan(fragment(routed.url).length);
         expect(fragment(routed.url).length).toBeLessThanOrEqual(400);
