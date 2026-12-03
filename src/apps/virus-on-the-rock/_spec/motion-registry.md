@@ -159,8 +159,9 @@ A source is one number per frame that a route reads. It is one row of `AudioRout
      `src/mol-plugin-state/manager/audio-presented-frame.ts`, and compare it in `areFramesClose` in
      `src/mol-plugin-state/manager/audio-reactive-animation.ts`. If you skip the ring slot the route reads 0 from
      the heard frame: `src/mol-plugin-state/manager/_spec/audio-presented-frame.spec.ts` ("every scalar of the frame
-     and its raw set gets its own slot") fails, because it fills every number of the frame and expects it back. If
-     you add a fourth scalar and forget to grow `ScalarSetSize`, what the test does is unverified.
+     and its raw set gets its own slot") fails, because it fills every number of the frame and expects it back. A
+     scalar added without growing `ScalarSetSize` fails the same test: its slot overlaps the raw set's, which is
+     written after it.
    - A stem event: `StemEventValues` in `src/mol-plugin-state/manager/audio-routing.ts` (and the detector that fills it).
    - A tempo value: `TempoValues` and `NoTempo` in `src/mol-plugin-state/manager/audio-tempo.ts`.
 2. **Add the row** `['id', 'Label']` at the end of `AudioRouteSources` in
@@ -225,9 +226,10 @@ It is one row of `AudioRouteTargets`. What you do after step 3 depends on where 
      `applyTransformAnimation` or `applyWiggle`); `src/mol-gl/shader/chunks/assign-position.glsl.ts` only if the
      position assembly itself changes. The chunks are included by the vertex shaders `src/mol-gl/shader/spheres.vert.ts`,
      `src/mol-gl/shader/cylinders.vert.ts`, `src/mol-gl/shader/lines.vert.ts`, `src/mol-gl/shader/mesh.vert.ts`,
-     `src/mol-gl/shader/points.vert.ts` and `src/mol-gl/shader/image.vert.ts` (they list `assign_position` or
-     `common_animation`): a new chunk needs the include in each geometry you want it on; which of them really use each
-     function, I did not check (unverified). Then **`src/mol-canvas3d/audio-redraw.ts`**: add the drive to
+     and `src/mol-gl/shader/points.vert.ts`: spheres, cylinders and lines call `applyTransformAnimation` and
+     `applyWiggle` themselves, mesh and points reach them through `assign_position`, and `applyTumble`,
+     `applyObjectTransform` and `applyLoop` run only inside `applyTransformAnimation`. Images get no animation:
+     `image.vert.ts` includes `assign_position` but `dGeometryType_image` skips both functions. Then **`src/mol-canvas3d/audio-redraw.ts`**: add the drive to
      `AudioRedrawFrame` and to the `motion` sum in `AudioRedrawTracker.next`. Fails if skipped: nothing. The canvas
      draws only when the tracker says so, so the channel would move only when something else redraws.
      A narrowed route reaches the shader through the 8 scope slots (`uAudioScopeKind`, `scopedDrive(kind, ...)` in
