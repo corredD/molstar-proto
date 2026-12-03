@@ -10,7 +10,7 @@ import { type AudioRouteDraft } from '../../../mol-plugin-state/manager/audio-ro
 import { DefaultAudioUrl, DefaultPdbId, DefaultPresetName, DefaultRoutingDrafts } from '../catalog';
 import {
     buildShareDocument, createShareLink, decodeShareFragment, encodeShareDocument, encodeSharePayload, fromBase64Url,
-    MaxSharePayloadLength, openShareLink, readShareFragment, resolveShareDocument, ShareAnalysisKeys, ShareAnalysisSkipped,
+    MaxShareRoutes, MaxSharePayloadLength, openShareLink, readShareFragment, resolveShareDocument, ShareAnalysisKeys, ShareAnalysisSkipped,
     shareBaseline, shareStructureAfterPdb, toBase64Url, type ShareApplyPorts, type ShareResolved, type ShareState
 } from '../share-link';
 
@@ -304,6 +304,18 @@ describe('the structure a link would carry after a PDB load', () => {
     it('stacked on a local file or another entry: not one entry, so not shared (never silently the last one)', () => {
         expect(shareStructureAfterPdb('local', '1stm', false)).toBe('local');
         expect(shareStructureAfterPdb({ pdb: '2plv' }, '1stm', false)).toBe('local');
+    });
+});
+
+describe('share link: the number of routes is bounded', () => {
+    it('a link of 500 routes keeps MaxShareRoutes of them, and says so', async () => {
+        const routes = Array.from({ length: 500 }, () => ({ source: 'beat', mode: 'level', target: 'wiggle' }));
+        const decoded = await decodeShareFragment(await encodeShareDocument({ v: 1, preset: 'lpump', routes } as never));
+        expect(decoded).toMatchObject({ ok: true });
+        if (decoded?.ok) {
+            expect(decoded.doc.routes!.length).toBe(MaxShareRoutes);
+            expect(decoded.notes.join(' ')).toMatch(/routes/);
+        }
     });
 });
 

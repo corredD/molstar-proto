@@ -30,6 +30,8 @@ const ShareKey = 'p=';
 /** caps on what a link may carry (the inflated JSON is a few hundred bytes for a preset with 30 routes) */
 export const MaxSharePayloadLength = 8192;
 export const MaxShareJsonBytes = 65536;
+/** routes in a link: the route buffers and the Routing card's rows are sized from them */
+export const MaxShareRoutes = 64;
 const MaxLabelLength = 120;
 const MaxUrlLength = 2048;
 
@@ -152,7 +154,7 @@ function compactRoute(route: AudioRouteDraft): ShareRoute {
 function readRoutes(value: unknown): { routes: AudioRouteDraft[], dropped: number } | undefined {
     if (!Array.isArray(value)) return;
     if (value.length === 0) return { routes: [], dropped: 0 };
-    const parsed = parseAudioRouting(JSON.stringify({ version: 1, name: 'Shared', routes: value }));
+    const parsed = parseAudioRouting(JSON.stringify({ version: 1, name: 'Shared', routes: value.slice(0, MaxShareRoutes) }));
     const routes = (parsed?.[0]?.routes ?? []).map(canonicalRoute);
     return { routes, dropped: value.length - routes.length };
 }
