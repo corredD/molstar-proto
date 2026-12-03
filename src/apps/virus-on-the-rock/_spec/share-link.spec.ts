@@ -255,9 +255,11 @@ describe('share link: the document', () => {
         const { doc, notes } = buildShareDocument(state);
         expect(doc.structure).toBeUndefined();
         expect(doc.audio).toBeUndefined();
+        expect(doc.unshared).toEqual(['structure', 'audio']);
         expect(notes).toEqual(['The structure is a local file: it was not shared.', 'The audio is a local file: it was not shared.']);
         state.source = { audio: { url: 'blob:https://example.org/1234' } };
         expect(buildShareDocument(state).notes.length).toBe(1);
+        expect(buildShareDocument(state).doc.unshared).toEqual(['audio']);
     });
 
     it('every analysis param is either shared or skipped on purpose', () => {
@@ -318,6 +320,24 @@ describe('share link: opening one at boot', () => {
         await openShareLink(await encodeShareDocument({ v: 1, preset: 'lpump' }), ports);
         expect(calls[0]).toEqual(['structure', { meso: 'machineryoflife' }]);
         expect(calls[calls.length - 1]).toEqual(['audio', undefined]);
+    });
+
+    it('a local file of the sender: the receiver is told, and opens on the defaults', async () => {
+        const state = baselineState('lpump');
+        state.source = { structure: 'local', audio: 'local' };
+        const { url } = await createShareLink(Loc, state);
+        const decoded = await decodeShareFragment(url.slice(url.indexOf('#')));
+        expect(decoded?.ok && decoded.doc.unshared).toEqual(['structure', 'audio']);
+        const { calls, ports } = fakePorts();
+        await openShareLink(url.slice(url.indexOf('#')), ports);
+        expect(calls[0]).toEqual(['structure', { meso: 'machineryoflife' }]);
+        expect(calls[calls.length - 1]).toEqual(['audio', undefined]);
+        const note = String(calls.find(c => c[0] === 'note')?.[1]);
+        expect(note).toMatch(/model was a local file/);
+        expect(note).toMatch(/audio was a local file/);
+        // only these two words are read
+        const odd = await decodeShareFragment(await encodeSharePayload({ v: 1, preset: 'lpump', unshared: ['camera', 'audio', 3] }));
+        expect(odd?.ok && odd.doc.unshared).toEqual(['audio']);
     });
 
     it('a structure that fails to load: a note, and the default PDB entry instead', async () => {
