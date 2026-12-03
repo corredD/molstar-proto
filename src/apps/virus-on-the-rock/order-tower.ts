@@ -300,6 +300,8 @@ export class OrderTower {
     private size = { width: 0, height: 0, rmax: 0 };
     private readonly visitStale = (part: OrderPart) => {
         if (this.laidOut.get(part.values) !== part.instanceCount) this.stale = true;
+        // a round of Shape: an object rebuilt or shown again mid-round takes its group's base of this round (-1: a group that was not here)
+        if (this.shapeRoundOn && part.values.uShapeBase) ValueCell.updateIfChanged(part.values.uShapeBase, this.shapeBaseOfGroup.get(part.group) ?? -1);
     };
     /** the copies of each group at the departure (weakly: the groups hold units and models): a group that is not here, or has another count, appeared or changed mid-round */
     private departed = new WeakMap<object, number>();
@@ -335,6 +337,9 @@ export class OrderTower {
     /** 2D layouts made so far (tests: once per shape and scene, not per round) */
     shapeLayouts = 0;
     private shapeBase: number[] = [];
+    /** the round that runs is Shape's: the bases of its groups (weakly: the groups hold units and models), checked by the walk a frame makes */
+    private shapeRoundOn = false;
+    private shapeBaseOfGroup = new WeakMap<object, number>();
     private shapeDone: boolean[] = [];
     private homes = new Float32Array(0);
     private match = new Int32Array(0);
@@ -343,6 +348,7 @@ export class OrderTower {
         if (i === undefined) return;
         const base = this.shapeBase[i];
         if (part.values.uShapeBase) ValueCell.updateIfChanged(part.values.uShapeBase, base);
+        this.shapeBaseOfGroup.set(part.group, base);
         if (this.shapeDone[i] || !part.transforms || part.instanceCount < this.inputs[i].count) return;
         this.shapeDone[i] = true;
         this.writeTargets(part, base, this.shapeLayout!.layout.positions[i], this.inputs[i].count);
@@ -426,6 +432,7 @@ export class OrderTower {
         const targets = ports.shapeTargets;
         if (!targets || !ports.active || !ports.shape) return;
         const active = ports.active();
+        this.shapeRoundOn = false;
         if (!shapeLoopWanted(ports.kind()) && active !== 'shape') {
             this.shapeRadius = 0;
             if (targets.count > 0) { targets.count = 0; targets.version++; }
@@ -442,6 +449,8 @@ export class OrderTower {
         this.shapeRadius = this.shapeLayout.layout.reach;
         if (active !== 'shape') return;
         this.shapeRounds++;
+        this.shapeRoundOn = true;
+        this.shapeBaseOfGroup = new WeakMap();
         let total = 0;
         this.shapeBase.length = this.shapeDone.length = this.inputs.length;
         for (let i = 0; i < this.inputs.length; i++) {

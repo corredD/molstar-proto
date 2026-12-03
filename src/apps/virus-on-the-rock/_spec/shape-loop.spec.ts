@@ -372,6 +372,31 @@ describe('OrderTower, the Shape loop', () => {
     });
 });
 
+describe('OrderTower, the Shape loop and objects that change mid-round (review M1, N1)', () => {
+    it('a representation rebuilt mid-round takes its group\'s base, as its sibling', () => {
+        const scene = fakeScene([{ count: 40, radius: 30, objects: 2 }]);
+        const tower = new OrderTower(scene.ports);
+        scene.setDrive(1); scene.setPhase(0.01);
+        tower.update();
+        const sibling = (scene.parts[0].values as any).uShapeBase.ref.value;
+        expect(sibling).toBe(0);
+        scene.parts[1] = { ...scene.parts[1], values: { uOrderLayout: ValueCell.create(Vec4.zero()), uOrderPivot: ValueCell.create(Vec4.zero()), uShapeBase: ValueCell.create(-1) } };
+        scene.setPhase(0.3); tower.update();
+        expect((scene.parts[1].values as any).uShapeBase.ref.value).toBe(sibling);
+    });
+
+    it('an object shown again mid-round with a base from an earlier round takes this round\'s', () => {
+        const scene = fakeScene([{ count: 40, radius: 30, objects: 1 }, { count: 20, radius: 20, objects: 1 }]);
+        const tower = new OrderTower(scene.ports);
+        scene.setDrive(1); scene.setPhase(0.01);
+        tower.update();
+        const right = (scene.parts[1].values as any).uShapeBase.ref.value;
+        (scene.parts[1].values as any).uShapeBase.ref.value = 999;
+        scene.setPhase(0.3); tower.update();
+        expect((scene.parts[1].values as any).uShapeBase.ref.value).toBe(right);
+    });
+});
+
 describe('OrderTower, the Shape loop and the camera', () => {
     it('frames again when a round of Shape brings a shape that reaches further than the camera was framed on, even by less than a quarter', () => {
         const scene = fakeScene([{ count: 120, radius: 30, objects: 1 }]);
