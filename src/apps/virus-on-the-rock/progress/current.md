@@ -10,6 +10,7 @@ Two lanes at a time (Ludo, 2026-12-02); a lane is cleared once merged.
 
 - dev-server-safe ([PR #104](https://github.com/corredD/molstar-proto/pull/104), [progress](2026-12-03-dev-server-safe.md)): the dev server serves only the repo (403 outside), 400 on a bad escape, 500 when a file fails to open (no crash), listens on 127.0.0.1 and refuses a non-local Host unless `--host`.
 - web-fixes ([PR #105](https://github.com/corredD/molstar-proto/pull/105), [progress](2026-12-03-web-fixes.md)): Ludo's notes after the lab-website publish: (i) clear of the bar below 1440 px, Shape as long as the other motions, boot on a random model in spacefill with Viruspump and Random on, the card shown, the loop still until the music is heard. Live on autinlab.org.
+- rec-live ([progress](2026-12-03-rec-live.md)): Rec records the canvas and the heard sound to WebM, live (D17). Building. Queued after it: a fast offline export (WebCodecs, audio analysis offline).
 
 ## Waiting on Ludo
 
