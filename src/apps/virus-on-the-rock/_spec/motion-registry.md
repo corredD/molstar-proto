@@ -361,7 +361,7 @@ do those recipes first.
 4. **The page.** Add the row to the `presets` table of `src/apps/virus-on-the-rock/_spec/motion-registry.md`:
    name, label, `Menu` = `chip` if it is in `FeaturedPresetNames` and `menu` if not. Fails if skipped: test,
    `src/apps/virus-on-the-rock/_spec/motion-registry.spec.ts` (missing row, wrong label, wrong chip or menu).
-   Also update §9 of `src/apps/virus-on-the-rock/_spec/features.md`, add the evidence file under
+   Add the evidence file under
    `src/apps/virus-on-the-rock/progress/`, and list the change in `src/apps/virus-on-the-rock/_spec/core-changes.md`
    (the presets file is outside the app folder).
 5. **Tests to add.** A spec of its own in `src/apps/virus-on-the-rock/_spec/` (the models:
