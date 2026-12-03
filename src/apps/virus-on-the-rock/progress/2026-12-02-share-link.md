@@ -58,13 +58,49 @@
 
 ## Built
 
+- `share-link.ts` (pure): the document (`v:1`, base preset name, only what differs: analysis, animation, loop, routes;
+  `structure`, `audio`, `unshared`), `#p=` base64url of deflate-raw JSON, `buildShareDocument`, `createShareLink`,
+  `decodeShareFragment`, `openShareLink` (ports: structure, preset, routes, loop, analysis, animation, audio, play, notify).
+- `app.tsx`: `shareSource` (what the scene came from), `shareLink()`, `openShared()` at boot (the link replaces the
+  startup preset, model and audio; the hash stays, no hashchange).
+- UI: Share chip in the HUD, "Copy link" in the Routing card, one popover (`ui/share-link.tsx`, `ui/share-copy.ts`).
+- Spec pages: features (Share row), ui (chip, popover, toast), audio-routing-spec (rules 3 and 4). motion-registry
+  (#100) is not merged: its "A preset as data" page gets a share-document section after it merges.
+
 ## Decided
+
+- The baseline a link diffs against is what `applyAudioPreset(preset,'replace')` leaves (core defaults, preset analysis,
+  effect knobs, preset animation, boot loop); a fresh boot has pump2 routes, so the page's own link carries pump2 (242
+  characters), not the 50 of the bare preset (Opus subagent).
+- Stem model, delay, lookahead and the axis card's fields never travel: a link must not switch the receiver's model or sync.
+- Applying sets the whole resolved state, not only the diff, so the result does not depend on what the receiver loaded before.
+- Routes are read only through `parseAudioRouting` (the route files' reader); no change under `src/mol-*`.
+- A local file, a stack of entries, a non-http(s) address: left out with a note on both sides; the receiver opens defaults.
+- Notes reach Mol*'s toast HTML-escaped; payload at most 8192 characters, inflated JSON at most 64 KB, 64 routes.
 
 ## Learned
 
+- `viewer.loadPdb` resolves when the download fails (`State.transaction` swallows the error): the app checks for added
+  structures instead of waiting for a rejection.
+- Mol*'s toast renders a string message as HTML: any text from a link is escaped before it gets there.
+- `mol-util/zip` exports `inflateRaw` but not its deflate-raw; `CompressionStream` is in jest's node and in browsers.
+- jest here does not take `.tsx`: UI helpers that need a test live in `.ts`.
+
 ## Size
+
+Brief ~300 production lines; built: `share-link.ts` 500, `app.tsx` +40 (brief ~30; the ports object of `openShared`
+took the room), UI ~55, spec ~430. Over by the format's validation (clamping per param definition, caps, truncation
+reports at every cut, the `unshared` notes) which the brief's tests ask for.
 
 ## Review
 
 | Finding | Severity | Verdict | Commit / open |
 | ------- | -------- | ------- | ------------- |
+| M1 toast renders HTML: a link's preset name ran script | must-fix | confirmed | fixed, escapeHtml in openShareLink |
+| M2 bad PDB id: empty scene, success toast, no fallback | must-fix | confirmed | fixed, loadPdb says if it added; ids under 4 characters left out (NEW-3) |
+| S1 share source drifts (stack, Clear scene, Remove) | should-fix | confirmed | fixed, shareStructureAfterPdb, reset on clear |
+| S2 no cap on routes in a link | should-fix | plausible (about 1,280 fit, not 1,300) | fixed, 64 |
+| S3 bundled example audio reported as a local file | should-fix | confirmed | fixed, full address |
+| S4 audio-routing-spec rules 3 and 4 | should-fix | confirmed | fixed, spec text |
+| S5 route follower race | should-fix | refuted (the link's patch lands last) | none |
+| N1 periodS unclamped; N2 localOnly examples; N3 no audio fallback; N4 all-unknown routes; N6 Safari clipboard after await; NEW-1 failed fallback shows a success title; NEW-2 http on https | nit | agreed | open, to the queue |
