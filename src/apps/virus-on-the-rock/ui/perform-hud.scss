@@ -49,6 +49,8 @@
     display: inline-flex;
     align-items: center;
     gap: 6px;
+    // the Presets chip is a link to the gallery page
+    text-decoration: none;
 }
 
 .votr-alt-btn:hover:not(:disabled) {
