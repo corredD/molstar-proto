@@ -5,7 +5,9 @@
  */
 
 import { PluginCommands } from '../../../mol-plugin/commands';
+import type { AudioReactivePresetName } from '../../../mol-plugin-state/helpers/audio-reactive-presets';
 import type { VirusOnTheRockApp } from '../app';
+import { saveFragment, type GalleryStorage } from '../gallery/store';
 
 export type ShareResult = { url: string, notes: string[], copied: boolean };
 
@@ -21,4 +23,19 @@ export async function copyShareLink(app: VirusOnTheRockApp): Promise<ShareResult
     }
     if (copied) PluginCommands.Toast.Show(app.viewer.plugin, { title: 'Share', message: 'Link copied', timeoutMs: 3000 });
     return { url, notes, copied };
+}
+
+/** Keeps the link's fragment in "My presets" of the gallery page (this browser's storage). False: no share fragment, or the storage refused */
+export function saveToGallery(storage: GalleryStorage | undefined, url: string, name: string, preset: AudioReactivePresetName): boolean {
+    const hash = url.includes('#') ? url.slice(url.indexOf('#')) : '';
+    return saveFragment(storage, { name, preset, fragment: hash }).length > 0;
+}
+
+/** localStorage, or undefined where the browser refuses it (a private window) */
+export function galleryStorage(): Storage | undefined {
+    try {
+        return window.localStorage;
+    } catch {
+        return undefined;
+    }
 }

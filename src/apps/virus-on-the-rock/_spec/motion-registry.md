@@ -103,6 +103,10 @@ A preset sets the analysis, the shapes of the motions, the routes and, for some,
 the others are `menu`: in the Mol* procedural-animation panel and the mesoscale explorer, not in the VotR picker. "hit trio on X g" is `hitRoutes`: the kick at level g, the bass note at 0.45 g, and the beat
 onset as the stand-in that acts only without stem events.
 
+Every preset has a card on the gallery page with its recorded loop: `gallery/recordings/<preset>.webm` and `<preset>.jpg`, written by
+`scripts/votr-gallery/record-presets.mjs` (re-run it after a preset changes). `_spec/preset-gallery.spec.ts` fails for a preset with no
+recording unless `GalleryNotRecorded` (`gallery/cards.ts`) lists it. A new preset: record it (recipe "Add a preset" below).
+
 <!-- registry:presets -->
 | Preset | Label | Menu | Routes (source > target, mode, gain) | Motions on | Loop | Analysis | Origin |
 |---|---|---|---|---|---|---|---|
@@ -360,7 +364,7 @@ do those recipes first.
    other menus that list `AudioReactivePresetDefinitions` (`src/mol-plugin-ui/structure/procedural-animation.tsx` and
    `src/apps/mesoscale-explorer/ui/states.tsx` build theirs from the whole list, no edit).
    In VotR the only picker is the HUD select in `src/apps/virus-on-the-rock/ui/perform-hud.tsx`, which lists the featured
-   names plus the active one (the core panel is hidden there): a preset that is not featured cannot be picked in VotR.
+   names plus the active one (the core panel is hidden there): a preset that is not featured is reached from the gallery page (the HUD's Presets chip; its card link opens it).
    `ui/storybook/alt-c-minimal-vj.tsx` keeps a hand-written copy (`HudPresetNames`) that nothing checks.
 4. **The page.** Add the row to the `presets` table of `src/apps/virus-on-the-rock/_spec/motion-registry.md`:
    name, label, `Menu` = `chip` if it is in `FeaturedPresetNames` and `menu` if not. Fails if skipped: test,
@@ -368,7 +372,10 @@ do those recipes first.
    Add the evidence file under
    `src/apps/virus-on-the-rock/progress/`, and list the change in `src/apps/virus-on-the-rock/_spec/core-changes.md`
    (the presets file is outside the app folder).
-5. **Tests to add.** A spec of its own in `src/apps/virus-on-the-rock/_spec/` (the models:
+5. **Record its loop.** With a dev server up, `node scripts/votr-gallery/record-presets.mjs --port <port> --presets <name>` writes
+   `src/apps/virus-on-the-rock/gallery/recordings/<name>.webm` and `.jpg`; commit both. Fails if skipped: test,
+   `src/apps/virus-on-the-rock/_spec/preset-gallery.spec.ts` (unless `GalleryNotRecorded` lists the name).
+6. **Tests to add.** A spec of its own in `src/apps/virus-on-the-rock/_spec/` (the models:
    `src/apps/virus-on-the-rock/_spec/routes-night.spec.ts`, `src/apps/virus-on-the-rock/_spec/ludo-presets.spec.ts`):
    defined once, its routes survive `draftsFromRoutes` then `parseAudioRouting` (noStemsSource included), what its
    routes do in `AudioRouter` on a loudness step. `src/mol-plugin-state/manager/_spec/audio-pipeline.spec.ts` already

@@ -26,7 +26,7 @@ import { MotionTargetsCard } from './cards/motion-targets';
 import { ProminenceCard } from './cards/prominence';
 import { StemMeters, StemSeparationCard } from './cards/stem-separation';
 import { describeStemStatus, shortStemStatus } from './cards/stem-status';
-import { copyShareLink, type ShareResult } from './share-copy';
+import { copyShareLink, galleryStorage, saveToGallery, type ShareResult } from './share-copy';
 import { SharePopover } from './share-link';
 import { useStateSlice } from './state-slice';
 import './perform-hud.scss';
@@ -364,6 +364,7 @@ export function PerformHud({ app }: { app: VirusOnTheRockApp }) {
                             </option>
                         ))}
                     </select>
+                    <a className='votr-alt-btn' href='gallery.html' title='Every preset with a few seconds of its motion; click one to open it'>Presets</a>
                     <StemStatusBadge app={app} />
                     <button
                         type='button'
@@ -385,7 +386,7 @@ export function PerformHud({ app }: { app: VirusOnTheRockApp }) {
                         Share
                     </button>
                 </div>
-                {shared && <SharePopover result={shared} onClose={() => setShared(undefined)} />}
+                {shared && <SharePopover result={shared} onClose={() => setShared(undefined)} defaultName={formatPresetLabel(state.activePreset)} onSave={name => saveToGallery(galleryStorage(), shared.url, name, state.activePreset)} />}
                 {audioOpen && <div className='votr-c-pop' role='menu' aria-label='Audio source'>
                     {AudioUrlPresets.map(preset => (
                         <button
