@@ -15,11 +15,12 @@ export const MotionLoopKindOptions = [
     ['vortex', 'Vortex'],
     ['gravity', 'Gravity'],
     ['attract', 'Attract'],
+    ['shape', 'Shape'],
     ['cycle', 'Cycle'],
 ] as const;
 export type MotionLoopKind = typeof MotionLoopKindOptions[number][0];
 /** the motions Cycle runs through, one per round */
-export const MotionLoopCycle: readonly MotionLoopKind[] = ['tower', 'vortex', 'gravity', 'attract'];
+export const MotionLoopCycle: readonly MotionLoopKind[] = ['tower', 'vortex', 'gravity', 'attract', 'shape'];
 
 /** the attract simulation's textures exist while the chosen loop includes Attract (Attract, or Cycle which runs it) */
 export function attractTexturesWanted(kind: MotionLoopKind) {
@@ -31,6 +32,11 @@ export function attractStateKept(chosen: MotionLoopKind, active: MotionLoopKind)
     return attractTexturesWanted(chosen) || active === 'attract';
 }
 
+/** the Shape loop's targets are laid out while the chosen loop includes it (Shape, or Cycle which runs it) */
+export function shapeLoopWanted(kind: MotionLoopKind) {
+    return kind === 'shape' || kind === 'cycle';
+}
+
 /** the shader's `uLoopKind` */
 export function motionLoopKindId(kind: MotionLoopKind): number {
     switch (kind) {
@@ -39,12 +45,13 @@ export function motionLoopKindId(kind: MotionLoopKind): number {
         case 'vortex': return 2;
         case 'gravity': return 3;
         case 'attract': return 4;
+        case 'shape': return 5;
         case 'cycle': return 1;
     }
 }
 
 export type MotionLoopSettings = {
-    /** what runs: always, at full amplitude, from the moment it is chosen (Off: nothing); Cycle runs the three in turn */
+    /** what runs: always, at full amplitude, from the moment it is chosen (Off: nothing); Cycle runs the motions in turn */
     kind: MotionLoopKind,
     /** seconds for one loop at normal speed; with a locked tempo the nearest whole number of bars */
     periodS: number,
@@ -101,6 +108,32 @@ export const AttractPileDensity = 0.6;
 export const AttractPileMax = 0.9;
 /** one step is at most this many rounds long (a stalled frame must not blow the integration up) */
 export const AttractMaxDt = 0.02;
+
+/**
+ * shape (Ludo, 2026-12-02): every part flies from home to its target in a shape facing the camera (shape-targets.ts in the
+ * app lays the targets out), holds while the routes shake it, and flies home. A smaller stagger than the tower's and a longer
+ * hold, so that every rank holds on its target together (`ShapeHoldIn + ShapeStagger <= ShapeHoldOut`): the shape is whole
+ * over `shapeHoldWindow()`.
+ */
+export const ShapeStagger = 0.15;
+export const ShapeHoldIn = 0.25;
+export const ShapeHoldOut = 0.8;
+
+function smooth01(a: number, b: number, x: number) {
+    const t = Math.min(1, Math.max(0, (x - a) / (b - a)));
+    return t * t * (3 - 2 * t);
+}
+
+/** the share of the way to its target of a part of rank `rank` (0-1) at `phase`: 0 at home (phase 0 and 1), 1 on the target; the shader's, mirrored */
+export function shapeShare(phase: number, rank: number) {
+    const u = Math.min(1, Math.max(0, phase * (1 + ShapeStagger) - rank * ShapeStagger));
+    return smooth01(0, ShapeHoldIn, u) * (1 - smooth01(ShapeHoldOut, 1, u));
+}
+
+/** the phases over which every part, whatever its rank, is on its target */
+export function shapeHoldWindow(): [number, number] {
+    return [(ShapeHoldIn + ShapeStagger) / (1 + ShapeStagger), ShapeHoldOut / (1 + ShapeStagger)];
+}
 
 /** the tower stands this many R right of the centre */
 export const LoopTowerGap = 1.25;

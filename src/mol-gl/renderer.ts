@@ -19,6 +19,7 @@ import { GraphicsRenderVariant } from './webgl/render-item';
 import { ParamDefinition as PD } from '../mol-util/param-definition';
 import { degToRad } from '../mol-math/misc';
 import { Texture, Textures } from './webgl/texture';
+import type { ShapeTargets } from './shape-target-texture';
 import { arrayMapUpsert } from '../mol-util/array';
 import { clamp } from '../mol-math/interpolate';
 import { isTimingMode } from '../mol-util/debug';
@@ -70,6 +71,8 @@ interface Renderer {
     setAudioFrame: (frame: AudioReactiveFrame) => void
     /** the attract loop's state texture and its size in texels (a 1x1 while it does not run), read by the vertex shaders */
     setAttractState: (texture: Texture, dim: Vec2) => void
+    /** the Shape loop's targets texture and its size in texels (a 1x1 while there is none), read by the vertex shaders */
+    setShapeTargets: (texture: Texture, dim: Vec2) => void
 
     renderPick: (group: Scene.Group, camera: ICamera, variant: 'pick' | 'depth', pickType: PickType) => void
     renderDepth: (group: Scene.Group, camera: ICamera) => void
@@ -158,6 +161,8 @@ export type AudioReactiveFrame = {
     attractWanted?: boolean,
     /** where the tower stands, read when `version` changes (order-tower) */
     order?: OrderBasis,
+    /** the Shape loop's targets, uploaded when `version` changes (shape-target-texture.ts) */
+    shapeTargets?: ShapeTargets,
     illumination: number,
     hue: number,
     /** narrowed routes, parallel arrays of length 8 (audio-routing.ts) */
@@ -267,7 +272,8 @@ namespace Renderer {
         emptyDepthTexture.load({ array: new Uint8Array([255, 255, 255, 255]), width: 1, height: 1 });
         const sharedTexturesList: Textures = [
             ['tDepth', emptyDepthTexture],
-            ['tAttractState', emptyDepthTexture]
+            ['tAttractState', emptyDepthTexture],
+            ['tShapeTarget', emptyDepthTexture],
         ];
 
         const model = Mat4();
@@ -403,6 +409,7 @@ namespace Renderer {
             uOrderRight: ValueCell.create(Vec4.create(1, 0, 0, 1)),
             uOrderUp: ValueCell.create(Vec3.create(0, 1, 0)),
             uAttractDim: ValueCell.create(Vec2.create(1, 1)),
+            uShapeDim: ValueCell.create(Vec2.create(1, 1)),
             uAudioIllumination: ValueCell.create(0),
             uAudioHue: ValueCell.create(0),
             uAudioScopeCount: ValueCell.create(0),
@@ -1015,6 +1022,11 @@ namespace Renderer {
                 arrayMapUpsert(sharedTexturesList, 'tAttractState', texture);
                 const d = globalUniforms.uAttractDim.ref.value;
                 if (d[0] !== dim[0] || d[1] !== dim[1]) ValueCell.update(globalUniforms.uAttractDim, Vec2.copy(d, dim));
+            },
+            setShapeTargets: (texture, dim) => {
+                arrayMapUpsert(sharedTexturesList, 'tShapeTarget', texture);
+                const d = globalUniforms.uShapeDim.ref.value;
+                if (d[0] !== dim[0] || d[1] !== dim[1]) ValueCell.update(globalUniforms.uShapeDim, Vec2.copy(d, dim));
             },
             setAudioFrame: frame => {
                 ValueCell.updateIfChanged(globalUniforms.uAudioAmplitude, frame.amplitude);

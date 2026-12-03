@@ -356,3 +356,22 @@ Each its own commit, no app hunks; see [progress/2026-12-01-alphabet-name.md](..
   `setState({ transform })` was frustum-culled where it had been. Test: `mol-repr/_spec/visual-transform.spec.ts`.
   *Upstream bug as well* (the line predates `d49629a08`, which split the matrix from `transform`).
 - **`scripts/build.mjs`**: `alphabet/protein-alphabet.json` (364 KB) copied next to the page. *votr only*.
+
+## shape-loop (2026-12-02)
+
+Each its own commit, no app hunks; see [progress/2026-12-02-shape-loop.md](../progress/2026-12-02-shape-loop.md). *votr only*.
+
+- **`mol-geo/geometry/motion-loop.ts`**: kind `shape` (shader id 5, fifth of Cycle), `shapeLoopWanted`, `ShapeStagger` 0.15,
+  `ShapeHoldIn` 0.25, `ShapeHoldOut` 0.8 (every rank holds together over `shapeHoldWindow()`, phases 0.348-0.696), `shapeShare`
+  (the shader's ease, mirrored). Test: `mol-geo/geometry/_spec/motion-loop-shape.spec.ts`.
+- **`mol-geo/geometry/animation.ts`, `mol-gl/renderable/schema.ts`, `shader/chunks/common-animation.glsl.ts`**: per-object
+  `uShapeBase` (-1: stays home), global `uShapeDim`, global texture `tShapeTarget`; a branch before Attract's (`uLoopKind > 4.5`)
+  that adds `(target - from) x ease` plus the tower's arc to the translation only (no rotation, no scale); `loopRank` split out of
+  `loopProgress`.
+- **`mol-gl/shape-target-texture.ts`** (new): `ShapeTargets` (version, data, count) and `ShapeTargetTexture`, a static RGBA32F
+  texture uploaded when the version changes, no pass, freed when emptied.
+- **`mol-gl/renderer.ts`, `mol-canvas3d/canvas3d.ts`, `mol-plugin/animation-loop.ts`,
+  `mol-plugin-state/manager/audio-reactive-animation.ts`**: `setShapeTargets`, the frame's `shapeTargets`, the manager's
+  `shapeTargets` (written by the app as `orderBasis` is), one `update` per render.
+- **`mol-plugin-state/helpers/audio-reactive-presets.ts`**: Parts shape; Parts cycle's description.
+- Tests adjusted: `audio-attract.spec.ts` (Attract is still the fourth of Cycle), `audio-motion-loop.spec.ts` (Cycle runs five).
