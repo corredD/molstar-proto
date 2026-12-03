@@ -8,9 +8,7 @@ queue ([TODO.md](../TODO.md)).
 
 Two lanes at a time (Ludo, 2026-12-02); a lane is cleared once merged.
 
-- version-label ([PR #108](https://github.com/corredD/molstar-proto/pull/108)): the build's version at the bottom right, right of the Zen pill; the play button pulses while a song waits for a click (autoplay blocked).
-
-Next in the queue: a fast offline export (a song stretch rendered off-screen at a fixed fps with WebCodecs, audio analysis offline; Ludo chose live Rec first, 2026-12-03).
+None. Next in the queue: a fast offline export (a song stretch rendered off-screen at a fixed fps with WebCodecs, audio analysis offline; Ludo chose live Rec first, 2026-12-03).
 
 ## Waiting on Ludo
 
@@ -19,8 +17,9 @@ Next in the queue: a fast offline export (a song stretch rendered off-screen at 
 
 ## Merged 2026-12-03
 
-Published to autinlab.org/playground/virus-on-the-rock/ at d049bca050 (site be31938), with the gallery.
+Published to autinlab.org/playground/virus-on-the-rock/ at 121856ba18 (site abc4703), with the gallery.
 
+- #108 version-label: the version (v<date> · <commit>) right of the Zen pill; the play button pulses while a song waits for a click.
 - #107 preset-modal ([progress](2026-12-03-preset-modal.md): Presets opens a modal, a card applies in place, model and song stay). Open: nits N1-N4.
 - #106 rec-live ([progress](2026-12-03-rec-live.md): Rec writes the canvas and the heard sound to WebM, 10 min cap). Open: 5 nits.
 - #105 web-fixes ([progress](2026-12-03-web-fixes.md): (i) clear of the bar, Shape as long as the others, boot on a random model in spacefill with Viruspump and Random on, the loop still until the music is heard). Open: re-record the Shape and Cycle gallery clips, fixed model for the votr-sync probes, test the boot fallback chain, phones under ~400 px.
