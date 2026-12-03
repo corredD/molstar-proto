@@ -12,6 +12,7 @@ import { sassPlugin } from 'esbuild-sass-plugin';
 import * as os from 'os';
 import * as http from 'http';
 import * as https from 'https';
+import { listenHost, resolveRequestPath } from './dev-server-path.mjs';
 
 const GalleryRecordings = './src/apps/virus-on-the-rock/gallery/recordings';
 
@@ -387,7 +388,7 @@ argParser.add_argument('--port', '-p', {
 });
 
 argParser.add_argument('--host', {
-    help: 'Show all available host addresses.',
+    help: 'Serve on the network too (all interfaces) and show the addresses; without it the dev server answers on this machine only.',
     required: false,
     action: 'store_true',
 });
@@ -458,11 +459,13 @@ async function main() {
     const sslEnabled = fs.existsSync(certfile) && fs.existsSync(keyfile);
     const protocol = sslEnabled ? 'https' : 'http';
     const requestHandler = (req, res) => {
-        const url = new URL(req.url || '/', `${protocol}://localhost:${args.port}`);
-        let requestPath = decodeURIComponent(url.pathname);
-        if (requestPath === '/') requestPath = '/build/virus-on-the-rock/';
-
-        let filePath = path.resolve('.', `.${requestPath}`);
+        const resolved = resolveRequestPath('.', req.url);
+        if (resolved.status) {
+            res.writeHead(resolved.status, { 'Content-Type': 'text/plain; charset=utf-8' });
+            res.end(resolved.status === 403 ? 'Forbidden' : 'Bad request');
+            return;
+        }
+        let filePath = resolved.file;
         if (fs.existsSync(filePath) && fs.statSync(filePath).isDirectory()) {
             filePath = path.join(filePath, 'index.html');
         }
@@ -521,7 +524,7 @@ async function main() {
         : http.createServer(requestHandler);
     await new Promise((resolve, reject) => {
         server.once('error', reject);
-        server.listen(args.port, '0.0.0.0', () => resolve());
+        server.listen(args.port, listenHost(args.host), () => resolve());
     });
 
     console.log('');

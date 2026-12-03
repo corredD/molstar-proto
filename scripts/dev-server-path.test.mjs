@@ -36,6 +36,10 @@ test('plain dot segments are normalised by the URL parser and stay inside', () =
     assert.deepEqual(resolveRequestPath(root, '/build/../../etc/hosts'), { file: path.join(root, 'etc/hosts') });
 });
 
+test('a file whose name starts with two dots stays served', () => {
+    assert.deepEqual(resolveRequestPath(root, '/build/..notes.txt'), { file: path.join(root, 'build/..notes.txt') });
+});
+
 test('a malformed escape is a 400, not a throw', () => {
     assert.deepEqual(resolveRequestPath(root, '/%E0%A4%A'), { status: 400 });
     assert.deepEqual(resolveRequestPath(root, '/%'), { status: 400 });
