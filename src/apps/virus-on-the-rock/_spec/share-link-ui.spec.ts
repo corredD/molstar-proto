@@ -4,7 +4,8 @@
  * @author Ludovic Autin <autin@scripps.edu>
  */
 
-import { copyShareLink } from '../ui/share-copy';
+import { copyShareLink, saveToGallery } from '../ui/share-copy';
+import { listSaved } from '../gallery/store';
 import type { VirusOnTheRockApp } from '../app';
 
 
@@ -31,5 +32,22 @@ describe('copyShareLink', () => {
     it('no clipboard at all still returns the link', async () => {
         Object.defineProperty(globalThis, 'navigator', { value: {}, configurable: true });
         expect((await copyShareLink(fakeApp)).copied).toBe(false);
+    });
+});
+
+describe('saveToGallery (the Share popover\'s Save to gallery)', () => {
+    const mem = () => { const d = new Map<string, string>(); return { getItem: (k: string) => d.get(k) ?? null, setItem: (k: string, v: string) => { d.set(k, v); }, removeItem: (k: string) => { d.delete(k); } }; };
+
+    it('stores the fragment of the shared link, not its origin, under the preset\'s label', () => {
+        const storage = mem();
+        expect(saveToGallery(storage, 'https://example.org/build/virus-on-the-rock/index.html?debug#p=abc_-', 'Heartbeat', 'heartbeat')).toBe(true);
+        expect(listSaved(storage)).toEqual([expect.objectContaining({ name: 'Heartbeat', preset: 'heartbeat', fragment: '#p=abc_-' })]);
+    });
+
+    it('a link with no share fragment, or a storage that refuses, saves nothing and says so', () => {
+        const storage = mem();
+        expect(saveToGallery(storage, 'https://example.org/index.html', 'x', 'lpump')).toBe(false);
+        expect(saveToGallery({ getItem: () => { throw new Error('x'); }, setItem: () => { throw new Error('x'); }, removeItem: () => { } }, 'https://e/#p=abc', 'x', 'lpump')).toBe(false);
+        expect(listSaved(storage)).toEqual([]);
     });
 });
