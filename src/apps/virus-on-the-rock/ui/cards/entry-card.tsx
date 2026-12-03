@@ -42,7 +42,7 @@ export function EntryCard({ model }: { model: EntryCardModel | undefined }) {
         <dl className='votr-ec-list'>
             <Row label='From'>{model.origin}</Row>
             {model.fileName && <Row label='File'>{model.fileName}</Row>}
-            {p.title && <Row label='Title'>{p.title}</Row>}
+            {p.title && p.title !== model.name && <Row label='Title'>{p.title}</Row>}
             {p.organisms && <Row label='Organism'>{p.organisms.join(', ')}</Row>}
             {method && <Row label='Method'>{method}</Row>}
             {model.atomCount ? <Row label='Size'>{formatAtoms(model.atomCount)}</Row> : null}
