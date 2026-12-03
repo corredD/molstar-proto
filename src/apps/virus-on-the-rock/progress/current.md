@@ -8,7 +8,9 @@ queue ([TODO.md](../TODO.md)).
 
 Two lanes at a time (Ludo, 2026-12-02); a lane is cleared once merged.
 
-None. Next in the queue: a fast offline export (a song stretch rendered off-screen at a fixed fps with WebCodecs, audio analysis offline; Ludo chose live Rec first, 2026-12-03).
+- version-label ([PR #108](https://github.com/corredD/molstar-proto/pull/108)): the build's version at the bottom right, right of the Zen pill; the play button pulses while a song waits for a click (autoplay blocked).
+
+Next in the queue: a fast offline export (a song stretch rendered off-screen at a fixed fps with WebCodecs, audio analysis offline; Ludo chose live Rec first, 2026-12-03).
 
 ## Waiting on Ludo
 
