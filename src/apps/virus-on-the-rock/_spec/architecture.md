@@ -28,7 +28,7 @@ VotR keeps no store of its own for the scene: structures and representations are
 The only one (rule 1 of the [routing spec](audio-routing-spec.md)):
 
 ```
-<audio> ─► MediaElementSource ─┬─► Delay (D) ─► speakers
+<audio> ─► MediaElementSource ─┬─► Delay (D) ─► mix gain ─► output bus ─► speakers (+ the Rec tap)
                                ├─► Analysis delay (D − lead) ─► Analyser ─► silent sink ─► speakers
                                └─► AudioWorklet tap ─► stem worker (44.1 kHz STFT, ONNX) ─► timeline + stem events
 analyser window ─► reactor (resample, Hann, FFT, 6 bands, flux beat, prominence)
@@ -84,7 +84,7 @@ mono audio over the events' region `[W − consumed − H, W − H)` (H = `Event
 whose edge no model does well, so the seams do not click; it tiles by sample), with the context time of its first
 sample. `StemPlayer` starts each chunk on the context clock at that time + D into a gain per stem (all four are always
 scheduled, so adding a stem is instant): a chunk within 2 ms of the last one's end is joined to it, a late one starts
-now with an offset, one entirely past is dropped (silence). The mix passes a gain (delay → mix gain → speakers) that goes to
+now with an offset, one entirely past is dropped (silence). The mix passes a gain (delay → mix gain → output bus → speakers) that goes to
 0 at the first chunk's heard time, not at the click (at D = 25 s that would be up to 25 s of silence), and back at once when
 all are off; the analysis branch is untouched. `separator.reset()` (stop, clear, a new source, a change of D), a model
 change and Off stop every node.
