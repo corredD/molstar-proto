@@ -44,7 +44,7 @@
 - `_spec/motion-registry.md`: tables of the 28 sources, 21 motions (targets), 6 loops, 25 presets; recipes to add a
   source, a motion, a loop, a preset; "A preset as data" (fields, plain data vs code, the Save/Export JSON).
 - `_spec/motion-registry.spec.ts` (5 tests): ids, labels, the Switch column (`MotionFlagOfTarget`), the Cycle column,
-  the chip/menu column (`FeaturedPresetNames`), and that every `src/` path of the page exists. Red first (commit 9eac1e7db4, no page), green with the page.
+  the chip/menu column (`FeaturedPresetNames`), and that every `src/` path of the page exists. Red first (commit 9eac1e7db4: it failed on the missing page file, not on named ids), green with the page.
 - features.md Sources row, routing spec, preset-proposals, preset-research, README link to the page.
 
 ## Decided
@@ -69,3 +69,13 @@ recipes took the room).
 
 | Finding | Severity | Verdict | Commit / open |
 | ------- | -------- | ------- | ------------- |
+| 1 Add a source recipe sent to a features.md list that is now a link | should-fix | confirmed | 91f442b3e5 |
+| 2 features.md Preset chips lists 7 of 12 chips (stale, duplicate of the table) | should-fix | confirmed | 6cb1ec854d |
+| 3 parts-gravity origin "unverified" | should-fix | confirmed | 727ff2667d |
+| 4 shader consumers "unverified", image.vert.ts misleading | should-fix | confirmed | 4198cf6d34 |
+| 5 ScalarSetSize outcome "unverified" | nit | confirmed | 4198cf6d34 |
+| 6 stem-drift origin repeats a claim marked Broken | nit | confirmed | fixed in the closing commit |
+| 7 Loop column not pinned by the spec | nit | confirmed | left open |
+| 8 red commit fails on ENOENT | nit | confirmed | recorded above, history not rewritten |
+| 9 Routes header promises a mode some rows omit; performance wiggle reason | nit | header confirmed, performance refuted | left open |
+| 10 file test skips bare names | nit | confirmed | left open (all exist today) |
