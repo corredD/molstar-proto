@@ -13,6 +13,8 @@ import { describeAudioAffect, listAudioAffectChoices } from '../../../../mol-plu
 import { AudioAffectLevels, AudioRouteCurves, AudioRouteSources, AudioRouteTargets, AudioScopeSlotCount, canonicalAudioAffect, createAudioRoute, draftsFromRoutes, maxScopeLevel, narrowedRouteCount, getDefaultAudioRoutes, isStemEventSource, loadStoredAudioRouting, parseAudioRouting, routesFromDrafts, sameAudioAffect, storeAudioRouting, type AudioAffect, type AudioRoute, type AudioRouteDraft, type AudioRoutingPreset } from '../../../../mol-plugin-state/manager/audio-routing';
 import { type AudioReactiveStatus } from '../../../../mol-plugin-state/manager/audio-reactive-animation';
 import type { VirusOnTheRockApp } from '../../app';
+import { copyShareLink, type ShareResult } from '../share-copy';
+import { SharePopover } from '../share-link';
 
 /** why a Who select is disabled once 8 routes act on a part (D3) */
 export const NarrowedSlotsFullNote = '8 routes are narrowed (on or off): widen one to All first';
@@ -101,6 +103,7 @@ export function AudioRoutingLibrary({ app }: { app: VirusOnTheRockApp }) {
     const [name, setName] = React.useState('My routing');
     const [picked, setPicked] = React.useState('');
     const fileRef = React.useRef<HTMLInputElement>(null);
+    const [shared, setShared] = React.useState<ShareResult>();
 
     // nothing chosen yet, and the live routes are a routing saved in this browser: show that name (startup is pump2)
     React.useEffect(() => {
@@ -198,6 +201,8 @@ export function AudioRoutingLibrary({ app }: { app: VirusOnTheRockApp }) {
         }}>Delete</button>
         <button className='vor-chip' title='Download this routing as JSON' onClick={download}>Export</button>
         <button className='vor-chip' title='Load a routing JSON file' onClick={() => fileRef.current?.click()}>Import</button>
+        <button className='vor-chip' title='Copy a link to this preset, model and audio' onClick={() => { setShared(undefined); void copyShareLink(app).then(setShared); }}>Copy link</button>
+        {shared && <SharePopover result={shared} onClose={() => setShared(undefined)} />}
         <input ref={fileRef} className='vor-file' type='file' accept='application/json,.json' hidden onChange={e => {
             importFile(e.target.files?.[0]);
             e.target.value = '';

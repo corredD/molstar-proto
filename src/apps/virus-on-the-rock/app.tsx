@@ -13,13 +13,14 @@ import { Sphere3D } from '../../mol-math/geometry/primitives/sphere3d';
 import { now } from '../../mol-util/now';
 import { Vec3 } from '../../mol-math/linear-algebra/3d/vec3';
 import { setSubtreeVisibility } from '../../mol-plugin/behavior/static/state';
+import { PluginCommands } from '../../mol-plugin/commands';
 import { Task } from '../../mol-task';
 import { PresetStructureRepresentations } from '../../mol-plugin-state/builder/structure/representation-preset';
 import { PluginConfig } from '../../mol-plugin/config';
 import { clearStructureWiggle } from '../../mol-plugin-state/helpers/structure-wiggle';
 import { AudioReactivePresetName, getAudioReactivePreset, getPresetRoutes } from '../../mol-plugin-state/helpers/audio-reactive-presets';
 import { audioAffectForEntry, getMesoscalePartLabel } from '../../mol-plugin-state/helpers/audio-affect';
-import { type AudioAffect, loadStoredAudioRouting, routesFromDrafts, storeAudioRouting } from '../../mol-plugin-state/manager/audio-routing';
+import { type AudioAffect, draftsFromRoutes, loadStoredAudioRouting, routesFromDrafts, storeAudioRouting } from '../../mol-plugin-state/manager/audio-routing';
 import { AudioReactiveAnimationManagerValues, getAudioDelaySeconds } from '../../mol-plugin-state/manager/audio-reactive-animation';
 import { AudioReactiveAssemblyAxisOrder } from '../../mol-plugin-state/helpers/assembly-symmetry-axis';
 import { StructureRef } from '../../mol-plugin-state/manager/structure/hierarchy-state';
@@ -46,13 +47,14 @@ import { createOrderTowerPorts } from './order-tower-ports';
 import { rasterizeTextInCanvas, ShapeSources } from './shape-sources';
 import { createCanvas3DChannelTarget } from './canvas3d-channel-target';
 import { patchIfChanged } from './state-patch';
-import { AudioUrlPresets, DefaultAudioFallbackLabel, DefaultAudioFallbackUrl, DefaultAudioLabel, DefaultAudioSync, DefaultAudioUrl, DefaultEffectKnobs, DefaultPdbId, DefaultPresetName, DefaultRoutingDrafts, DefaultRoutingName, FrameRadiusPadding, LargeStructureElementThreshold, LargeStructureLodLevels, MesoscaleExample, MesoscaleExamples, NearClipAfterCameraReset, RepresentationMode, getBlobSurfaceTypeParams, getDefaultMultiScaleOcclusionProps, getPetworldGroups, getSpacefillTypeParams } from './catalog';
+import { AudioUrlPresets, BootMotionLoop, DefaultAudioFallbackLabel, DefaultAudioFallbackUrl, DefaultAudioLabel, DefaultAudioSync, DefaultAudioUrl, DefaultEffectKnobs, DefaultMesoscaleId, DefaultPdbId, DefaultPresetName, DefaultRoutingDrafts, DefaultRoutingName, FrameRadiusPadding, LargeStructureElementThreshold, LargeStructureLodLevels, MesoscaleExample, MesoscaleExamples, NearClipAfterCameraReset, RepresentationMode, getBlobSurfaceTypeParams, getDefaultMultiScaleOcclusionProps, getPetworldGroups, getSpacefillTypeParams } from './catalog';
 import { ThemeCycle, type ThemeRouteSettings } from './theme-cycle';
 import { commitInChunks, StructureSyncGate, ThemeSwapChunk } from './theme-commit';
 import { createStructureColorThemeParams } from '../../mol-plugin-state/helpers/structure-representation-params';
 import { getClipPlaneProps, sameClip, type ClipPlane } from './clip-plane';
 import { AxisCycleTarget, LoadedEntry, VirusOnTheRockState, createInitialState, getAssemblyOrderFromCycleTarget, getAxisAnimationPatch, getAxisOptions, getDefaultCycleTargets, getEnabledCycleOptions, getLocalAxisFromCycleTarget, getMotionTargetState, getPresetAnimationPatch, isLocalCycleTarget, sanitizeCycleTargets } from './state';
 import { createRouteMotionsFollower } from './route-motions';
+import { createShareLink, openShareLink, shareStructureAfterPdb, type ShareSource } from './share-link';
 import { VirusOnTheRockControls } from './ui/controls';
 
 function isAudioFile(file: File) {
@@ -113,6 +115,8 @@ export class VirusOnTheRockApp {
     private readonly configuredStructureVersions = new Map<string, string>();
     private readonly styledStructureVersions = new Map<string, string>();
     private cycleTargetsCustomized = false;
+    /** where the model and the audio came from, for a share link; cleared by a local file */
+    private shareSource: ShareSource = {};
     private syncToken = 0;
     /** set while a batch of structures is built, which then syncs once at its end */
     private syncSuspended = false;
@@ -335,13 +339,14 @@ export class VirusOnTheRockApp {
 
     private async initializeDefaults() {
         // the motion loop is always on in this app (Ludo, 2026-12-01); the core default is Off
-        this.viewer.plugin.managers.audioReactive.setMotionLoop({ kind: 'cycle' });
+        this.viewer.plugin.managers.audioReactive.setMotionLoop(BootMotionLoop);
         // first, before any await: the delay lines are made from this (HTDemucs, 25 s, lookahead on), and a song
         // loaded or played while the structure loads finds that sync
         this.viewer.plugin.managers.audioReactive.setParams(DefaultAudioSync);
         this.applyBootRouting();
+        if (await this.openShared()) return;
         // the model first: play() can stay pending when autoplay is blocked, and the structure must not wait on it
-        const machinery = MesoscaleExamples.find(example => example.id === 'machineryoflife');
+        const machinery = MesoscaleExamples.find(example => example.id === DefaultMesoscaleId);
         try {
             if (!machinery) throw new Error('missing machineryoflife');
             await this.loadMesoscaleExample(machinery);
@@ -365,6 +370,30 @@ export class VirusOnTheRockApp {
         } catch (error) {
             this.viewer.plugin.log.error(`Failed to load default audio ${DefaultAudioLabel}: ${error}`);
         }
+    }
+
+    /** a shared link (#p=, share-link.ts) in place of the startup preset, model and audio; false: none, or bad (told) */
+    private openShared() {
+        const plugin = this.viewer.plugin, audio = plugin.managers.audioReactive;
+        return openShareLink(location.hash, {
+            loadStructure: async s => {
+                if ('pdb' in s) { if (!await this.loadPdb(s.pdb, true)) throw new Error('no such entry'); } else await this.loadMesoscaleExample(MesoscaleExamples.find(e => e.id === s.meso)!);
+            },
+            applyPreset: name => this.applyAudioPreset(name),
+            setRoutes: drafts => { audio.setRoutes(routesFromDrafts(drafts)); for (const r of audio.state.routes.value) audio.setRouteAffect(r.id, r.affect); },
+            setLoop: loop => audio.setMotionLoop(loop),
+            setAnalysis: values => audio.setParams(values),
+            setAnimation: async values => { await this.updateAnimationOptions(values); this.patchState(getMotionTargetState(plugin.managers.structure.component.state.options.animation)); },
+            loadAudio: async a => { if (!a) return this.loadDefaultAudio(); await audio.loadUrl(await resolveAudioUrl(a.url), a.label); this.shareSource = { ...this.shareSource, audio: a }; },
+            play: () => audio.play(),
+            notify: (message, error) => PluginCommands.Toast.Show(plugin, { title: error ? 'Shared link failed' : 'Shared link', message, timeoutMs: 8000 }),
+        });
+    }
+
+    /** the link to this preset, model and audio (the page's address with #p=), and the notes on what it leaves out */
+    shareLink() {
+        const audio = this.viewer.plugin.managers.audioReactive.state;
+        return createShareLink(location, { preset: this.state.value.activePreset, analysis: audio.params.value, animation: this.viewer.plugin.managers.structure.component.state.options.animation, loop: audio.motionLoop.value, routes: draftsFromRoutes(audio.routes.value), source: this.shareSource });
     }
 
     /** pump2. A routing of that name already saved in this browser is kept as saved; a new browser stores the built-in copy. */
@@ -906,6 +935,7 @@ export class VirusOnTheRockApp {
             await this.applyAudioPreset(this.state.value.activePreset, 'keep');
             await this.resetCamera(true);
             this.showName(example.label, nameTicket);
+            this.shareSource = { ...this.shareSource, structure: { meso: example.id } };
         } finally {
             this.syncSuspended = false;
             this.patchState({ loadingModel: void 0 });
@@ -1011,13 +1041,17 @@ export class VirusOnTheRockApp {
         }
     }
 
+    /** true when the entry was added (a download that fails resolves, with no structure: the share source stays) */
     async loadPdb(id: string, replaceCurrent = false) {
         const pdbId = id.trim();
-        if (!pdbId) return;
-        await this.whileLoading(pdbId.toUpperCase(), () => this.loadPdbNow(pdbId, replaceCurrent));
+        if (!pdbId) return false;
+        let added = false;
+        await this.whileLoading(pdbId.toUpperCase(), async () => { added = await this.loadPdbNow(pdbId, replaceCurrent); });
+        if (added) this.shareSource = { ...this.shareSource, structure: shareStructureAfterPdb(this.shareSource.structure, pdbId, replaceCurrent) };
+        return added;
     }
 
-    private async loadPdbNow(pdbId: string, replaceCurrent: boolean) {
+    private async loadPdbNow(pdbId: string, replaceCurrent: boolean): Promise<boolean> {
         const nameTicket = this.nameFlight.beginLoad();
         this.restoreModeAfterMesoscale();
         const previousRefs = new Set(this.getAllStructures().map(structure => structure.cell.transform.ref));
@@ -1032,11 +1066,13 @@ export class VirusOnTheRockApp {
         await this.applyAudioPreset(this.state.value.activePreset, 'keep');
         await this.resetCamera(replaceCurrent);
         if (newStructures.length > 0) this.showName(pickModelName((CapsidNames as Record<string, string | undefined>)[pdbId.toLowerCase()], getStructureTitle(newStructures[0]), pdbId.toUpperCase()), nameTicket);
+        return newStructures.length > 0;
     }
 
     async loadStructureFiles(files: File[]) {
         if (files.length === 0) return;
         await this.whileLoading(files.length === 1 ? files[0].name : `${files.length} files`, () => this.loadStructureFilesNow(files));
+        this.shareSource = { ...this.shareSource, structure: 'local' };
     }
 
     private async loadStructureFilesNow(files: File[]) {
@@ -1060,6 +1096,7 @@ export class VirusOnTheRockApp {
     async loadAudioFile(file: File) {
         await this.applyAudioPreset(this.state.value.activePreset, 'keep');
         await this.viewer.plugin.managers.audioReactive.loadFile(file);
+        this.shareSource = { ...this.shareSource, audio: 'local' };
         await this.playAudio();
         await this.onNewAudioSource();
     }
@@ -1079,6 +1116,7 @@ export class VirusOnTheRockApp {
         const playableUrl = await resolveAudioUrl(audioUrl);
         await this.applyAudioPreset(this.state.value.activePreset, 'keep');
         await this.viewer.plugin.managers.audioReactive.loadUrl(playableUrl, audioLabel);
+        this.shareSource = { ...this.shareSource, audio: { url: audioUrl, label: audioLabel } };
         await this.playAudio();
         await this.onNewAudioSource();
     }
@@ -1361,7 +1399,7 @@ export class VirusOnTheRockApp {
     async removeStructures(refs: string[]) {
         await this.viewer.plugin.managers.structure.hierarchy.remove(refs, false);
         // the last model gone: its name goes with it
-        if (this.getAllStructures().length === 0) this.nameFlight.clear();
+        if (this.getAllStructures().length === 0) { this.nameFlight.clear(); this.shareSource = { ...this.shareSource, structure: undefined }; }
         await this.pruneDataWithoutStructures();
         await this.syncSelectedStructure();
         await this.resetCamera();
@@ -1376,7 +1414,7 @@ export class VirusOnTheRockApp {
         return this.whileLoading('Clearing', () => clearScene({
             stopRandomPerSong: () => this.setRandomPerSong(false),
             cancelSync: () => { this.syncToken += 1; },
-            clearName: () => this.nameFlight.clear(),
+            clearName: () => { this.nameFlight.clear(); this.shareSource = { ...this.shareSource, structure: undefined }; },
             deleteAllData: () => deleteAllData(this.viewer.plugin.state.data),
             restoreMode: () => this.restoreModeAfterMesoscale(),
             sync: () => this.syncSelectedStructure(),
