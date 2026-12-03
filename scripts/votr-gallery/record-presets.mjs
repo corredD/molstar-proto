@@ -105,13 +105,18 @@ async function record(preset) {
             // heard: the clip advanced past the start by a second
             for (let i = 0; i < 100 && !(audio.currentTime > startS + 1 && !audio.paused); i++) await new Promise(r => setTimeout(r, 100));
             if (!(audio.currentTime > startS + 1)) return { error: 'audio not heard' };
-            // the camera on the model's own sphere: the scene's (the app frames for the loop's reach) leaves it a dot
+            // the camera. Where the preset has its own loop (tower, vortex, ...) the app has framed the loop's whole reach:
+            // closer on the same target, the parts that fly out still in view. Otherwise the app's frame is for the Cycle's
+            // reach and leaves a dot, so: on the model's own sphere
+            const own = loop !== 'off' && loop !== 'cycle';
+            const { state, viewport } = c3.camera;
+            const dir = state.position.map((v, i) => v - state.target[i]), len = Math.hypot(...dir);
             const sphere = app.viewer.plugin.managers.structure.hierarchy.current.structures[0]?.cell.obj?.data.boundary.sphere;
-            if (sphere) {
-                const { state, viewport } = c3.camera;
+            if (own && sphere) {
+                c3.camera.setState({ position: state.position.map((v, i) => state.target[i] + dir[i] * 0.75) }, 0);
+            } else if (sphere) {
                 const half = Math.min(state.fov, 2 * Math.atan(Math.tan(state.fov / 2) * (viewport.width / viewport.height))) / 2;
                 const d = 1.55 * sphere.radius / Math.sin(half);
-                const dir = state.position.map((v, i) => v - state.target[i]), len = Math.hypot(...dir);
                 const target = [...sphere.center];
                 c3.camera.setState({ target, position: target.map((v, i) => v + dir[i] / len * d) }, 0);
             }
