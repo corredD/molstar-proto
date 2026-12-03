@@ -114,12 +114,23 @@ function proceduralAt(name: ProceduralShape, u: number, v: number): number {
     }
 }
 
+/** a filled shape's rim (this share of the raster wide) is dense, its inside lighter: parts draw the outline first, so it reads with few of them */
+const RimShare = 0.07;
+const InsideDensity = 0.45;
+
 /** a procedural shape drawn into a `size` x `size` raster (no download) */
 export function rasterizeProcedural(name: ProceduralShape, size = 128): ShapeDensity {
     const data = new Float32Array(size * size);
     for (let y = 0; y < size; y++) {
         const v = 1 - 2 * (y + 0.5) / size;
         for (let x = 0; x < size; x++) data[y * size + x] = proceduralAt(name, 2 * (x + 0.5) / size - 1, v);
+    }
+    if (name === 'heart' || name === 'star') {
+        const outside = new Float64Array(size * size), dist = new Float64Array(size * size);
+        for (let i = 0; i < data.length; i++) outside[i] = data[i] > 0 ? Inf : 0;
+        distanceTransform(outside, size, size, dist);
+        const rim = (RimShare * size) ** 2;
+        for (let i = 0; i < data.length; i++) if (data[i] > 0 && dist[i] > rim) data[i] = InsideDensity;
     }
     return { width: size, height: size, data };
 }

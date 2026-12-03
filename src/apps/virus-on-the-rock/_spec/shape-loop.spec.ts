@@ -78,6 +78,22 @@ describe('shape targets: the shapes', () => {
     });
 });
 
+describe('shape targets: the outline reads with few parts', () => {
+    it.each([['heart'], ['star']] as const)('%s: its rim is dense and its inside lighter but still in the shape, so few parts draw the outline first', name => {
+        const d = rasterizeProcedural(name, 128);
+        let rim = 0, inside = 0;
+        for (let i = 0; i < d.data.length; i++) {
+            if (d.data[i] === 1) rim++;
+            else if (d.data[i] > 0.25) inside++;
+        }
+        expect(rim).toBeGreaterThan(0);
+        expect(inside).toBeGreaterThan(rim / 2);
+        // the centre is inside, not rim
+        expect(d.data[64 * 128 + 64]).toBeLessThan(1);
+        expect(d.data[64 * 128 + 64]).toBeGreaterThan(0.25);
+    });
+});
+
 describe('shape targets: placement', () => {
     it.each(ProceduralShapes.map(s => [s]))('%s: every copy placed, no two slots overlap, every target inside the shape', name => {
         const d = rasterizeProcedural(name, 128);
