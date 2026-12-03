@@ -13,7 +13,7 @@ import { Vec4 } from '../../../mol-math/linear-algebra/3d/vec4';
 import { ValueCell } from '../../../mol-util/value-cell';
 import { loopReach, OrderPart, OrderTower, OrderTowerPorts, SlotPadding } from '../order-tower';
 import { pictureDensity, ShapeSources } from '../shape-sources';
-import { layoutShape, matchAlongCurve, ProceduralShapes, rasterizeProcedural, ShapeDensity, ShapeKind, ShapeLayout, ShapeSource } from '../shape-targets';
+import { layoutShape, matchAlongCurve, ProceduralShapes, rasterizeProcedural, ShapeDensity, ShapeKind, ShapeLayout, ShapeMaskLevel, ShapeSource } from '../shape-targets';
 
 // a small deterministic generator, so a failure is repeatable
 function rng(seed: number) {
@@ -115,7 +115,7 @@ describe('shape targets: placement', () => {
             expect(p.length).toBe(3 * mixed[k].count);
             for (let i = 0; i < mixed[k].count; i++) {
                 expect(Number.isFinite(p[3 * i])).toBe(true);
-                if (densityAt(d, layout, p[3 * i], p[3 * i + 1]) <= 0) outside++;
+                if (densityAt(d, layout, p[3 * i], p[3 * i + 1]) <= ShapeMaskLevel) outside++;
             }
         });
         expect(outside).toBe(0);
