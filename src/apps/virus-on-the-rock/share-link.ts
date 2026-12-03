@@ -336,6 +336,12 @@ export function encodeShareDocument(doc: ShareDocument): Promise<string> {
 
 /** undefined: the hash is not a shared link. Else the document and its notes, or why it cannot be read */
 export async function decodeShareFragment(hash: string): Promise<ShareDecoded | undefined> {
+    const read = await readFragmentData(hash);
+    return read?.ok ? readShareDocument(read.data) : read;
+}
+
+/** the parsed JSON of a link, unchecked; undefined: not a shared link */
+async function readFragmentData(hash: string): Promise<{ ok: true, data: unknown } | { ok: false, error: string } | undefined> {
     const payload = readShareFragment(hash);
     if (payload === undefined) return;
     if (payload.length > MaxSharePayloadLength) return { ok: false, error: TooLarge };
@@ -354,7 +360,7 @@ export async function decodeShareFragment(hash: string): Promise<ShareDecoded | 
     } catch {
         return { ok: false, error: Damaged };
     }
-    return readShareDocument(data);
+    return { ok: true, data };
 }
 
 /** the page's address with the fragment; the query is kept (a `?debug` page shares a `?debug` page) */
@@ -370,6 +376,9 @@ export async function createShareLink(loc: { readonly origin: string, readonly p
     const { doc, notes } = buildShareDocument({ ...state, source });
     return { url: shareUrl(loc, await encodeShareDocument(doc)), notes };
 }
+
+/** the ports that set a resolved document's settings, with no structure or audio load */
+export type ShareSettingsPorts = Pick<ShareApplyPorts, 'applyPreset' | 'setRoutes' | 'setLoop' | 'setAnalysis' | 'setAnimation'>;
 
 /** what opening a link does in the app, through its existing load paths */
 export type ShareApplyPorts = {
@@ -414,6 +423,33 @@ async function loadSharedStructure(ports: ShareApplyPorts, structure: ShareStruc
 }
 
 /**
+ * The preset, then the document over it; the routes before the motions, so the route follower's switches do not undo
+ * the document's. Rejects when a port does
+ */
+export async function applyShareSettings(shared: ShareResolved, ports: ShareSettingsPorts): Promise<void> {
+    await ports.applyPreset(shared.preset);
+    ports.setRoutes(shared.routes);
+    ports.setLoop(shared.loop);
+    ports.setAnalysis(shared.analysis);
+    await ports.setAnimation(shared.animation);
+}
+
+/**
+ * Applies the settings of the link in `hash` to the scene as it is: its structure, audio and the notes on them are
+ * ignored. Undefined: not a shared link. The preset applied and the notes, or why the link cannot be read (nothing
+ * applied then); plain text, not HTML-escaped: the caller escapes before a toast. Rejects when a port does
+ */
+export async function applyShareFragment(hash: string, ports: ShareSettingsPorts): Promise<{ ok: true, preset: AudioReactivePresetName, notes: string[] } | { ok: false, error: string } | undefined> {
+    const read = await readFragmentData(hash);
+    if (!read?.ok) return read;
+    const settings = isRecord(read.data) ? { ...read.data, structure: void 0, audio: void 0, unshared: void 0 } : read.data;
+    const decoded = readShareDocument(settings);
+    if (!decoded.ok) return decoded;
+    await applyShareSettings(resolveShareDocument(decoded.doc), ports);
+    return { ok: true, preset: decoded.doc.preset, notes: decoded.notes };
+}
+
+/**
  * Opens the link in `hash` in place of the startup preset, structure and audio. False when there is no link, or it
  * cannot be read (the error is told): the caller goes on with its defaults. The order matters: every structure load
  * re-applies the active preset ('keep'), so the structure comes first, then the preset and the document over it; the
@@ -433,11 +469,7 @@ export async function openShareLink(hash: string, rawPorts: ShareApplyPorts): Pr
     const notes = [...decoded.notes];
     await loadSharedStructure(ports, shared.structure ?? { meso: DefaultMesoscaleId }, notes);
     try {
-        await ports.applyPreset(shared.preset);
-        ports.setRoutes(shared.routes);
-        ports.setLoop(shared.loop);
-        ports.setAnalysis(shared.analysis);
-        await ports.setAnimation(shared.animation);
+        await applyShareSettings(shared, ports);
         ports.notify(['Opened a shared preset.', ...notes].join(' '), false);
     } catch (e) {
         ports.notify(`The shared preset could not be applied: ${e}`, true);
