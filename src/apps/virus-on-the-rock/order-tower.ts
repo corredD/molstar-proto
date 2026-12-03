@@ -333,6 +333,9 @@ export class OrderTower {
     /** the Shape loop: rounds of Shape so far (which shape comes next), the 2D layout of the last shape and scene, its radius */
     private shapeRounds = 0;
     private shapeLayout: { key: string, layout: ShapeLayout } | undefined;
+    /** the layouts of the shapes seen with this scene (Cycle of shapes: a handful), dropped when the scene changes */
+    private readonly shapeCache = new Map<string, ShapeLayout>();
+    private shapeScene = '';
     private shapeRadius = 0;
     /** 2D layouts made so far (tests: once per shape and scene, not per round) */
     shapeLayouts = 0;
@@ -440,11 +443,20 @@ export class OrderTower {
         }
         const source = ports.shape(this.shapeRounds);
         if (!source || this.inputs.length === 0) { this.shapeRadius = 0; return; }
-        let key = source.key;
-        for (const input of this.inputs) key += `|${input.count}:${input.radius}`;
+        let sceneKey = '';
+        for (const input of this.inputs) sceneKey += `|${input.count}:${input.radius}`;
+        if (sceneKey !== this.shapeScene) { this.shapeCache.clear(); this.shapeScene = sceneKey; }
+        const key = source.key + sceneKey;
         if (this.shapeLayout?.key !== key) {
-            this.shapeLayout = { key, layout: layoutShape(source.density, this.inputs, 1, source.relief) };
-            this.shapeLayouts++;
+            let layout = this.shapeCache.get(source.key);
+            if (!layout) {
+                layout = layoutShape(source.density, this.inputs, 1, source.relief);
+                this.shapeLayouts++;
+                // a user may load picture after picture: keep a few
+                if (this.shapeCache.size >= 8) this.shapeCache.clear();
+                this.shapeCache.set(source.key, layout);
+            }
+            this.shapeLayout = { key, layout };
         }
         this.shapeRadius = this.shapeLayout.layout.reach;
         if (active !== 'shape') return;

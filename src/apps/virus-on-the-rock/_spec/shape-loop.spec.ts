@@ -397,6 +397,22 @@ describe('OrderTower, the Shape loop and objects that change mid-round (review M
     });
 });
 
+describe('OrderTower, a cycle of shapes (review S3)', () => {
+    it('keeps the layout of each shape: alternating two shapes over six rounds lays out two', () => {
+        const scene = fakeScene([{ count: 100, radius: 10, objects: 1 }]);
+        const tower = new OrderTower(scene.ports);
+        const heart: ShapeSource = { key: 'heart', density: rasterizeProcedural('heart', 64), relief: 0 };
+        const star: ShapeSource = { key: 'star', density: rasterizeProcedural('star', 64), relief: 0 };
+        scene.setDrive(1);
+        for (let r = 0; r < 6; r++) {
+            scene.setShape(r % 2 ? star : heart);
+            scene.setPhase(0.01); tower.update();
+            scene.setPhase(0.5); tower.update();
+        }
+        expect(tower.shapeLayouts).toBe(2);
+    });
+});
+
 describe('OrderTower, the Shape loop and the camera', () => {
     it('frames again when a round of Shape brings a shape that reaches further than the camera was framed on, even by less than a quarter', () => {
         const scene = fakeScene([{ count: 120, radius: 30, objects: 1 }]);
