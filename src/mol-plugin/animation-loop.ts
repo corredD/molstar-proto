@@ -114,6 +114,7 @@ export class PluginAnimationLoop {
             // while an Attract round runs its state stays, whatever was chosen since (the motion changes at the wrap)
             attractWanted: attractStateKept(this.plugin.managers.audioReactive.state.motionLoop.value.kind, loop.active),
             order: this.plugin.managers.audioReactive.orderBasis,
+            shapeTargets: this.plugin.managers.audioReactive.shapeTargets,
             illumination: drives.illumination * IlluminationGlow,
             hue: Math.min(1, drives.colorSpectrum * HueTurnPerDrive),
             scopeCount: this.plugin.managers.audioReactive.scopeCount,

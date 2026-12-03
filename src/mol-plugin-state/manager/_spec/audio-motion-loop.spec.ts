@@ -165,12 +165,12 @@ describe('the motion loop clock (always on)', () => {
         expect(clock.phase).toBeCloseTo(0.5, 1);
     });
 
-    it('Cycle runs tower, vortex, gravity, attract, tower, one round each, switching only where the phase wraps', () => {
+    it('Cycle runs tower, vortex, gravity, attract, shape, tower, one round each, switching only where the phase wraps', () => {
         const clock = new MotionLoopClock();
         const s = settings({ kind: 'cycle', periodS: 2 });
         const seen: string[] = [];
         let last = 0, changesOffWrap = 0, prev = clock.active;
-        run(clock, s, 0.5, 14, 0, 0, () => {
+        run(clock, s, 0.5, 16, 0, 0, () => {
             if (clock.active !== prev) {
                 if (prev !== 'off' && !(clock.phase < last)) changesOffWrap++;
                 seen.push(clock.active);
@@ -179,7 +179,7 @@ describe('the motion loop clock (always on)', () => {
             last = clock.phase;
         });
         expect(changesOffWrap).toBe(0);
-        expect(seen.slice(0, 5)).toEqual(['tower', 'vortex', 'gravity', 'attract', 'tower']);
+        expect(seen.slice(0, 6)).toEqual(['tower', 'vortex', 'gravity', 'attract', 'shape', 'tower']);
     });
 
     it('a motion chosen mid-round starts at the next wrap (no jump); Off finishes the round', () => {
