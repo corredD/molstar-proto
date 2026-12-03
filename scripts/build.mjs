@@ -12,7 +12,7 @@ import { sassPlugin } from 'esbuild-sass-plugin';
 import * as os from 'os';
 import * as http from 'http';
 import * as https from 'https';
-import { listenHost, resolveRequestPath } from './dev-server-path.mjs';
+import { hostAllowed, listenHost, resolveRequestPath } from './dev-server-path.mjs';
 
 const GalleryRecordings = './src/apps/virus-on-the-rock/gallery/recordings';
 
@@ -459,6 +459,11 @@ async function main() {
     const sslEnabled = fs.existsSync(certfile) && fs.existsSync(keyfile);
     const protocol = sslEnabled ? 'https' : 'http';
     const requestHandler = (req, res) => {
+        if (!hostAllowed(req.headers.host, !!args.host)) {
+            res.writeHead(403, { 'Content-Type': 'text/plain; charset=utf-8' });
+            res.end('Forbidden: this dev server answers localhost only (start it with --host to serve the network)');
+            return;
+        }
         const resolved = resolveRequestPath('.', req.url);
         if (resolved.status) {
             res.writeHead(resolved.status, { 'Content-Type': 'text/plain; charset=utf-8' });
