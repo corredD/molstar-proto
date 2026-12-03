@@ -84,3 +84,20 @@ Brief ~300 production lines. Built: `entry-info.ts` 338 (of which about 120 are 
 
 | Finding | Severity | Verdict | Commit / open |
 | ------- | -------- | ------- | ------------- |
+| M1 entry-card-source.ts: a scan of the entries per part (O(P²)) | must-fix (reviewer), nit by the skeptic: about 106 parts in the examples, 0.16 ms | confirmed (half; "thousands of parts" refuted) | fixed: indexed once, spec `entry-card-source.spec.ts` with an n/4n guard and a quadratic control |
+| S1 the card re-read after every sync (new `loadedEntries` array) | should-fix | confirmed (minor) | fixed with M1: memo keyed on the entries' refs and labels; the dead `currentStructureLabel` dependency removed (N1) |
+| S2 the card covers Mol*'s settings and screenshot panels | should-fix | confirmed (raised) | fixed: the card is hidden while a `.msp-viewport-controls-panel` is open; `settings-open.png` |
+| S3 the Edit Patch drawer covers the (i) | should-fix | confirmed (minor) | fixed: the drawer starts at 98 px; headless: (i) bottom 91, drawer top 98 |
+| S4 the 2plv summary gives the Sabin 2.4 A of another entry (1PVC) | should-fix | confirmed (worse than reported) | fixed, test first (3 failing) |
+| S5 the 2buk summary overstates its abstract | should-fix | confirmed | fixed with S4 |
+| X1 (skeptic) 2tbv, 4rhv, 2plv summaries add "icosahedral", not in their abstracts | should-fix | confirmed | fixed with S4 |
+| S6 the exosome paper for the 2024 file | should-fix | refuted: mesoscope's list.json cites this DOI for this file | none |
+| S7 `readEntryCard` untested | should-fix | confirmed (minor) | fixed with M1 |
+| S8 the view receives the whole `PluginContext` (no port wired in `create`) | should-fix | confirmed, recorded in Decided | open: wire in `VirusOnTheRockApp.create` once `app.tsx` is free (queue) |
+| N2 resolution rounded to a hundredth | nit | confirmed | left: PDB values are 2 decimals |
+| N3 "From: download" for an unknown root; N4 duplicate DOI link; N5 DOI not encoded (`#`) | nit | plausible / mostly refuted | left open |
+| N6 root climb duplicated from `getMesoscaleGroup`, literals instead of `MesoscaleBaseTag` | nit | confirmed | left open |
+| N8 virus menu 36 px lower under the (i) | nit | confirmed, cosmetic | left open |
+| X2 "N of N loaded" always the last | nit | confirmed | fixed: reads "Last of N loaded" |
+| X3 a dropped `.pdb` has almost no header data (Mol*'s converter keeps HEADER and REMARK 350) | low | plausible | left open: the card says local file, the name and the atoms |
+| X4 Machinery of Life has a credit link in list.json (a PDB-101 page, not a paper) | nit | confirmed | left: provenance only |
