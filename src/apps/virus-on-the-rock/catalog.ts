@@ -13,6 +13,7 @@ import { BlobSurfaceRepresentationProvider } from '../../mol-repr/structure/repr
 import { SpacefillRepresentationProvider } from '../../mol-repr/structure/representation/spacefill';
 import { AudioReactivePresetName, LpumpRouteDrafts } from '../../mol-plugin-state/helpers/audio-reactive-presets';
 import { AudioReactiveAnimationManagerValues } from '../../mol-plugin-state/manager/audio-reactive-animation';
+import { type MotionLoopSettings } from '../../mol-geo/geometry/motion-loop';
 import { type AudioRouteDraft } from '../../mol-plugin-state/manager/audio-routing';
 import { MmcifFormat } from '../../mol-model-formats/structure/mmcif';
 import { Trajectory } from '../../mol-model/structure';
@@ -87,6 +88,10 @@ export const MesoscaleExamples: MesoscaleExample[] = [
 /** the dev server: where the repo's own local files are served */
 export const IsLocalHost = typeof location !== 'undefined' && /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname);
 export const DefaultPresetName: AudioReactivePresetName = 'drums-bass-burst';
+/** the model the page opens on (a MesoscaleExamples id); DefaultPdbId when it cannot be loaded */
+export const DefaultMesoscaleId = 'machineryoflife';
+/** the motion loop at startup: always on in this app (Ludo, 2026-12-01); the core default is Off */
+export const BootMotionLoop: Partial<MotionLoopSettings> = { kind: 'cycle' };
 /** Starting values of the effect knobs: the beat threshold where the presets keep it (0.05 fired a beat every frame), a moderate axis travel */
 export const DefaultEffectKnobs: Partial<AudioReactiveAnimationManagerValues> = {
     wiggleEffectScale: 1,
