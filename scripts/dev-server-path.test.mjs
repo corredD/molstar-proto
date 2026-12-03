@@ -9,7 +9,7 @@
 import { test } from 'node:test';
 import * as assert from 'node:assert/strict';
 import * as path from 'node:path';
-import { resolveRequestPath, listenHost } from './dev-server-path.mjs';
+import { resolveRequestPath, listenHost, hostAllowed } from './dev-server-path.mjs';
 
 const root = path.resolve('/tmp/repo');
 
@@ -27,7 +27,7 @@ test('an encoded slash cannot climb out of the root', () => {
     assert.deepEqual(resolveRequestPath(root, '/build/..%2f..%2f..%2fsecret'), { status: 403 });
 });
 
-test('an encoded backslash or a sibling folder with the same prefix cannot escape', () => {
+test('a sibling folder with the same prefix or encoded dots cannot escape', () => {
     assert.deepEqual(resolveRequestPath(root, '/..%2frepo-other%2ffile'), { status: 403 });
     assert.deepEqual(resolveRequestPath(root, '/%2e%2e%2f%2e%2e%2fetc%2fhosts'), { status: 403 });
 });
@@ -53,4 +53,22 @@ test('the server listens on this machine only unless --host asks for the network
     assert.equal(listenHost(false), '127.0.0.1');
     assert.equal(listenHost(undefined), '127.0.0.1');
     assert.equal(listenHost(true), '0.0.0.0');
+});
+
+test('an encoded backslash and a double-encoded slash stay inside the root (review S3)', () => {
+    for (const url of ['/..%5c..%5cetc%5chosts', '/..%252f..%252fetc%252fhosts']) {
+        const r = resolveRequestPath(root, url);
+        const rel = r.file ? path.relative(root, r.file) : '..';
+        assert.ok(rel !== '..' && !rel.startsWith(`..${path.sep}`) && !path.isAbsolute(rel), `${url} -> ${JSON.stringify(r)}`);
+    }
+});
+
+test('a protocol-relative target is a path, not a host (review N6)', () => {
+    assert.deepEqual(resolveRequestPath(root, '//build/virus-on-the-rock/index.html'), { file: path.join(root, 'build/virus-on-the-rock/index.html') });
+});
+
+test('without --host, only a local Host header is answered: a DNS-rebound page cannot read the repo (review S1)', () => {
+    for (const h of ['localhost', 'localhost:1338', '127.0.0.1', '127.0.0.1:1338', '[::1]', '[::1]:1338', 'LOCALHOST:1338']) assert.equal(hostAllowed(h, false), true, h);
+    for (const h of ['attacker.example', 'attacker.example:1338', '192.168.1.169:1338', '', undefined, 'localhost.attacker.example', '127.0.0.1.nip.io:1338']) assert.equal(hostAllowed(h, false), false, String(h));
+    assert.equal(hostAllowed('192.168.1.169:1338', true), true);
 });

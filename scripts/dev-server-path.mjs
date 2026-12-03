@@ -42,3 +42,8 @@ export function resolveRequestPath(root, rawUrl) {
 export function listenHost(host) {
     return host ? '0.0.0.0' : '127.0.0.1';
 }
+
+/** stub: today any Host is answered */
+export function hostAllowed(hostHeader, openToNetwork) {
+    return true;
+}
