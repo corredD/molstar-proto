@@ -88,3 +88,16 @@ Brief: ~350 production lines plus recordings. Built: ~600 production lines (`car
 
 | Finding | Severity | Verdict | Commit / open |
 | ------- | -------- | ------- | ------------- |
+| 1 core-changes.md lacks the recording script | must-fix | confirmed | 2dc0115a4a |
+| 2 recording script's page.evaluate waits unbounded (stalled fetch, `--start 0`) | should-fix, lowered to nit | plausible (a failed load does reject and the browser closes) | open: a dev script run by hand, Ctrl-C ends it |
+| 3 `listSaved` has no cap on read | should-fix, lowered to nit | confirmed | bec7cf6679 |
+| 4 a saved preset cannot be named; the Routing card's popover has no Save | should-fix | confirmed | 3a19d767a4 |
+| 5 bundle guard sees only single-line direct imports | should-fix | confirmed (probe) | bec7cf6679: the spec builds `page.ts` with esbuild and reads its inputs and size |
+| 6 weak assertions (registry page, 0-byte webm, cap 1) | should-fix | confirmed | bec7cf6679 |
+| 7 the Presets chip leaves the app in the same tab (song stops, local routes lost) | should-fix (design call) | confirmed | open: Ludo's call (same tab as built; `target=_blank` is one attribute) |
+| 8 the save failure message blames storage for every cause | should-fix, lowered to nit | plausible | 3a19d767a4: the message names both causes |
+| 9 dev server: `%2f` path traversal, a bad `%` escape kills it | pre-existing (fork commit 1a32a9c8a0), out of lane | confirmed | open: its own fix; it binds 0.0.0.0 |
+| N1 `isSaved` accepts any preset string | nit | confirmed | bec7cf6679 |
+| nits 10, 11, 15-19, N2 (416 for `bytes=5-2`, `e.g.` in firstSentence, ffmpeg error text, `fragmentOf` hand-built, delete re-renders every video, no autoplay without IntersectionObserver, token copy, no line clamp, spec imports from catalog) | nit | left open | |
+| nits 12, 13, 14 (misplaced comment, header phase, registry table check) | nit | fixed | 3a19d767a4 |
+
