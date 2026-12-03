@@ -12,6 +12,7 @@ import { sassPlugin } from 'esbuild-sass-plugin';
 import * as os from 'os';
 import * as http from 'http';
 import * as https from 'https';
+import { execSync } from 'child_process';
 import { hostAllowed, listenHost, resolveRequestPath } from './dev-server-path.mjs';
 
 const GalleryRecordings = './src/apps/virus-on-the-rock/gallery/recordings';
@@ -269,6 +270,7 @@ async function createBundle(app) {
             'process.env.DEBUG': JSON.stringify(process.env.DEBUG || false),
             __MOLSTAR_PLUGIN_VERSION__: JSON.stringify(VERSION),
             __MOLSTAR_BUILD_TIMESTAMP__: `${TIMESTAMP}`,
+            __VOTR_COMMIT__: JSON.stringify(COMMIT),
         },
     });
 
@@ -402,6 +404,14 @@ const includeSourceMap = !args.no_src_map;
 const NODE_ENV_PRD = isProduction || process.env.NODE_ENV === 'production';
 const VERSION = isProduction ? JSON.parse(fs.readFileSync('./package.json', 'utf8')).version : '(dev build)';
 const TIMESTAMP = Date.now();
+/** the commit built, for Virus on the Rock's version label (Ludo, 2026-12-03); '' without git */
+const COMMIT = (() => {
+    try {
+        return execSync('git rev-parse --short=10 HEAD', { stdio: ['ignore', 'pipe', 'ignore'] }).toString().trim();
+    } catch (e) {
+        return '';
+    }
+})();
 
 const apps = (!args.apps ? [] : (args.apps.length ? args.apps.map(a => findApp(a, 'app')).filter(a => a) : Apps.filter(a => a.kind === 'app')));
 const examples = (!args.examples ? [] : (args.examples.length ? args.examples.map(e => findApp(e, 'example')).filter(a => a) : Apps.filter(a => a.kind === 'example')));

@@ -1183,10 +1183,12 @@ export class VirusOnTheRockApp {
     }
 
     async playAudio() {
+        this.patchState({ userPaused: false });
         await this.viewer.plugin.managers.audioReactive.play();
     }
 
     pauseAudio() {
+        this.patchState({ userPaused: true });
         this.viewer.plugin.managers.audioReactive.pause();
     }
 

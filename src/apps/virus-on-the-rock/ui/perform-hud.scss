@@ -459,6 +459,16 @@ button.votr-c-fold {
     gap: 8px;
 }
 
+/* the build's version, right of the Bars ... Zen pill, outside it (Ludo, 2026-12-03) */
+.votr-c-version {
+    font-size: 0.7rem;
+    font-variant-numeric: tabular-nums;
+    color: var(--vor-text-dim);
+    opacity: 0.8;
+    white-space: nowrap;
+    user-select: text;
+}
+
 .votr-c-load {
     position: absolute;
     top: 70px;
@@ -640,3 +650,22 @@ button.votr-c-fold {
 .votr-pm-title { padding: 0 10px; font-weight: 600; font-size: 0.85rem; }
 .votr-pm-desc { padding: 0 10px; font-size: 0.72rem; color: var(--vor-text-dim); }
 .votr-pm-empty { margin-top: 10px; font-size: 0.8rem; color: var(--vor-text-dim); }
+
+/* the play button while a song waits for a click (autoplay blocked, or the song ended): a pulsing ring after 1.5 s,
+   so a normal start never shows it (Ludo, 2026-12-03) */
+.votr-play-nudge {
+    position: relative;
+    animation: votr-play-nudge 1.4s ease-in-out 1.5s infinite;
+}
+
+@keyframes votr-play-nudge {
+    0%, 100% { box-shadow: 0 0 0 0 rgba(120, 220, 255, 0.0); transform: scale(1); }
+    50% { box-shadow: 0 0 0 8px rgba(120, 220, 255, 0.45); transform: scale(1.12); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .votr-play-nudge {
+        animation: none;
+        box-shadow: 0 0 0 3px rgba(120, 220, 255, 0.7);
+    }
+}

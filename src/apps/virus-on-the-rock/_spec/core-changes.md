@@ -403,3 +403,7 @@ Each its own commit, no app hunks; see [progress/2026-12-02-shape-loop.md](../pr
 
 - **`mol-plugin-state/manager/audio-reactive-animation.ts`** (412696f939, own commit, no app hunks): the mix gain and the stem player connect to one output bus (a GainNode) that connects to `ctx.destination`; `recordStream()` returns the stream of one `MediaStreamAudioDestinationNode` tapped on that bus (made on first call, kept); what the speakers play is unchanged.
 - Tests: `audio-record-tap.spec.ts` (new); `audio-reactive-ports.spec.ts` (its connection log now has the bus).
+
+## version-label (2026-12-03)
+
+- **`scripts/build.mjs`** (the fork's build script, outside the app folder): `__VOTR_COMMIT__`, the short commit of the build (`git rev-parse --short=10 HEAD`, '' without git), defined beside `__MOLSTAR_BUILD_TIMESTAMP__` for the apps; read by VotR's `version-label.ts`. *votr only*.

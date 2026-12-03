@@ -44,6 +44,8 @@ export type VirusOnTheRockState = {
     assemblyAxisAmplitudeScale: number,
     beatThreshold: number,
     audioPlaying: boolean,
+    /** the user paused the song (Pause): no play nudge then */
+    userPaused: boolean,
     hasAssemblyAxes: boolean,
     axisCycleEnabled: boolean,
     axisCycleEvery: number,
@@ -86,6 +88,14 @@ export function getAxisOptions(symmetry: AssemblySymmetryValue | undefined): Axi
         { value: 'highest', label: 'Auto' },
         ...orders.map(order => ({ value: `${order}` as AudioReactiveAssemblyAxisOrder, label: `${order}-fold` }))
     ];
+}
+
+/**
+ * Whether the play button asks to be clicked (Ludo, 2026-12-03): a song is loaded and not playing, and the user did
+ * not pause it: autoplay was blocked (play() rejected or never settled), or the song ended.
+ */
+export function playNudge(s: Pick<VirusOnTheRockState, 'audioLoaded' | 'audioPlaying' | 'userPaused'>) {
+    return s.audioLoaded && !s.audioPlaying && !s.userPaused;
 }
 
 export function formatPresetLabel(name: AudioReactivePresetName) {
@@ -227,6 +237,7 @@ export function createInitialState(params: AudioReactiveAnimationManagerValues, 
         assemblyAxisAmplitudeScale: params.assemblyAxisAmplitudeScale,
         beatThreshold: 0.05,
         audioPlaying: false,
+        userPaused: false,
         hasAssemblyAxes: false,
         axisCycleEnabled: true,
         axisCycleEvery: 1,
