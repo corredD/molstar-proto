@@ -307,6 +307,18 @@ describe('the structure a link would carry after a PDB load', () => {
     });
 });
 
+describe('share link: audio served with the app', () => {
+    it('a file next to the page (a relative URL, the bundled example) travels as its full address, not as a local file', async () => {
+        const state = baselineState('lpump');
+        state.source = { audio: { url: 'examples/angine.mp3', label: 'angine.mp3' } };
+        const { url, notes } = await createShareLink(Loc, state);
+        expect(notes).toEqual([]);
+        const decoded = await decodeShareFragment(url.slice(url.indexOf('#')));
+        expect(decoded).toMatchObject({ ok: true });
+        if (decoded?.ok) expect(decoded.doc.audio).toEqual({ url: 'https://example.org/build/virus-on-the-rock/examples/angine.mp3', label: 'angine.mp3' });
+    });
+});
+
 describe('share link: the number of routes is bounded', () => {
     it('a link of 500 routes keeps MaxShareRoutes of them, and says so', async () => {
         const routes = Array.from({ length: 500 }, () => ({ source: 'beat', mode: 'level', target: 'wiggle' }));

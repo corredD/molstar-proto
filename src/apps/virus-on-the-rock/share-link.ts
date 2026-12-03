@@ -420,7 +420,10 @@ export function shareUrl(loc: { readonly origin: string, readonly pathname: stri
 
 /** the link for the app's state, and the notes on what it leaves out */
 export async function createShareLink(loc: { readonly origin: string, readonly pathname: string, readonly search: string }, state: ShareState): Promise<{ url: string, notes: string[] }> {
-    const { doc, notes } = buildShareDocument(state);
+    // a file served with the app ('examples/angine.mp3') is public: its address from the page's
+    const audio = state.source.audio;
+    const source = audio && audio !== 'local' && !/^[a-z][a-z0-9+.-]*:/i.test(audio.url) ? { ...state.source, audio: { ...audio, url: new URL(audio.url, loc.origin + loc.pathname).href } } : state.source;
+    const { doc, notes } = buildShareDocument({ ...state, source });
     return { url: shareUrl(loc, await encodeShareDocument(doc)), notes };
 }
 
