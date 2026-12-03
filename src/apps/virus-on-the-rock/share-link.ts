@@ -428,8 +428,10 @@ export type ShareApplyPorts = {
     setLoop(loop: MotionLoopSettings): void,
     setAnalysis(values: ShareAnalysis): void,
     setAnimation(values: ShareAnimation): Promise<unknown>,
-    /** undefined: the app's default audio. May stay pending (autoplay blocked): it comes last */
+    /** undefined: the app's default audio, played as at boot. Loads only a shared one (`play` plays it) */
     loadAudio(audio: ShareAudio | undefined): Promise<unknown>,
+    /** rejects when autoplay is blocked (a tab opened from a link has no user gesture); may stay pending */
+    play(): Promise<unknown>,
     notify(message: string, error: boolean): void,
 };
 
@@ -482,6 +484,9 @@ export async function openShareLink(hash: string, ports: ShareApplyPorts): Promi
         await ports.loadAudio(shared.audio);
     } catch (e) {
         ports.notify(`The shared audio could not be loaded: ${e}`, true);
+        return true;
     }
+    // not awaited: play() may stay pending; a refusal is the browser's autoplay rule, not a failure
+    if (shared.audio) ports.play().catch(() => ports.notify('Autoplay was blocked: press Play to hear the shared audio.', false));
     return true;
 }

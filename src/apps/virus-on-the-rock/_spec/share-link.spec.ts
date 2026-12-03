@@ -305,9 +305,9 @@ describe('share link: opening one at boot', () => {
         const { url } = await createShareLink(Loc, state);
         const { calls, scene, ports } = fakePorts();
         expect(await openShareLink(url.slice(url.indexOf('#')), ports)).toBe(true);
-        expect(calls.map(c => c[0])).toEqual(['structure', 'preset', 'routes', 'loop', 'analysis', 'animation', 'note', 'audio']);
+        expect(calls.map(c => c[0])).toEqual(['structure', 'preset', 'routes', 'loop', 'analysis', 'animation', 'note', 'audio', 'play']);
         expect(calls[0][1]).toEqual({ pdb: '1stm' });
-        expect(calls[calls.length - 1][1]).toEqual({ url: 'https://example.org/a.mp3' });
+        expect(calls[calls.length - 2][1]).toEqual({ url: 'https://example.org/a.mp3' });
         const want = expected(state);
         expect(scene.preset).toBe('parts-vortex');
         expect(scene.animation).toMatchObject(want.animation);

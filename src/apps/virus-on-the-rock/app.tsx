@@ -379,8 +379,9 @@ export class VirusOnTheRockApp {
             setLoop: loop => audio.setMotionLoop(loop),
             setAnalysis: values => audio.setParams(values),
             setAnimation: async values => { await this.updateAnimationOptions(values); this.patchState(getMotionTargetState(plugin.managers.structure.component.state.options.animation)); },
-            loadAudio: async a => { if (!a) return this.loadDefaultAudio(); await audio.loadUrl(await resolveAudioUrl(a.url), a.label); this.shareSource = { ...this.shareSource, audio: a }; await audio.play(); },
-            notify: (message, error) => PluginCommands.Toast.Show(plugin, { title: error ? 'Shared link failed' : 'Shared link', message, key: 'vor-share-link', timeoutMs: 8000 }),
+            loadAudio: async a => { if (!a) return this.loadDefaultAudio(); await audio.loadUrl(await resolveAudioUrl(a.url), a.label); this.shareSource = { ...this.shareSource, audio: a }; },
+            play: () => audio.play(),
+            notify: (message, error) => PluginCommands.Toast.Show(plugin, { title: error ? 'Shared link failed' : 'Shared link', message, timeoutMs: 8000 }),
         });
     }
 
