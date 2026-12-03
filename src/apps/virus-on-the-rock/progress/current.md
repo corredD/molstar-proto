@@ -6,8 +6,12 @@ queue ([TODO.md](../TODO.md)).
 
 ## In flight
 
-- shape-loop (branch `votr/shape-loop`, [progress](2026-12-02-shape-loop.md), port 1356, Opus): the parts rearrange into a shape or a face (heart, star, face, word, your own picture) and back, a new loop in Cycle.
-- queued, waiting on Ludo's OK: motion-registry (one spec for sources, motions, presets), entry-card (summary + provenance card, (i) toggle), then share-link (preset in a `#p=` URL), then preset-gallery (landing page, recorded loops).
+Two lanes at a time (Ludo, 2026-12-02); a lane is cleared once merged.
+
+- shape-loop ([PR #99](https://github.com/corredD/molstar-proto/pull/99), [progress](2026-12-02-shape-loop.md)): the parts rearrange into a shape, a face, a word or your picture and back; Shape in Cycle, Parts shape preset. Open: the closed form chosen over the spring (no overlap at the hold); a long word pulls the camera far back.
+- motion-registry (branch `votr/motion-registry`, [progress](2026-12-02-motion-registry.md), Sonnet): one spec page for sources, motions, loops and presets, with a test that keeps it complete.
+- entry-card (branch `votr/entry-card`, [progress](2026-12-02-entry-card.md), port 1357, Sonnet): summary and provenance card top right, (i) toggle by Load Structure.
+- queued: share-link (preset in a `#p=` URL; after entry-card merges, both touch app.tsx), then preset-gallery (landing page, recorded loops).
 
 ## Waiting on Ludo
 
