@@ -1,0 +1,39 @@
+// headless probe: record 5 s from the built app (serve the lane on 1353)
+const pw = await import('/Users/ludovicautin/molstar-prism-me/node_modules/.pnpm/playwright@1.63.0/node_modules/playwright/index.js');
+const chromium = pw.chromium ?? pw.default.chromium;
+const b = await chromium.launch({ args: ['--use-angle=metal', '--autoplay-policy=no-user-gesture-required'] });
+const page = await b.newPage({ viewport: { width: 1280, height: 720 } });
+page.on('pageerror', e => console.log('pageerror', e.message));
+await page.goto('http://127.0.0.1:1353/build/virus-on-the-rock/index.html');
+await page.waitForFunction(() => window.__vorProbe, null, { timeout: 120000 });
+await page.waitForTimeout(8000);
+const res = await page.evaluate(async () => {
+  const app = window.__vorProbe, am = app.viewer.plugin.managers.audioReactive;
+  // 8 s synthetic click track as wav
+  const sr = 22050, n = sr * 8, buf = new ArrayBuffer(44 + n * 2), v = new DataView(buf);
+  const w = (o, s) => [...s].forEach((c, i) => v.setUint8(o + i, c.charCodeAt(0)));
+  w(0, 'RIFF'); v.setUint32(4, 36 + n * 2, true); w(8, 'WAVEfmt '); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
+  v.setUint32(24, sr, true); v.setUint32(28, sr * 2, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true); w(36, 'data'); v.setUint32(40, n * 2, true);
+  for (let i = 0; i < n; i++) { const t = i / sr, ph = t % 0.5; v.setInt16(44 + i * 2, Math.sin(2 * Math.PI * 80 * t) * Math.exp(-ph * 12) * 20000, true); }
+  await app.loadAudioFile(new File([buf], 'click.wav', { type: 'audio/wav' }));
+  await am.play();
+  const rec = app.recorder;
+  rec.start();
+  await new Promise(r => setTimeout(r, 5000));
+  const states = rec.state.value;
+  // capture the download
+  let got;
+  const a = HTMLAnchorElement.prototype.click;
+  const done = new Promise(res => { HTMLAnchorElement.prototype.click = function () { got = { name: this.download, href: this.href }; HTMLAnchorElement.prototype.click = a; res(); }; });
+  rec.stop(); await done;
+  const blob = await (await fetch(got.href)).blob();
+  const url = URL.createObjectURL(blob);
+  const vid = document.createElement('video'); vid.src = url;
+  await new Promise(r => { vid.onloadedmetadata = r; });
+  if (vid.duration === Infinity) { vid.currentTime = 1e9; await new Promise(r => { vid.ontimeupdate = r; }); }
+  const bytes = new Uint8Array(await blob.arrayBuffer()), has = t => { const e = new TextEncoder().encode(t); outer: for (let i = 0; i < bytes.length - e.length; i++) { for (let j = 0; j < e.length; j++) if (bytes[i + j] !== e[j]) continue outer; return true; } return false; };
+  const tracks = { video: has('V_VP9') || has('V_VP8'), audio: has('A_OPUS') };
+  return { name: got.name, size: blob.size, type: blob.type, duration: vid.duration, states, vw: vid.videoWidth, tracks };
+});
+console.log(JSON.stringify(res));
+await b.close();
