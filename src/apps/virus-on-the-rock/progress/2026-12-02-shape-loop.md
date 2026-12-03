@@ -131,3 +131,20 @@ picture and the cycle of shapes), `order-tower.ts` +113, core ~175 (brief 120), 
 
 | Finding | Severity | Verdict | Commit / open |
 | ------- | -------- | ------- | ------------- |
+| M1 a representation rebuilt mid-round keeps `uShapeBase` -1 (stays home while its sibling holds the shape) | must-fix | confirmed | `83149b2105` |
+| N1 (skeptic) an object hidden at the departure, shown mid-round, keeps an earlier round's base (reads another group's targets) | must-fix | confirmed | `83149b2105` |
+| M2 the class hash sized by the class's own slot: a tiny part beside large ones allocates GBs | must-fix | confirmed | `f27afd1df8` |
+| N2 (skeptic) radius 0 (FastBoundary single-point unit) throws a RangeError in didDraw | should-fix | confirmed (synthetic) | `f27afd1df8` |
+| S3 one-entry layout cache: Cycle of shapes lays out every round (233-784 ms on 40 kinds) | should-fix | confirmed | `4ab1801ac3` |
+| S5 scaling guards without a quadratic control; no guard on a round's cost | should-fix | confirmed | `c3babfbdc3` |
+| S6 inside test counted density <= 0, not <= mask level | nit (was should-fix) | confirmed, test gap | `9fb5057696` |
+| S4 no float textures (WebGL1 without OES_texture_float): parts fly to (1,1,1) | nit (was should-fix) | confirmed by reading | open |
+| silent result if 16 tries fail | nit | plausible, not triggered | open |
+| `uShapeBase` set before the transforms guard | nit | refuted (units objects carry aTransform) | — |
+| `layShape` with no source keeps stale targets | nit | refuted for the UI, plausible via API | open |
+| file input `display: none` vs `vor-file hidden` | nit | confirmed | `ebc53d001c` |
+| `ShapeSources.choice`/`picture` public BehaviorSubjects (two write paths) | nit | confirmed | open |
+
+Gate: lane-reviewer then lane-skeptic (Opus). A first failing-first test for M2 (20,000 parts beside a 0.05 radius) grew a
+jest worker past 80 GB before it was killed; the test was shrunk to read `layout.cells`, and the spec now runs under
+`node --max-old-space-size=2048 jest -w 1`. Screenshots predate the review fixes (none changes the picture at the hold).
