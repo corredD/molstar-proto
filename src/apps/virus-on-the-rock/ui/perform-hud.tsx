@@ -367,7 +367,7 @@ export function PerformHud({ app }: { app: VirusOnTheRockApp }) {
                             </option>
                         ))}
                     </select>
-                    <button ref={presetsChip} type='button' className='votr-alt-btn' aria-haspopup='dialog' aria-expanded={presetsOpen} title='Every preset with a few seconds of its motion; click one to apply it here' onClick={() => setPresetsOpen(true)}>Presets</button>
+                    <button ref={presetsChip} type='button' className='votr-alt-btn' aria-haspopup='dialog' aria-expanded={presetsOpen} title='Every preset with a few seconds of its motion; click one to apply it here' onClick={() => { setDrawerOpen(false); setAudioOpen(false); setVirusOpen(false); setPresetsOpen(true); }}>Presets</button>
                     <StemStatusBadge app={app} />
                     <button
                         type='button'
