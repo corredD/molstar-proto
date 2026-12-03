@@ -170,8 +170,12 @@
 .votr-c-info {
     font-style: italic;
     font-family: Georgia, 'Times New Roman', serif;
-    min-width: 24px;
+    width: 28px;
+    height: 28px;
+    padding: 0;
     justify-content: center;
+    background: rgba(8, 17, 28, 0.78);
+    backdrop-filter: blur(18px);
 }
 
 .votr-entry-card {
