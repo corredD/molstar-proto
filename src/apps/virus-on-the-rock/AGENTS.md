@@ -32,7 +32,8 @@ context compaction; written state and small PRs do not.
   design, hot-path authoring and every review to Opus.
 - **A lane is done** when: it works as the brief's check says; it has tests (failing first for a fix); these pass:
   `npm run lint`, `npx tsc --noEmit -p tsconfig.json`, `npx jest src/apps/virus-on-the-rock src/mol-plugin-state
-  src/mol-repr/structure` (plus the `_spec` folders of any other code it touches), and
+  src/mol-repr/structure` (plus the `_spec` folders of any other code it touches; `node --test 'scripts/**/*.test.mjs'` when it
+  touches `scripts/`, whose tests jest does not run), and
   `node ./scripts/build.mjs -a virus-on-the-rock --prd`; no CHANGELOG.md entry (that file is upstream's and shared
   by every lane): the `_spec` pages it moves are its record, updated in the same PR (`features.md` status,
   `ui.md` for labels and layout, `audio-routing-spec.md` for routing); every change outside this folder is listed in
