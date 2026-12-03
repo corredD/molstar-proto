@@ -261,6 +261,17 @@
     }
 }
 
+/* Below ~1620 px the centred bar (~630 px) reached over the top-left row and hid Clear scene and the (i) (Ludo,
+   2026-12-03): it then sits to the right of that row, clear of Mol*'s viewport icons (56 px) */
+@media (max-width: 1620px) {
+    .votr-c-top-center {
+        left: auto;
+        right: 56px;
+        transform: none;
+        align-items: flex-end;
+    }
+}
+
 .votr-c-caret {
     font-size: 0.65rem;
     opacity: 0.7;
