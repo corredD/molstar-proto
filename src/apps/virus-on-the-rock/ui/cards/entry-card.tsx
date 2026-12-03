@@ -16,7 +16,6 @@ import { useStateSlice } from '../state-slice';
 
 export const selectEntryCard = (s: VirusOnTheRockState) => ({
     loadedEntries: s.loadedEntries,
-    currentStructureLabel: s.currentStructureLabel,
 });
 
 function formatAtoms(n: number) {
@@ -58,6 +57,8 @@ export function EntryCard({ model }: { model: EntryCardModel | undefined }) {
 /** The card for the app's current structure; read again when a sync has changed the loaded entries */
 export function EntryCardSlot({ app }: { app: VirusOnTheRockApp }) {
     const state = useStateSlice(app, selectEntryCard);
-    const model = React.useMemo(() => readEntryCard(app.viewer.plugin, state.loadedEntries), [app, state]);
+    // a sync builds a new array each time (a Blob / Spacefill toggle, an axis change): read again only when the entries differ
+    const key = state.loadedEntries.map(e => `${e.ref}|${e.group?.ref ?? ''}|${e.label}`).join('\n');
+    const model = React.useMemo(() => readEntryCard(app.viewer.plugin, state.loadedEntries), [app, key]);
     return <EntryCard model={model} />;
 }

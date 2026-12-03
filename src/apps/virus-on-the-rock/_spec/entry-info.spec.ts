@@ -169,13 +169,13 @@ describe('pickShownStructure', () => {
 
 describe('describeEntry journal text', () => {
     it('does not double the period of a journal abbreviation', () => {
-        const m = describeEntry({ entryId: '2TBV', label: 'x', provenance: { citation: { title: 'A title', journal: 'J. Mol. Biol.', year: 1984 } }, index: 0, count: 1, root: { kind: 'download', url: 'u' } });
+        const m = describeEntry({ entryId: '2TBV', label: 'x', provenance: { citation: { title: 'A title', journal: 'J. Mol. Biol.', year: 1984 } }, root: { kind: 'download', url: 'u' } });
         expect(m.citationText).toBe('A title. J. Mol. Biol. 1984');
     });
 });
 
 describe('describeEntry', () => {
-    const base = { entryId: '2TBV', label: '2TBV | x', provenance: {}, index: 0, count: 1 };
+    const base = { entryId: '2TBV', label: '2TBV | x', provenance: {} };
     it('names a catalog capsid with its summary and its source', () => {
         const m = describeEntry({ ...base, root: { kind: 'download', url: 'u' } });
         expect(m.name).toBe(EntryInfos.capsids['2tbv'].name);
@@ -184,7 +184,7 @@ describe('describeEntry', () => {
         expect(m.which).toBeUndefined();
     });
     it('says which one it is when several are loaded', () => {
-        expect(describeEntry({ ...base, index: 1, count: 3, root: { kind: 'download', url: 'u' } }).which).toBe('2 of 3 loaded');
+        expect(describeEntry({ ...base, count: 3, root: { kind: 'download', url: 'u' } }).which).toBe('Last of 3 loaded');
     });
     it('shows provenance only for a PDB entry with no verified line', () => {
         const m = describeEntry({ ...base, entryId: '9XYZ', provenance: { title: 'T' }, root: { kind: 'download', url: 'u' } });

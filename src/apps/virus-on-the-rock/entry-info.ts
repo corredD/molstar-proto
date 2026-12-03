@@ -270,7 +270,7 @@ export type EntryLink = { label: string, href: string }
 
 export type EntryCardModel = {
     name: string,
-    /** "2 of 3 loaded", when several are */
+    /** "Last of 3 loaded", when several are */
     which?: string,
     /** the verified line, with its source */
     summary?: string,
@@ -289,7 +289,7 @@ export type EntryCardModel = {
 const PdbIdPattern = /^[0-9][A-Za-z0-9]{3}$/;
 
 export function describeEntry(input: {
-    root: EntryRoot, entryId?: string, label: string, provenance: Provenance, atomCount?: number, index: number, count: number,
+    root: EntryRoot, entryId?: string, label: string, provenance: Provenance, atomCount?: number, count: number,
 }): EntryCardModel {
     const { root, provenance } = input;
     const links: EntryLink[] = [];
@@ -326,7 +326,7 @@ export function describeEntry(input: {
         const line = [c.title && sentence(c.title), c.journal && sentence(c.journal), c.year].filter(Boolean).join(' ');
         if (line) model.citationText = line;
     }
-    if (input.count > 1) model.which = `${input.index + 1} of ${input.count} loaded`;
+    if (input.count > 1) model.which = `Last of ${input.count} loaded`;
     if (info) {
         model.summary = info.summary;
         model.summarySource = info.source;

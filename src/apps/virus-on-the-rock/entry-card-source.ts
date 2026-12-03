@@ -25,8 +25,11 @@ export function readEntryCard(plugin: PluginContext, entries: readonly LoadedEnt
 
     const state = plugin.state.data;
     const ref = current.cell.transform.ref;
-    const entry = entries.find(e => e.ref === ref);
+    // indexed once: a cellPACK example has a part per protein
+    const entryByRef = new Map<string, LoadedEntry>();
+    for (const e of entries) entryByRef.set(e.ref, e);
     const groupKey = (e: LoadedEntry) => e.group?.ref ?? e.ref;
+    const entry = entryByRef.get(ref);
 
     const rootRef = findRootRef(state.tree, ref);
     const rootTransform = rootRef ? state.cells.get(rootRef)?.transform : void 0;
@@ -41,17 +44,17 @@ export function readEntryCard(plugin: PluginContext, entries: readonly LoadedEnt
     }
 
     // the atoms of a group of parts: the sum of what each part holds, never a walk over the atoms
-    let atomCount = 0;
     const key = entry ? groupKey(entry) : ref;
+    let atomCount = 0;
     for (const part of all) {
-        const e = entries.find(x => x.ref === part.cell.transform.ref);
+        const e = entryByRef.get(part.cell.transform.ref);
         if ((e ? groupKey(e) : part.cell.transform.ref) === key) atomCount += part.cell.obj?.data.elementCount ?? 0;
     }
 
-    const keys: string[] = [];
-    for (const e of entries) if (!keys.includes(groupKey(e))) keys.push(groupKey(e));
+    const keys = new Set<string>();
+    for (const e of entries) keys.add(groupKey(e));
     return describeEntry({
         root, entryId: model?.entryId, label: entry?.group?.label ?? entry?.label ?? current.cell.obj?.label ?? ref,
-        provenance, atomCount, index: Math.max(0, keys.indexOf(key)), count: keys.length,
+        provenance, atomCount, count: keys.size,
     });
 }
