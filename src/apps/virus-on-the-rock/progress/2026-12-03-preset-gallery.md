@@ -55,11 +55,34 @@
 
 ## Built
 
+- `gallery.html` + `gallery.js` + `gallery.css` beside the app, a second bundle (no plugin: 35 KB production against the app's 10 MB). Plain DOM: `gallery/cards.ts` (pure: a card per preset, featured first, label and first sentence of the registry description, link `index.html#p=` of the preset on 2TBV), `gallery/store.ts` (pure: My presets in localStorage, every call in try/catch, checked on read, capped at 100), `gallery/page.ts` (sections My presets / Featured / All presets, videos play only in view, a missing recording leaves the poster), `gallery/index.ts`, `gallery.scss` (the app's dark tokens; the app has no light mode).
+- `share-codec.ts` (the wire format) and `featured-presets.ts` split out of `share-link.ts` and `catalog.ts`, re-exported: the page needs the codec and the list, not the plugin.
+- HUD: a **Presets** chip (a link) by the preset select; **Save to gallery** in Share's popover (`ui/share-copy.ts › saveToGallery`). `app.tsx`: 0 lines.
+- `scripts/build.mjs`: an app item may have `pages` and an `entry`; the recordings are copied to `gallery/`; the dev server answers byte ranges and knows `.webm`/`.jpg` (a looping video seeks; the server sent whole files).
+- `scripts/votr-gallery/record-presets.mjs`: one Chromium per preset, in turn; opens the app on the preset's share link, Zen, the same clip (angine.mp3 from 40 s), the canvas copied each draw to 360x240, MediaRecorder VP8 200 kbit/s, `ffmpeg -c copy` for the duration, a poster jpg. 26 presets recorded.
+- Spec pages: features (Gallery row), ui (the page, the chip, Save to gallery), motion-registry (note + recipe step "Record its loop"), core-changes (build.mjs).
+
 ## Decided
+
+- **Second bundle, not a `#gallery` section of the app** (Opus subagent): a section would download the 10 MB plugin bundle for a list of links, branch `app.tsx` before mount, and put `#gallery` and `#p=` on one hash. Trap it found: the page must not import `share-link.ts` or `catalog.ts` (they import the animation manager and the passes: the whole plugin; no `sideEffects` in package.json), hence the two splits. A spec guards it (`gallery bundle`).
+- **The card's link carries `structure: 2TBV`** (Opus subagent): a preset-only link opens on the default mesoscale example, not on what the loop shows. The audio is left out: the default audio plays. **Ludo's call:** whether the link should also carry angine.mp3 (the loop was recorded to it).
+- Stems are off in the recordings: the same band-only reading of the same clip for every preset, no model download (the HTDemucs weights are ~170 MB). Presets built on stem events (Drums & Bass Burst, Steady & Hits) show their stand-in routes.
+- Camera: a preset with its own loop keeps the app's frame (closer, 0.75x the distance); the others frame the model, because the app frames the Cycle's whole reach, which leaves the capsid a dot.
+- Saved cards store the fragment only (no origin: a saved link opens on any host) and play the loop of their base preset.
+- No `?preset=` anywhere: one format, `#p=`.
 
 ## Learned
 
+- Many presets look alike for 4 s of this clip: the capsid is the same, the differences are in how it bursts, wiggles and colours. The loops are honest, not distinct. A longer or a second clip is a call for Ludo.
+- `fileLoaderPlugin` writes an html by its basename: the page cannot be called `index.html`.
+- `copy` in `build.mjs` runs once and is not watched: re-record, then restart the dev server (or build) for the build folder to get the files.
+- The repo's linter parses `.mjs` as an older ecmaVersion: no `import.meta`, `??`, `?.`, optional catch binding or top-level await in scripts.
+- MediaRecorder's webm has no duration; `ffmpeg -c copy` adds it. Chromium plays and loops the result from the dev server (with ranges).
+- Memory during the 26 recordings: the heaviest process stayed near 1.2 GB (the Claude helper); nothing passed 3 GB.
+
 ## Size
+
+Brief: ~350 production lines plus recordings. Built: ~600 production lines (`cards.ts` 64, `store.ts` 73, `page.ts` 118, `index.ts` + html + scss 82, HUD and share-copy 35, `build.mjs` 39, the script 176; the codec and featured-list splits, 98 lines, are moved code). What took the room: the recording script (camera, loop phase, remux), the page's own styles, the store's read checks. Recordings: 26 webm of ~72 KB (1.9 MB) and 26 jpg posters (204 KB): 2.1 MB in all, under the ~150 KB a preset target.
 
 ## Review
 
