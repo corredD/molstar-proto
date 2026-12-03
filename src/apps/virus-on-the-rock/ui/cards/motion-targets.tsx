@@ -6,6 +6,7 @@
  */
 
 import { MotionLoopKindOptions } from '../../../../mol-geo/geometry/motion-loop';
+import { ShapeChoiceOptions, pictureDensityFromFile } from '../../shape-sources';
 import { useBehavior } from '../../../../mol-plugin-ui/hooks/use-behavior';
 import type { VirusOnTheRockApp } from '../../app';
 import { VirusOnTheRockState } from '../../state';
@@ -25,10 +26,23 @@ export const selectMotionTargets = (s: VirusOnTheRockState) => ({
     assemblyAxisAmplitudeScale: s.assemblyAxisAmplitudeScale,
 });
 
+/** a picture the user loaded becomes the Shape loop's shape (in memory only) */
+async function loadShapePicture(app: VirusOnTheRockApp, file: Blob | undefined) {
+    if (!file) return;
+    try {
+        const d = await pictureDensityFromFile(file);
+        if (d) app.shapes.setPicture(d);
+    } catch (e) {
+        console.warn('Shape from picture failed', e);
+    }
+}
+
 /** the motion loop: every part runs a closed motion that the routes distort (the route target `Motion loop` drives it) */
 function MotionLoopControls({ app }: { app: VirusOnTheRockApp }) {
     const audio = app.viewer.plugin.managers.audioReactive;
     const loop = useBehavior(audio.state.motionLoop);
+    const shapeChoice = useBehavior(app.shapes.choice);
+    const picture = useBehavior(app.shapes.picture);
     return <div className='vor-motion-loop'>
         <p className='vor-help' title='Every part of the scene runs the loop at its real size; the beat routes act on top of it. The loop always runs; route a source to Motion loop to speed it up or slow it down.'>Motion loop</p>
         <div className='vor-chip-row'>
@@ -38,11 +52,42 @@ function MotionLoopControls({ app }: { app: VirusOnTheRockApp }) {
                 onClick={() => audio.setMotionLoop({ kind })}
                 title={kind === 'tower' ? 'The parts fly to a tower beside the scene, at real size, one shelf per kind of part, and back.'
                     : kind === 'vortex' ? 'The parts swirl round an axis through the scene like particles in a vortex, spiral out and up, and unwind back.'
-                        : kind === 'gravity' ? 'The parts fall to a floor below the scene, bounce, and rise back up.' : kind === 'attract' ? 'A point moves through the scene and pulls every part to it: they speed up, pile up around it and scatter as it moves on, then a spring brings them all home. Louder sound pulls harder.' : kind === 'cycle' ? 'Tower, then vortex, then gravity, then attract, one round each, switching where every part is home.' : 'No loop.'}
+                        : kind === 'gravity' ? 'The parts fall to a floor below the scene, bounce, and rise back up.' : kind === 'attract' ? 'A point moves through the scene and pulls every part to it: they speed up, pile up around it and scatter as it moves on, then a spring brings them all home. Louder sound pulls harder.' : kind === 'shape' ? 'The parts fly, at their real size and never mirrored, to places in a shape facing the camera (a heart, a star, a smiley, a face, a word, or your own picture), hold it while the beat routes shake them, and fly home.' : kind === 'cycle' ? 'Tower, then vortex, then gravity, then attract, then shape, one round each, switching where every part is home.' : 'No loop.'}
             >
                 {label}
             </button>)}
         </div>
+        {(loop.kind === 'shape' || loop.kind === 'cycle') && <div
+            onDragOver={e => e.preventDefault()}
+            onDrop={e => {
+                e.preventDefault();
+                const file = Array.from(e.dataTransfer.files).find(f => f.type.startsWith('image/'));
+                void loadShapePicture(app, file);
+            }}
+        >
+            <p className='vor-help'>Shape</p>
+            <div className='vor-chip-row'>
+                {ShapeChoiceOptions.filter(([value]) => value !== 'picture' || picture).map(([value, label]) => <button
+                    key={value}
+                    className={`vor-chip ${shapeChoice === value ? 'vor-active' : ''}`}
+                    onClick={() => app.shapes.setChoice(value)}
+                    title={value === 'cycle' ? 'Each round of Shape takes the next shape.' : value === 'picture' ? 'The picture you loaded.' : undefined}
+                >
+                    {label}
+                </button>)}
+            </div>
+            <div className='vor-chip-row'>
+                <label className='vor-chip' title='Load a picture (a face photo, a drawing): its dark parts become the shape. It stays in this page, nothing is uploaded.'>
+                    Shape from picture
+                    <input type='file' accept='image/*' style={{ display: 'none' }} onChange={e => {
+                        const input = e.currentTarget;
+                        const file = input.files?.[0];
+                        input.value = '';
+                        void loadShapePicture(app, file);
+                    }} />
+                </label>
+            </div>
+        </div>}
         {loop.kind !== 'off' && <>
             <div className='vor-slider-group'>
                 <div className='vor-slider-row'>
