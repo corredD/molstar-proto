@@ -62,15 +62,20 @@ function cardElement(card: { name: string, label: string, description: string, h
     return root;
 }
 
+let observer: IntersectionObserver | undefined;
+
+/** the page built off to the side, then swapped in: no empty page between a delete and the new list */
 async function render(root: HTMLElement) {
-    root.textContent = '';
-    const observer = visibleOnly();
+    const cards = await galleryCards(AudioReactivePresetDefinitions, FeaturedPresetNames);
+    observer?.disconnect();
+    observer = visibleOnly();
+    const page = document.createDocumentFragment();
 
     const header = el('header', 'gal-header');
     const back = el('a', 'gal-back', 'Back to the app');
     back.href = 'index.html';
     header.append(el('h1', undefined, 'Presets'), el('p', 'gal-sub', 'A few seconds of each preset on 2TBV, to the same clip. Click one: the app opens on it.'), back);
-    root.append(header);
+    page.append(header);
 
     const mine = el('section', 'gal-section');
     mine.append(el('h2', 'gal-h', 'My presets'));
@@ -79,9 +84,8 @@ async function render(root: HTMLElement) {
     for (const s of saved) mineGrid.append(savedCard(s, observer, root));
     if (!saved.length) mine.append(el('p', 'gal-empty', 'None yet. In the app, press Share, then Save to gallery.'));
     mine.append(mineGrid);
-    root.append(mine);
+    page.append(mine);
 
-    const cards = await galleryCards(AudioReactivePresetDefinitions, FeaturedPresetNames);
     for (const [title, group] of [['Featured', cards.filter(c => c.featured)], ['All presets', cards.filter(c => !c.featured)]] as const) {
         if (!group.length) continue;
         const section = el('section', 'gal-section');
@@ -89,8 +93,9 @@ async function render(root: HTMLElement) {
         const grid = el('div', 'gal-grid');
         for (const card of group) grid.append(cardElement(card, observer));
         section.append(grid);
-        root.append(section);
+        page.append(section);
     }
+    root.replaceChildren(page);
 }
 
 function savedCard(s: SavedPreset, observer: IntersectionObserver | undefined, root: HTMLElement): HTMLElement {
