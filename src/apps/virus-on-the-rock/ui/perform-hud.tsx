@@ -17,6 +17,7 @@ import { CapsidNames, RandomStructurePdbIds } from '../random-structures';
 import { formatPresetLabel, type VirusOnTheRockState } from '../state';
 import { AxisModeCard } from './cards/axis-mode';
 import { EntriesCard } from './cards/entries';
+import { EntryCardSlot } from './cards/entry-card';
 import { SessionCard } from './cards/session';
 import { AudioAnalysisWarning, AudioRoutingCard, AudioRoutingLibrary } from './cards/audio-routing';
 import { ClipReactivityCard } from './cards/clip-reactivity';
@@ -44,6 +45,25 @@ const selectPerform = (s: VirusOnTheRockState) => ({
     audioClipEnabled: s.audioClipEnabled,
 });
 
+
+const EntryCardKey = 'votr.entryCard.shown';
+
+/** the card is shown by default; the viewer's choice is kept in this browser */
+function readEntryCardShown() {
+    try {
+        return localStorage.getItem(EntryCardKey) !== '0';
+    } catch {
+        return true;
+    }
+}
+
+function writeEntryCardShown(shown: boolean) {
+    try {
+        localStorage.setItem(EntryCardKey, shown ? '1' : '0');
+    } catch {
+        // private window or blocked storage: the choice lasts until the page closes
+    }
+}
 
 const BlobTitle = 'Blob Surface. A single coarse mesh per structure: much less to redraw each frame, but built once on the CPU and without level-of-detail.';
 const SpacefillTitle = 'Spacefill. One impostor sphere per atom with level-of-detail strides.';
@@ -168,6 +188,7 @@ export function PerformHud({ app }: { app: VirusOnTheRockApp }) {
     const [drawerOpen, setDrawerOpen] = React.useState(false);
     const [fold, setFold] = React.useState({ motions: false, stems: false, clip: false, prominence: false, axis: false, entries: false, session: false });
     const [virusOpen, setVirusOpen] = React.useState(false);
+    const [cardShown, setCardShown] = React.useState(readEntryCardShown);
     const [audioOpen, setAudioOpen] = React.useState(false);
     const [pdbDraft, setPdbDraft] = React.useState(DefaultPdbId);
     const [urlDraft, setUrlDraft] = React.useState<string>(DefaultAudioUrlPreset.url);
@@ -197,6 +218,16 @@ export function PerformHud({ app }: { app: VirusOnTheRockApp }) {
                     >
                         <strong>{shortStructure(state.currentStructureLabel)}</strong>
                         <span className='votr-c-caret'>▾</span>
+                    </button>
+                    <button
+                        type='button'
+                        className={`votr-alt-btn votr-c-info ${cardShown ? 'is-active' : ''}`}
+                        aria-label='Entry card'
+                        aria-pressed={cardShown}
+                        title={cardShown ? 'Hide the card of the loaded entry (summary and provenance)' : 'Show the card of the loaded entry (summary and provenance)'}
+                        onClick={() => setCardShown(v => { writeEntryCardShown(!v); return !v; })}
+                    >
+                        i
                     </button>
                     <button
                         type='button'
@@ -289,6 +320,10 @@ export function PerformHud({ app }: { app: VirusOnTheRockApp }) {
                     </div>
                 </div>}
             </div>
+
+            {cardShown && <div className='votr-c-top-right'>
+                <EntryCardSlot app={app} />
+            </div>}
 
             <div className='votr-c-top-center'>
                 <div className='votr-alt-pill'>

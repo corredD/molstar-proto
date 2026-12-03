@@ -16,6 +16,7 @@
 
 .vor-perform .votr-c-top-left,
 .vor-perform .votr-c-top-center,
+.vor-perform .votr-c-top-right,
 .vor-perform .votr-c-bottom-left,
 .vor-perform .votr-c-bottom-right,
 .vor-perform .votr-c-drawer {
@@ -147,6 +148,90 @@
     flex-direction: column;
     align-items: flex-start;
     gap: 8px;
+}
+
+.votr-c-top-right {
+    position: absolute;
+    top: 66px;
+    /* clears Mol*'s viewport icons (right 10px, 32px wide) */
+    right: 56px;
+    z-index: 17;
+    width: min(290px, calc(100vw - 80px));
+    /* clears the bottom-right pill */
+    max-height: calc(100vh - 66px - 72px);
+    overflow-y: auto;
+    border-radius: 16px;
+    backdrop-filter: blur(18px);
+    background: rgba(8, 17, 28, 0.78);
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    box-shadow: 0 12px 34px rgba(0, 0, 0, 0.36);
+}
+
+.votr-c-info {
+    font-style: italic;
+    font-family: Georgia, 'Times New Roman', serif;
+    min-width: 24px;
+    justify-content: center;
+}
+
+.votr-entry-card {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding: 12px 14px;
+    font-size: 0.78rem;
+    line-height: 1.4;
+
+    a {
+        color: rgb(121, 184, 255);
+    }
+}
+
+.votr-ec-which {
+    font-size: 0.68rem;
+    letter-spacing: 0.07em;
+    text-transform: uppercase;
+    opacity: 0.65;
+}
+
+.votr-ec-name {
+    margin: 0;
+    font-size: 0.95rem;
+    font-weight: 600;
+}
+
+.votr-ec-summary,
+.votr-ec-empty {
+    margin: 0;
+}
+
+.votr-ec-list {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    margin: 0;
+}
+
+.votr-ec-row {
+    display: grid;
+    grid-template-columns: 4.6rem 1fr;
+    gap: 6px;
+
+    dt {
+        opacity: 0.6;
+    }
+
+    dd {
+        margin: 0;
+        min-width: 0;
+        overflow-wrap: anywhere;
+    }
+}
+
+.votr-ec-links {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 12px;
 }
 
 .votr-c-top-center {
