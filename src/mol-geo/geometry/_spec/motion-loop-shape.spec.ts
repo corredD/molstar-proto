@@ -48,7 +48,7 @@ describe('the Shape loop: the round', () => {
     it('there is a window of phases where every rank is on its target together (the shape is whole)', () => {
         expect(ShapeHoldIn + ShapeStagger).toBeLessThanOrEqual(ShapeHoldOut);
         const [a, b] = shapeHoldWindow();
-        expect(b - a).toBeGreaterThan(0.1);
+        expect(b - a).toBeCloseTo(0.152, 2);
         for (let p = a; p <= b; p += 0.01) for (const rank of [0, 0.2, 0.5, 0.8, 1]) expect(shapeShare(p, rank)).toBe(1);
         // and outside it some rank is on its way
         expect(Math.min(shapeShare(a - 0.03, 1), shapeShare(a - 0.03, 0))).toBeLessThan(1);
@@ -91,6 +91,8 @@ describe('the Shape loop: the shader', () => {
         expect(shape).toBeLessThan(common_animation.indexOf('uLoopKind > 3.5'));
         expect(common_animation).toContain('tShapeTarget');
         expect(common_animation).toContain('uShapeBase');
+        // the ease itself, as shapeShare's
+        expect(common_animation).toContain('smoothstep(ShapeLeave, ShapeHoldIn, v) * (1.0 - smoothstep(ShapeHoldOut, ShapeHome, v))');
         for (const v of [ShapeStagger, ShapeHoldIn, ShapeHoldOut, ShapeLeave, ShapeHome]) expect(common_animation).toMatch(new RegExp(`#define Shape\\w+ ${String(v).replace('.', '\\.')}`));
     });
 
