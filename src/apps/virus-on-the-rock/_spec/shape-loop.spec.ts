@@ -21,6 +21,18 @@ function rng(seed: number) {
     return () => (s = (Math.imul(s, 1664525) + 1013904223) >>> 0) / 4294967296;
 }
 
+/** the quadratic control (review S5): the same n -> 4n ratio on an O(n^2) loop, which the guards' bound must tell apart */
+function quadraticRatio(n: number) {
+    const run = (m: number) => {
+        const t = performance.now();
+        let sum = 0;
+        for (let i = 0; i < m; i++) for (let j = 0; j < m; j++) sum += (i ^ j) & 1;
+        return performance.now() - t + sum * 0;
+    };
+    run(n);
+    return run(4 * n) / Math.max(run(n), 0.05);
+}
+
 /** every pair of slots that overlap, found through a grid of cells of the largest slot diameter: O(n) for spread slots */
 function overlaps(layout: ShapeLayout, kinds: ReadonlyArray<ShapeKind>) {
     const xs: number[] = [], ys: number[] = [], rs: number[] = [];
@@ -184,6 +196,7 @@ describe('shape targets: placement', () => {
         time(500);
         const t1 = time(2000), t4 = time(8000);
         expect(t4 / t1).toBeLessThan(9);
+        expect(quadraticRatio(2000)).toBeGreaterThan(9);
     });
 });
 
@@ -245,8 +258,9 @@ describe('shape targets: which copy goes where', () => {
             for (let r = 0; r < 5; r++) matchAlongCurve(h, t, n, out);
             return performance.now() - t0;
         };
-        time(20000);
-        expect(time(160000) / time(40000)).toBeLessThan(9);
+        time(5000);
+        expect(time(20000) / time(5000)).toBeLessThan(9);
+        expect(quadraticRatio(2000)).toBeGreaterThan(9);
     });
 });
 
@@ -394,6 +408,23 @@ describe('OrderTower, the Shape loop and objects that change mid-round (review M
         (scene.parts[1].values as any).uShapeBase.ref.value = 999;
         scene.setPhase(0.3); tower.update();
         expect((scene.parts[1].values as any).uShapeBase.ref.value).toBe(right);
+    });
+});
+
+describe('OrderTower, the cost of a round of Shape (review S5)', () => {
+    it('with the layout cached, a round (projection and match of every copy) costs about 4x for 4x the copies', () => {
+        const time = (n: number) => {
+            const scene = fakeScene([{ count: n, radius: 10, objects: 1 }]);
+            const tower = new OrderTower(scene.ports);
+            scene.setDrive(1); scene.setPhase(0.01); tower.update();
+            const t0 = performance.now();
+            for (let r = 0; r < 5; r++) { scene.setPhase(0.5); tower.update(); scene.setPhase(0.01); tower.update(); }
+            expect(tower.shapeLayouts).toBe(1);
+            return performance.now() - t0;
+        };
+        time(500);
+        expect(time(8000) / Math.max(time(2000), 0.05)).toBeLessThan(9);
+        expect(quadraticRatio(2000)).toBeGreaterThan(9);
     });
 });
 
