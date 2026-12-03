@@ -211,7 +211,7 @@ function getPaths(app) {
     if (app.kind === 'app') {
         return {
             prefix: `./build/${app.name}`,
-            entry: app.entry ?? resolveEntryPath(`./src/apps/${app.name}/index.ts`),
+            entry: app.entry || resolveEntryPath(`./src/apps/${app.name}/index.ts`),
             outfile: `./build/${app.name}/${app.filename || 'molstar.js'}`,
         };
     }

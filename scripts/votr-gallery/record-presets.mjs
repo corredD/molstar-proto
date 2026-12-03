@@ -20,10 +20,10 @@ import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, renameSync, statSync, writeFileSync, unlinkSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
-import { fileURLToPath } from 'node:url';
 import { deflateRawSync } from 'node:zlib';
 
-const root = join(dirname(fileURLToPath(import.meta.url)), '../..');
+// the script's own place (process.argv[1]), not import.meta: the repo's linter reads .mjs as an older ecmaVersion
+const root = join(dirname(process.argv[1]), '../..');
 const argv = process.argv.slice(2);
 const arg = (name, def) => { const i = argv.indexOf(`--${name}`); return i >= 0 && argv[i + 1] && !argv[i + 1].startsWith('--') ? argv[i + 1] : def; };
 const port = +arg('port', '');
@@ -52,12 +52,12 @@ const fragmentOf = preset => '#p=' + deflateRawSync(Buffer.from(JSON.stringify({
 function loadPlaywright() {
     for (const spec of [process.env.LAB_PLAYWRIGHT, '/Users/ludovicautin/molstar-prism-me/node_modules/.pnpm/playwright@1.63.0/node_modules/playwright/index.js', 'playwright']) {
         if (!spec) continue;
-        try { return createRequire(import.meta.url)(spec); } catch { /* next */ }
+        try { return createRequire(join(root, 'x.js'))(spec); } catch (e) { /* next */ }
     }
     throw new Error('playwright not found: set LAB_PLAYWRIGHT to its index.js');
 }
 const pw = loadPlaywright();
-const chromium = pw.chromium ?? pw.default?.chromium;
+const chromium = pw.chromium || (pw.default && pw.default.chromium);
 
 /** ffmpeg, if there is one: a stream copy that writes the duration and the seek index the recorder leaves out */
 function remux(file) {
@@ -65,7 +65,7 @@ function remux(file) {
     try {
         execFileSync('ffmpeg', ['-v', 'error', '-y', '-i', file, '-c', 'copy', tmp], { stdio: 'inherit' });
         renameSync(tmp, file);
-    } catch {
+    } catch (e) {
         if (existsSync(tmp)) unlinkSync(tmp);
         console.warn('  (no ffmpeg: the webm keeps no duration)');
     }
@@ -79,7 +79,7 @@ async function record(preset) {
         await page.goto(`http://localhost:${port}/build/virus-on-the-rock/index.html${fragmentOf(preset)}`);
         await page.waitForFunction(() => !!window.__vorProbe, null, { timeout: 90000 });
         // the share link opened: the preset is the active one and the model has drawn
-        await page.waitForFunction(p => window.__vorProbe.state.value.activePreset === p && (window.__vorProbe.viewer.plugin.canvas3d?.getRenderObjects().length ?? 0) > 5, preset, { timeout: 240000, polling: 250 });
+        await page.waitForFunction(p => window.__vorProbe.state.value.activePreset === p && (window.__vorProbe.viewer.plugin.canvas3d ? window.__vorProbe.viewer.plugin.canvas3d.getRenderObjects().length : 0) > 5, preset, { timeout: 240000, polling: 250 });
         await page.getByRole('button', { name: 'Zen', exact: true }).first().click({ timeout: 5000 }).catch(() => console.warn('  (no Zen button)'));
         await page.waitForTimeout(4000);
 
@@ -111,7 +111,7 @@ async function record(preset) {
             const own = loop !== 'off' && loop !== 'cycle';
             const { state, viewport } = c3.camera;
             const dir = state.position.map((v, i) => v - state.target[i]), len = Math.hypot(...dir);
-            const sphere = app.viewer.plugin.managers.structure.hierarchy.current.structures[0]?.cell.obj?.data.boundary.sphere;
+            const sphere = app.viewer.plugin.managers.structure.hierarchy.current.structures[0] && app.viewer.plugin.managers.structure.hierarchy.current.structures[0].cell.obj.data.boundary.sphere;
             if (own && sphere) {
                 c3.camera.setState({ position: state.position.map((v, i) => state.target[i] + dir[i] * 0.75) }, 0);
             } else if (sphere) {
@@ -159,14 +159,18 @@ async function record(preset) {
     }
 }
 
-let total = 0, failed = 0;
-for (const preset of presets) {
-    try {
-        total += await record(preset);
-    } catch (e) {
-        failed++;
-        console.error(`${preset}: FAILED ${e.message.split('\n')[0]}`);
+async function main() {
+    let total = 0, failed = 0;
+    for (const preset of presets) {
+        try {
+            total += await record(preset);
+        } catch (e) {
+            failed++;
+            console.error(`${preset}: FAILED ${e.message.split('\n')[0]}`);
+        }
     }
+    console.log(`${presets.length - failed} of ${presets.length} recorded, ${total.toFixed(0)} KB webm in all`);
+    process.exit(failed ? 1 : 0);
 }
-console.log(`${presets.length - failed} of ${presets.length} recorded, ${total.toFixed(0)} KB webm in all`);
-process.exit(failed ? 1 : 0);
+
+main();
