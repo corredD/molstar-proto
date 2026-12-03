@@ -384,3 +384,8 @@ Each its own commit, no app hunks; see [progress/2026-12-02-shape-loop.md](../pr
   gallery page, and `gallery/recordings/*` in its `copy`.
 - **`scripts/votr-gallery/record-presets.mjs`** (new, outside the app folder): the instrument that records the gallery's loops
   (`gallery/recordings/`); one headless Chromium per preset, in turn. Spec `preset-gallery.spec.ts` (every preset has a recording).
+
+## Rec lane (2026-12-03)
+
+- **`mol-plugin-state/manager/audio-reactive-animation.ts`** (412696f939, own commit, no app hunks): the mix gain and the stem player connect to one output bus (a GainNode) that connects to `ctx.destination`; `recordStream()` returns the stream of one `MediaStreamAudioDestinationNode` tapped on that bus (made on first call, kept); what the speakers play is unchanged.
+- Tests: `audio-record-tap.spec.ts` (new); `audio-reactive-ports.spec.ts` (its connection log now has the bus).
