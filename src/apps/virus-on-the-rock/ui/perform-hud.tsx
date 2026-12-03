@@ -26,6 +26,7 @@ import { MotionTargetsCard } from './cards/motion-targets';
 import { ProminenceCard } from './cards/prominence';
 import { StemMeters, StemSeparationCard } from './cards/stem-separation';
 import { describeStemStatus, shortStemStatus } from './cards/stem-status';
+import { formatElapsed } from '../recorder';
 import { copyShareLink, galleryStorage, saveToGallery, type ShareResult } from './share-copy';
 import { SharePopover } from './share-link';
 import { useStateSlice } from './state-slice';
@@ -180,9 +181,30 @@ function RoutesSection({ app }: { app: VirusOnTheRockApp }) {
     </>;
 }
 
+/** Rec: red with m:ss while it records; the second click downloads the file (D17) */
+function RecButton({ app }: { app: VirusOnTheRockApp }) {
+    const rec = useBehavior(app.recorder.state);
+    const hasSound = !!useBehavior(app.viewer.plugin.managers.audioReactive.state.audioPlayer)?.src;
+    const title = !rec.supported
+        ? 'This browser cannot record a canvas (no MediaRecorder).'
+        : rec.recording ? 'Stop and save the file' : hasSound
+            ? 'Record the Mol* canvas and the sound that is heard to one file'
+            : 'Record the Mol* canvas (no sound is loaded, so the file has no sound)';
+    return <button
+        type='button'
+        className={`votr-alt-btn ${rec.recording ? 'is-active votr-rec-on' : ''}`}
+        disabled={!rec.supported}
+        title={title}
+        onClick={() => { try { rec.recording ? app.recorder.stop() : app.recorder.start(); } catch (e) { app.viewer.plugin.log.warn(`Recording failed: ${e}`); } }}
+    >
+        <span className='votr-rec-dot' />
+        {rec.recording ? `Rec ${formatElapsed(rec.elapsedMs)}` : 'Rec'}
+    </button>;
+}
+
 /**
  * The glass performance HUD (04d), the only layout. The drawer holds the live cards, Axis Mode, Entries and Session
- * too. Rec is the D17 placeholder: the file is not written yet.
+ * too. Rec records the canvas and the sound that is heard (D17).
  */
 export function PerformHud({ app }: { app: VirusOnTheRockApp }) {
     const state = useStateSlice(app, selectPerform);
@@ -366,15 +388,7 @@ export function PerformHud({ app }: { app: VirusOnTheRockApp }) {
                     </select>
                     <a className='votr-alt-btn' href='gallery.html' title='Every preset with a few seconds of its motion; click one to open it'>Presets</a>
                     <StemStatusBadge app={app} />
-                    <button
-                        type='button'
-                        className='votr-alt-btn'
-                        disabled
-                        title='Record the Mol* canvas and the sound that is heard to one WebM. Not built yet.'
-                    >
-                        <span className='votr-rec-dot' />
-                        Rec
-                    </button>
+                    <RecButton app={app} />
                     <button
                         type='button'
                         className={`votr-alt-btn ${drawerOpen ? 'is-active' : ''}`}

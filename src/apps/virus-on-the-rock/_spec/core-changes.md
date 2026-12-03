@@ -398,3 +398,8 @@ Each its own commit, no app hunks; see [progress/2026-12-02-shape-loop.md](../pr
   Without `--host` a request whose Host is not localhost / 127.0.0.1 / [::1] is a 403 (DNS rebinding); a file that fails
   to open is a 500 and the server keeps going (it was an unhandled stream error). Tests: `node --test
   scripts/dev-server-path.test.mjs` (12). *votr only* (upstream's `build.mjs` has no server).
+
+## Rec lane (2026-12-03)
+
+- **`mol-plugin-state/manager/audio-reactive-animation.ts`** (412696f939, own commit, no app hunks): the mix gain and the stem player connect to one output bus (a GainNode) that connects to `ctx.destination`; `recordStream()` returns the stream of one `MediaStreamAudioDestinationNode` tapped on that bus (made on first call, kept); what the speakers play is unchanged.
+- Tests: `audio-record-tap.spec.ts` (new); `audio-reactive-ports.spec.ts` (its connection log now has the bus).
