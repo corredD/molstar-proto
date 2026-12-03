@@ -8,7 +8,7 @@ import { parseCifText } from '../../../mol-io/reader/cif/text/parser';
 import { MmcifFormat } from '../../../mol-model-formats/structure/mmcif';
 import { Asset } from '../../../mol-util/assets';
 import { MesoscaleExamples } from '../catalog';
-import { classifyRoot, describeEntry, EntryInfos, findRootRef, pickCurrentStructure, readProvenance } from '../entry-info';
+import { classifyRoot, describeEntry, EntryInfos, findRootRef, pickShownStructure, readProvenance } from '../entry-info';
 import { RandomStructurePdbIds } from '../random-structures';
 
 async function readFrame(text: string) {
@@ -150,19 +150,20 @@ describe('findRootRef', () => {
     });
 });
 
-describe('pickCurrentStructure', () => {
+describe('pickShownStructure', () => {
     const s = (ref: string, base = false) => ({ ref, cell: { transform: { tags: base ? ['mesoscale-base'] : undefined } } });
-    it('is the first selected structure that is not a mesoscale base', () => {
-        const a = s('a', true), b = s('b'), c = s('c');
-        expect(pickCurrentStructure([a, b, c], [a, b, c])).toBe(b);
+    it('is the last loaded structure that is not a mesoscale base', () => {
+        const a = s('a'), b = s('b'), base = s('x', true);
+        expect(pickShownStructure([a, b, base])).toBe(b);
     });
-    it('falls back to the first of all when nothing is selected', () => {
+    it('follows a new load: the entry added last is the one shown', () => {
         const a = s('a'), b = s('b');
-        expect(pickCurrentStructure([], [a, b])).toBe(a);
-        expect(pickCurrentStructure([s('x', true)], [a, b])).toBe(a);
+        expect(pickShownStructure([a])).toBe(a);
+        expect(pickShownStructure([a, b])).toBe(b);
     });
-    it('is nothing when nothing is loaded', () => {
-        expect(pickCurrentStructure([], [])).toBeUndefined();
+    it('is nothing when nothing is loaded, or only a base', () => {
+        expect(pickShownStructure([])).toBeUndefined();
+        expect(pickShownStructure([s('x', true)])).toBeUndefined();
     });
 });
 

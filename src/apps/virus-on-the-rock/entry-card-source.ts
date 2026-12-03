@@ -4,13 +4,13 @@
  * @author Ludovic Autin <autin@scripps.edu>
  *
  * The adapter of the entry card: the plugin's structures in, the card's model out. The card is about the structure the
- * virus pill names (`pickCurrentStructure`); a mesoscale example is its group of parts.
+ * loaded last (`pickShownStructure`); a mesoscale example is its group of parts.
  */
 
 import { MesoscaleBaseTag } from '../../mol-plugin-state/helpers/mesoscale-part';
 import type { PluginContext } from '../../mol-plugin/context';
 import { MesoscaleExamples } from './catalog';
-import { classifyRoot, describeEntry, findRootRef, pickCurrentStructure, readProvenance, type EntryCardModel, type Provenance } from './entry-info';
+import { classifyRoot, describeEntry, findRootRef, pickShownStructure, readProvenance, type EntryCardModel, type Provenance } from './entry-info';
 import type { LoadedEntry } from './state';
 
 /** the file's provenance, read once per file */
@@ -19,7 +19,7 @@ const provenanceCache = new WeakMap<object, Provenance>();
 export function readEntryCard(plugin: PluginContext, entries: readonly LoadedEntry[]): EntryCardModel | undefined {
     const hierarchy = plugin.managers.structure.hierarchy;
     const all = hierarchy.current.structures.filter(s => !s.cell.transform.tags?.includes(MesoscaleBaseTag));
-    const current = pickCurrentStructure(hierarchy.selection.structures, all);
+    const current = pickShownStructure(all);
     const structure = current?.cell.obj?.data;
     if (!current || !structure) return void 0;
 

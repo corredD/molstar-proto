@@ -255,11 +255,15 @@ export function findRootRef(tree: { transforms: { get(ref: string): { parent: st
 }
 
 /**
- * The structure the HUD's virus pill is about (app.tsx › currentStructureRef): the first selected one that is not a
- * mesoscale base, else the first loaded
+ * The structure the card is about: the one loaded last, so a load shows its own card (Ludo's check: load a local file,
+ * the card shows it). Not the virus pill's (the first loaded, app.tsx › currentStructureRef), and not a mesoscale base.
+ * Nothing in the app selects an entry, so there is no selection to follow.
  */
-export function pickCurrentStructure<T extends { cell: { transform: { tags?: string[] } } }>(selection: readonly T[], all: readonly T[]): T | undefined {
-    return selection.find(s => !s.cell.transform.tags?.includes('mesoscale-base')) ?? all[0];
+export function pickShownStructure<T extends { cell: { transform: { tags?: string[] } } }>(all: readonly T[]): T | undefined {
+    for (let i = all.length - 1; i >= 0; --i) {
+        if (!all[i].cell.transform.tags?.includes('mesoscale-base')) return all[i];
+    }
+    return void 0;
 }
 
 export type EntryLink = { label: string, href: string }
