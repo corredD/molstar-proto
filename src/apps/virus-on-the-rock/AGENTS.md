@@ -75,3 +75,9 @@ context compaction; written state and small PRs do not.
   function of the instance's home position, its rank and a phase (home at phase 0 and at its end), computed in the
   shader from per-object and global uniforms; it is added to the transform the other routes produce, never replaces it,
   and it never scales the part. Guarded by `_spec/order-tower.spec.ts` (no scaling, home at the ends, routes on top).
+- **(Ludo, 2026-12-02) Lanes keep memory bounded**, because one lane's test (shape-loop, an unbounded placement grid
+  for a tiny part) grew to 182 GB and froze the laptop. Every jest run is `node --max-old-space-size=2048
+  node_modules/.bin/jest -w 1 <files>` (`-w 2` at most for the full set), so a leak dies at 2 GB; one jest run, one
+  build and one headless Chromium at a time per lane, the browser closed before the next; a lane stops its dev server
+  when it is not using it and before it reports; any grid, FFT or buffer sized from data has a hard cap and a test
+  that the cap holds at the extremes (a tiny part, 100k parts).
