@@ -246,17 +246,17 @@ export function PerformHud({ app }: { app: VirusOnTheRockApp }) {
                     >
                         Clear scene
                     </button>
+                    <button
+                        type='button'
+                        className={`votr-alt-btn votr-c-info ${cardShown ? 'is-active' : ''}`}
+                        aria-label='Entry card'
+                        aria-pressed={cardShown}
+                        title={cardShown ? 'Hide the card of the loaded entry (summary and provenance)' : 'Show the card of the loaded entry (summary and provenance)'}
+                        onClick={() => { writeEntryCardShown(!cardShown); setCardShown(!cardShown); }}
+                    >
+                        i
+                    </button>
                 </div>
-                <button
-                    type='button'
-                    className={`votr-alt-btn votr-c-info ${cardShown ? 'is-active' : ''}`}
-                    aria-label='Entry card'
-                    aria-pressed={cardShown}
-                    title={cardShown ? 'Hide the card of the loaded entry (summary and provenance)' : 'Show the card of the loaded entry (summary and provenance)'}
-                    onClick={() => { writeEntryCardShown(!cardShown); setCardShown(!cardShown); }}
-                >
-                    i
-                </button>
                 {virusOpen && <div className='votr-c-pop votr-c-virus-pop' role='menu' aria-label='Loaded virus'>
                     <div>
                         <div className='votr-c-group'>Capsid</div>
