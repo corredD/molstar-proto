@@ -10,7 +10,7 @@ Two lanes at a time (Ludo, 2026-12-02); a lane is cleared once merged.
 
 - shape-loop ([PR #99](https://github.com/corredD/molstar-proto/pull/99), [progress](2026-12-02-shape-loop.md)): the parts rearrange into a shape, a face, a word or your picture and back; Shape in Cycle, Parts shape preset. Open: the closed form chosen over the spring (no overlap at the hold); a long word pulls the camera far back.
 - motion-registry ([PR #100](https://github.com/corredD/molstar-proto/pull/100), [progress](2026-12-02-motion-registry.md)): one spec page for sources, motions, loops and presets, with a test that keeps it complete. Open: the shape row (whichever of #99/#100 merges second).
-- entry-card (branch `votr/entry-card`, [progress](2026-12-02-entry-card.md), port 1357, Sonnet): summary and provenance card top right, (i) toggle by Load Structure.
+- entry-card ([PR #101](https://github.com/corredD/molstar-proto/pull/101), [progress](2026-12-02-entry-card.md)): summary and provenance card top right, (i) under the virus pill. For Ludo: the card follows the entry loaded last (not the pill's first); no release year (the PDBe file has none). Open: S8 wire the adapter in `VirusOnTheRockApp.create`.
 - share-link (branch `votr/share-link`, [progress](2026-12-02-share-link.md), port 1358, Sonnet): Share copies a `#p=` link with the preset, the virus and the audio; opening it restores them.
 - queued: preset-gallery (landing page of preset cards with recorded loops).
 
