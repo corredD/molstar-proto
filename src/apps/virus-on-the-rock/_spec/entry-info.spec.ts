@@ -95,6 +95,15 @@ describe('readProvenance', () => {
     });
 });
 
+describe('the resolution as the card prints it', () => {
+    it('is rounded to a hundredth: a BinaryCIF float32 reads 2.9000000000000004', async () => {
+        const frame = await readFrame('data_T\n_refine.ls_d_res_high 2.9000000000000004\n');
+        expect(readProvenance(frame).resolutionA).toBe(2.9);
+        const em = await readFrame('data_T\n_em_3d_reconstruction.resolution 3.456\n');
+        expect(readProvenance(em).resolutionA).toBe(3.46);
+    });
+});
+
 describe('classifyRoot', () => {
     const example = MesoscaleExamples[0];
     it('knows a mesoscale example by its URL', () => {
@@ -154,6 +163,13 @@ describe('pickCurrentStructure', () => {
     });
     it('is nothing when nothing is loaded', () => {
         expect(pickCurrentStructure([], [])).toBeUndefined();
+    });
+});
+
+describe('describeEntry journal text', () => {
+    it('does not double the period of a journal abbreviation', () => {
+        const m = describeEntry({ entryId: '2TBV', label: 'x', provenance: { citation: { title: 'A title', journal: 'J. Mol. Biol.', year: 1984 } }, index: 0, count: 1, root: { kind: 'download', url: 'u' } });
+        expect(m.citationText).toBe('A title. J. Mol. Biol. 1984');
     });
 });
 

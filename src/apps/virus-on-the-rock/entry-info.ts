@@ -194,7 +194,8 @@ export function readProvenance(source: ModelFormat | undefined): Provenance {
         const cat = frame.categories[category];
         const f = cat?.getField(field);
         if (!cat || !f || cat.rowCount === 0 || f.valueKind(0) !== Column.ValueKinds.Present) return void 0;
-        const value = f.float(0);
+        // BinaryCIF holds a float32: 2.9 reads 2.9000000000000004
+        const value = Math.round(f.float(0) * 100) / 100;
         return value > 0 ? value : void 0;
     };
     const res = resolution('refine', 'ls_d_res_high') ?? resolution('em_3d_reconstruction', 'resolution');
@@ -273,6 +274,8 @@ export type EntryCardModel = {
     /** the paper of a mesoscale example */
     paper?: EntryPaper,
     provenance: Provenance,
+    /** the primary citation as one line */
+    citationText?: string,
     links: EntryLink[],
     atomCount?: number,
     fileName?: string,
@@ -313,6 +316,12 @@ export function describeEntry(input: {
     if (info?.paper) links.push({ label: `DOI ${info.paper.doi}`, href: `https://doi.org/${info.paper.doi}` });
 
     const model: EntryCardModel = { name, provenance, links, origin };
+    if (c) {
+        // title and journal end with a period (a journal abbreviation already has one), the year follows after a space
+        const sentence = (t: string) => t.endsWith('.') ? t : `${t}.`;
+        const line = [c.title && sentence(c.title), c.journal && sentence(c.journal), c.year].filter(Boolean).join(' ');
+        if (line) model.citationText = line;
+    }
     if (input.count > 1) model.which = `${input.index + 1} of ${input.count} loaded`;
     if (info) {
         model.summary = info.summary;

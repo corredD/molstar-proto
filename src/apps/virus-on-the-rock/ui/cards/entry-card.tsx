@@ -31,7 +31,6 @@ function Row({ label, children }: { label: string, children: React.ReactNode }) 
 export function EntryCard({ model }: { model: EntryCardModel | undefined }) {
     if (!model) return <div className='votr-entry-card' role='complementary' aria-label='Entry'><p className='votr-ec-empty'>No structure loaded.</p></div>;
     const { provenance: p, paper } = model;
-    const citation = p.citation;
     const method = [p.method, p.resolutionA ? `${p.resolutionA} Å` : void 0].filter(Boolean).join(', ');
     return <div className='votr-entry-card' role='complementary' aria-label='Entry'>
         {model.which && <span className='votr-ec-which'>{model.which}</span>}
@@ -48,7 +47,7 @@ export function EntryCard({ model }: { model: EntryCardModel | undefined }) {
             {method && <Row label='Method'>{method}</Row>}
             {model.atomCount ? <Row label='Size'>{formatAtoms(model.atomCount)}</Row> : null}
             {paper && <Row label='Paper'>{paper.authors}. {paper.title}. {paper.journal} ({paper.year})</Row>}
-            {citation && <Row label='Citation'>{[citation.title, citation.journal, citation.year].filter(Boolean).join('. ')}</Row>}
+            {model.citationText && <Row label='Citation'>{model.citationText}</Row>}
         </dl>
         {model.links.length > 0 && <div className='votr-ec-links'>
             {model.links.map(link => <a key={link.href} href={link.href} target='_blank' rel='noreferrer'>{link.label}</a>)}
