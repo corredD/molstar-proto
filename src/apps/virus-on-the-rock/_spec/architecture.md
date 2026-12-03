@@ -304,7 +304,7 @@ Items 1–13 of the first draft's open list are all decided; none is built yet.
     `split-app-by-card`; PR pending. Behaviour unchanged except the three changes listed under §4 (state emits only on
     change, the clip pass rests, the resting pass restores hidden objects).
 16. **No microphone input.**
-17. **Record a dance**: a Record button writes one WebM of the Mol\* canvas (no SVG overlays) and the sound that is heard. That sound is what comes out of the speakers, already delayed with the picture, not the raw source. **Corrected** (Ludo, 2026-11-29): the first decision was canvas only.
+17. **Record a dance**: a Record button writes one WebM of the Mol\* canvas (no SVG overlays) and the sound that is heard. That sound is what comes out of the speakers, already delayed with the picture, not the raw source. **Corrected** (Ludo, 2026-11-29): the first decision was canvas only. **Built** (rec-live, 2026-12-03): live capture of the canvas and a tap on the output bus; a fast offline export is a later lane.
 18. **Bursts are not culled on screen**: while audio drives, bounding spheres grow by the largest motion the drives can
     give, so frustum, LOD, fog and near/far account for it.
 

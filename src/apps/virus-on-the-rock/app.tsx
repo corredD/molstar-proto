@@ -18,6 +18,7 @@ import { Task } from '../../mol-task';
 import { PresetStructureRepresentations } from '../../mol-plugin-state/builder/structure/representation-preset';
 import { PluginConfig } from '../../mol-plugin/config';
 import { clearStructureWiggle } from '../../mol-plugin-state/helpers/structure-wiggle';
+import { createBrowserRecorderPorts, createRecorder } from './recorder';
 import { AudioReactivePresetName, getAudioReactivePreset, getPresetRoutes } from '../../mol-plugin-state/helpers/audio-reactive-presets';
 import { audioAffectForEntry, getMesoscalePartLabel } from '../../mol-plugin-state/helpers/audio-affect';
 import { type AudioAffect, draftsFromRoutes, loadStoredAudioRouting, routesFromDrafts, storeAudioRouting } from '../../mol-plugin-state/manager/audio-routing';
@@ -112,6 +113,14 @@ export class VirusOnTheRockApp {
 
     private readonly subscriptions = new Subscription();
     private readonly uiRoot: Root;
+    /** the loaded model's name, for the recording's file name */
+    private modelName = '';
+    /** Rec: the Mol* canvas and the sound that is heard to one file (D17) */
+    readonly recorder = createRecorder(createBrowserRecorderPorts(
+        () => this.viewer.plugin.canvas3dContext?.canvas,
+        () => this.viewer.plugin.managers.audioReactive.recordStream(),
+        () => ({ model: this.modelName, preset: this.state.value.activePreset }),
+    ));
     private readonly configuredStructureVersions = new Map<string, string>();
     private readonly styledStructureVersions = new Map<string, string>();
     private cycleTargetsCustomized = false;
@@ -1090,6 +1099,7 @@ export class VirusOnTheRockApp {
 
     /** the loaded model's name flies in (a failure only costs the name) */
     private showName(name: string, ticket: number) {
+        this.modelName = name;
         this.nameFlight.show(name, ticket).catch(error => this.viewer.plugin.log.warn(`The name ${name} could not be drawn: ${error}`));
     }
 
@@ -1469,6 +1479,7 @@ export class VirusOnTheRockApp {
 
     dispose() {
         this.viewer.plugin.managers.dragAndDrop.removeHandler('virus-on-the-rock');
+        this.recorder.dispose();
         this.subscriptions.unsubscribe();
         this.uiRoot.unmount();
         this.viewer.dispose();
