@@ -407,8 +407,10 @@ export class OrderTower {
             Vec3.copy(this.sceneCenter, scene.center);
         }
         // the parts keep their size, so the tower and the vortex can be several times the scene: frame the camera on what the
-        // loop reaches when parts first appear and when the reach has grown by a quarter (a bigger scene), never otherwise
-        if (this.size.width > 0 && this.reach[3] > this.framedRadius * 1.25) {
+        // loop reaches when parts first appear and when the reach has grown by a quarter (a bigger scene) or a round of Shape reaches past it, never otherwise
+        // a round of Shape brings its own shape: framed again as soon as it reaches past what the camera holds, so the shape is whole
+        const grown = this.ports.active?.() === 'shape' && this.shapeRadius > 0 ? 1.0001 : 1.25;
+        if (this.size.width > 0 && this.reach[3] > this.framedRadius * grown) {
             this.framedRadius = this.reach[3];
             this.ports.frame(Vec3.create(this.reach[0], this.reach[1], this.reach[2]), this.reach[3]);
         }

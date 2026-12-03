@@ -232,7 +232,8 @@ describe('shape targets: which copy goes where', () => {
 });
 
 /** a fake scene for the loop's layout: groups of copies on a ring (a capsid seen from the camera), one or more objects a group */
-function fakeScene(groups: { count: number, radius: number, objects: number }[], shape: ShapeSource | undefined = { key: 'heart', density: rasterizeProcedural('heart', 64), relief: 0 }) {
+function fakeScene(groups: { count: number, radius: number, objects: number }[], shapeIn: ShapeSource | undefined = { key: 'heart', density: rasterizeProcedural('heart', 64), relief: 0 }) {
+    let shape = shapeIn, frames = 0;
     const parts: OrderPart[] = [];
     const makeValues = () => ({ uOrderLayout: ValueCell.create(Vec4.zero()), uOrderPivot: ValueCell.create(Vec4.zero()), uShapeBase: ValueCell.create(-1) });
     groups.forEach((g, gi) => {
@@ -262,10 +263,10 @@ function fakeScene(groups: { count: number, radius: number, objects: number }[],
         shape: i => { asked.push(i); return shape; },
         shapeTargets,
         setReach: (r: Vec4) => { Vec4.copy(reach, r); },
-        frame: () => { },
+        frame: () => { frames++; },
         forEachPart: visit => { for (const p of parts) { Object.assign(scratch, p); visit(scratch); } },
     };
-    return { parts, ports, basis, shapeTargets, reach, asked, setDrive: (d: number) => { drive = d; }, setPhase: (p: number) => { phase = p; }, setKind: (k: MotionLoopKind) => { kind = k; }, setActive: (k: MotionLoopKind) => { active = k; } };
+    return { parts, ports, basis, shapeTargets, reach, asked, setDrive: (d: number) => { drive = d; }, setPhase: (p: number) => { phase = p; }, setKind: (k: MotionLoopKind) => { kind = k; }, setActive: (k: MotionLoopKind) => { active = k; }, setShape: (x: ShapeSource) => { shape = x; }, frames: () => frames };
 }
 
 describe('OrderTower, the Shape loop', () => {
@@ -349,6 +350,29 @@ describe('OrderTower, the Shape loop', () => {
         for (let r = 0; r < 3; r++) { scene.setPhase(0.5); tower.update(); scene.setPhase(0.01); tower.update(); }
         expect(tower.shapeLayouts).toBe(1);
         expect(scene.shapeTargets.version).toBe(4);
+    });
+});
+
+describe('OrderTower, the Shape loop and the camera', () => {
+    it('frames again when a round of Shape brings a shape that reaches further than the camera was framed on, even by less than a quarter', () => {
+        const scene = fakeScene([{ count: 120, radius: 30, objects: 1 }]);
+        const tower = new OrderTower(scene.ports);
+        scene.setDrive(1); scene.setPhase(0.01);
+        tower.update();
+        expect(scene.frames()).toBe(1);
+        const before = scene.reach[3];
+        // a wider shape: a band a little longer than the heart is wide
+        const w = 64, h = 24, data = new Float32Array(w * h).fill(1);
+        scene.setShape({ key: 'wide', density: { width: w, height: h, data }, relief: 0 });
+        scene.setPhase(0.5); tower.update();
+        scene.setPhase(0.01); tower.update();
+        expect(scene.reach[3]).toBeGreaterThan(before);
+        expect(scene.reach[3]).toBeLessThan(1.25 * before);
+        expect(scene.frames()).toBe(2);
+        // the same shape again: no new framing
+        scene.setPhase(0.5); tower.update();
+        scene.setPhase(0.01); tower.update();
+        expect(scene.frames()).toBe(2);
     });
 });
 
