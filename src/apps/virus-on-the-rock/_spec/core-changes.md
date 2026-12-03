@@ -375,3 +375,10 @@ Each its own commit, no app hunks; see [progress/2026-12-02-shape-loop.md](../pr
   `shapeTargets` (written by the app as `orderBasis` is), one `update` per render.
 - **`mol-plugin-state/helpers/audio-reactive-presets.ts`**: Parts shape; Parts cycle's description.
 - Tests adjusted: `audio-attract.spec.ts` (Attract is still the fourth of Cycle), `audio-motion-loop.spec.ts` (Cycle runs five).
+
+## Gallery lane (2026-12-03)
+
+- **`scripts/build.mjs`** (own commit, no app hunks): an app item may have `pages` (more bundles built into its folder: an `entry`, a
+  `filename`; its html and css come through `fileLoaderPlugin` as the app's do) and `entry` in `getPaths`; the dev server answers
+  byte ranges (`206`) and knows `.webm` and `.jpg`, as a looping video seeks. Only the virus-on-the-rock item uses them: the
+  gallery page, and `gallery/recordings/*` in its `copy`.
