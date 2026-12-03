@@ -186,9 +186,9 @@ A source is one number per frame that a route reads. It is one row of `AudioRout
    select has one for events and sections), edit the `title` there.
 7. **The page.** Add the row to the `sources` table of `src/apps/virus-on-the-rock/_spec/motion-registry.md` (id and
    label as in the list). Fails if skipped: test, `src/apps/virus-on-the-rock/_spec/motion-registry.spec.ts` names
-   the id (`missingRow`), and names the label when the page's differs. Also add it to the Sources row of §6 in
-   `src/apps/virus-on-the-rock/_spec/features.md` (a prose list, nothing checks it) and, if it changes the signal path
-   rules, to `src/apps/virus-on-the-rock/_spec/audio-routing-spec.md`.
+   the id (`missingRow`), and names the label when the page's differs. Its Sources row in
+   `src/apps/virus-on-the-rock/_spec/features.md` only links here: do not write the list back. If it changes the signal path
+   rules, add it to `src/apps/virus-on-the-rock/_spec/audio-routing-spec.md`.
 8. **Tests to add:** in `src/mol-plugin-state/manager/_spec/audio-routing.spec.ts`, the value on a frame, the value
    that must be 0 (a gate, a warm-up), and that a saved file with the id round-trips and an older file still loads.
    `audio-routing.spec.ts › react only to what you hear` already builds one route per entry of `AudioRouteSources`,
