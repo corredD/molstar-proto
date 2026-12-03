@@ -1,0 +1,54 @@
+// The gallery page: the app's dark tokens (src/apps/virus-on-the-rock/style.scss :root), no plugin skin.
+// The app has no light mode, so neither has this page.
+:root {
+    --vor-bg: #09111a;
+    --vor-panel: rgba(7, 16, 26, 0.76);
+    --vor-panel-border: rgba(255, 255, 255, 0.08);
+    --vor-accent: #79b8ff;
+    --vor-accent-strong: #1fd1a5;
+    --vor-text: #f5f8fb;
+    --vor-text-dim: rgba(245, 248, 251, 0.72);
+    --vor-chip: rgba(255, 255, 255, 0.08);
+}
+
+* { box-sizing: border-box; }
+
+body {
+    margin: 0;
+    min-height: 100vh;
+    background: radial-gradient(circle at top, #122133 0%, var(--vor-bg) 58%);
+    color: var(--vor-text);
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+}
+
+#gallery { max-width: 1280px; margin: 0 auto; padding: 24px 16px 64px; }
+
+.gal-header h1 { margin: 0 0 4px; font-size: 28px; }
+.gal-sub { margin: 0 0 12px; color: var(--vor-text-dim); }
+.gal-back, .gal-delete {
+    display: inline-block; padding: 6px 12px; border-radius: 999px; border: 1px solid var(--vor-panel-border);
+    background: var(--vor-chip); color: var(--vor-text); font: inherit; font-size: 13px; text-decoration: none; cursor: pointer;
+    &:hover, &:focus-visible { border-color: var(--vor-accent); }
+}
+
+.gal-section { margin-top: 28px; }
+.gal-h { margin: 0 0 12px; font-size: 16px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: var(--vor-text-dim); }
+.gal-empty { margin: 0 0 8px; color: var(--vor-text-dim); font-size: 14px; }
+
+.gal-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 16px; }
+
+.gal-card {
+    position: relative; display: flex; flex-direction: column; overflow: hidden;
+    background: var(--vor-panel); border: 1px solid var(--vor-panel-border); border-radius: 12px;
+    &:hover, &:focus-within { border-color: var(--vor-accent); }
+    &.is-featured { border-color: rgba(31, 209, 165, .35); }
+}
+.gal-link { display: block; color: inherit; text-decoration: none; }
+.gal-video { display: block; width: 100%; aspect-ratio: 3 / 2; background: #000; object-fit: cover; }
+.gal-title { margin: 10px 12px 2px; font-size: 15px; font-weight: 600; }
+.gal-desc { margin: 0 12px 12px; font-size: 13px; line-height: 1.4; color: var(--vor-text-dim); }
+.gal-delete { position: absolute; top: 8px; right: 8px; }
+
+@media (max-width: 520px) {
+    .gal-grid { grid-template-columns: 1fr; }
+}
