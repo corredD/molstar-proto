@@ -13,6 +13,8 @@ import * as os from 'os';
 import * as http from 'http';
 import * as https from 'https';
 
+const GalleryRecordings = './src/apps/virus-on-the-rock/gallery/recordings';
+
 const Apps = [
     // Apps
     { kind: 'app', name: 'viewer', themes: ['light', 'dark', 'blue'] },
@@ -29,7 +31,12 @@ const Apps = [
             { from: './examples/angine.mp3', to: 'examples/angine.mp3' },
             // the protein alphabet the loaded model's name is spelled with (src/apps/virus-on-the-rock/alphabet/README.md)
             { from: './src/apps/virus-on-the-rock/alphabet/protein-alphabet.json', to: 'alphabet/protein-alphabet.json' },
+            // the gallery's recorded loops and stills (scripts/votr-gallery/record-presets.mjs writes them)
+            ...(fs.existsSync(GalleryRecordings) ? fs.readdirSync(GalleryRecordings) : []).filter(f => /\.(webm|jpg)$/.test(f))
+                .map(f => ({ from: `${GalleryRecordings}/${f}`, to: `gallery/${f}` })),
         ],
+        // the preset gallery: gallery.html + gallery.js + gallery.css, no plugin (src/apps/virus-on-the-rock/gallery/)
+        pages: [{ entry: './src/apps/virus-on-the-rock/gallery/index.ts', filename: 'gallery.js', globalName: 'votrGallery' }],
     },
 
     // Examples
@@ -204,7 +211,7 @@ function getPaths(app) {
     if (app.kind === 'app') {
         return {
             prefix: `./build/${app.name}`,
-            entry: resolveEntryPath(`./src/apps/${app.name}/index.ts`),
+            entry: app.entry ?? resolveEntryPath(`./src/apps/${app.name}/index.ts`),
             outfile: `./build/${app.name}/${app.filename || 'molstar.js'}`,
         };
     }
@@ -274,6 +281,8 @@ async function createBundle(app) {
         fs.copyFileSync(file.from, to);
     }
     for (const worker of app.workers || []) await createWorkerBundle(prefix, worker);
+    // a page of its own beside the app's (its own entry, html and css), built into the same folder
+    for (const page of app.pages || []) await createBundle({ kind: 'app', name: app.name, ...page });
 }
 
 async function createWorkerBundle(prefix, worker) {
@@ -472,13 +481,35 @@ async function main() {
                     : ext === '.json' ? 'application/json; charset=utf-8'
                         : ext === '.svg' ? 'image/svg+xml'
                             : ext === '.ico' ? 'image/x-icon'
-                                : ext === '.map' ? 'application/json; charset=utf-8'
-                                    : ext === '.txt' ? 'text/plain; charset=utf-8'
-                                        : 'application/octet-stream';
+                                : ext === '.webm' ? 'video/webm'
+                                    : ext === '.jpg' ? 'image/jpeg'
+                                        : ext === '.map' ? 'application/json; charset=utf-8'
+                                            : ext === '.txt' ? 'text/plain; charset=utf-8'
+                                                : 'application/octet-stream';
+
+        // a video seeks (and so loops) through byte ranges
+        const range = /^bytes=(\d*)-(\d*)$/.exec(req.headers.range || '');
+        if (range && (range[1] || range[2])) {
+            const size = fs.statSync(filePath).size;
+            const start = range[1] ? +range[1] : Math.max(0, size - +range[2]);
+            const end = range[1] && range[2] ? Math.min(+range[2], size - 1) : size - 1;
+            if (start > end || start >= size) {
+                res.writeHead(416, { 'Content-Range': `bytes */${size}` });
+                res.end();
+                return;
+            }
+            res.writeHead(206, {
+                'Content-Type': contentType, 'Cache-Control': 'no-store', 'Accept-Ranges': 'bytes',
+                'Content-Range': `bytes ${start}-${end}/${size}`, 'Content-Length': end - start + 1,
+            });
+            fs.createReadStream(filePath, { start, end }).pipe(res);
+            return;
+        }
 
         res.writeHead(200, {
             'Content-Type': contentType,
             'Cache-Control': 'no-store',
+            'Accept-Ranges': 'bytes',
         });
         fs.createReadStream(filePath).pipe(res);
     };
