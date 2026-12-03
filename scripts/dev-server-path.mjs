@@ -25,7 +25,7 @@ export function resolveRequestPath(root, rawUrl) {
     let requestPath;
     try {
         requestPath = decodeURIComponent(new URL(rawUrl || '/', 'http://localhost').pathname);
-    } catch {
+    } catch (e) {
         return { status: 400 };
     }
     if (requestPath.includes('\0')) return { status: 400 };
