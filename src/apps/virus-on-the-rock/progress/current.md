@@ -6,7 +6,8 @@ queue ([TODO.md](../TODO.md)).
 
 ## In flight
 
-None.
+- shape-loop (branch `votr/shape-loop`, [progress](2026-12-02-shape-loop.md), port 1356, Opus): the parts rearrange into a shape or a face (heart, star, face, word, your own picture) and back, a new loop in Cycle.
+- queued, waiting on Ludo's OK: motion-registry (one spec for sources, motions, presets), entry-card (summary + provenance card, (i) toggle), then share-link (preset in a `#p=` URL), then preset-gallery (landing page, recorded loops).
 
 ## Waiting on Ludo
 
