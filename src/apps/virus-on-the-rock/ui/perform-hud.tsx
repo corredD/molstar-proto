@@ -28,6 +28,7 @@ import { StemMeters, StemSeparationCard } from './cards/stem-separation';
 import { describeStemStatus, shortStemStatus } from './cards/stem-status';
 import { formatElapsed } from '../recorder';
 import { copyShareLink, galleryStorage, saveToGallery, type ShareResult } from './share-copy';
+import { PresetModal } from './preset-modal';
 import { SharePopover } from './share-link';
 import { useStateSlice } from './state-slice';
 import './perform-hud.scss';
@@ -215,6 +216,8 @@ export function PerformHud({ app }: { app: VirusOnTheRockApp }) {
     const [cardShown, setCardShown] = React.useState(readEntryCardShown);
     const [audioOpen, setAudioOpen] = React.useState(false);
     const [shared, setShared] = React.useState<ShareResult>();
+    const [presetsOpen, setPresetsOpen] = React.useState(false);
+    const presetsChip = React.useRef<HTMLButtonElement>(null);
     const [pdbDraft, setPdbDraft] = React.useState(DefaultPdbId);
     const [urlDraft, setUrlDraft] = React.useState<string>(DefaultAudioUrlPreset.url);
 
@@ -386,7 +389,7 @@ export function PerformHud({ app }: { app: VirusOnTheRockApp }) {
                             </option>
                         ))}
                     </select>
-                    <a className='votr-alt-btn' href='gallery.html' title='Every preset with a few seconds of its motion; click one to open it'>Presets</a>
+                    <button ref={presetsChip} type='button' className='votr-alt-btn' aria-haspopup='dialog' aria-expanded={presetsOpen} title='Every preset with a few seconds of its motion; click one to apply it here' onClick={() => { setDrawerOpen(false); setAudioOpen(false); setVirusOpen(false); setPresetsOpen(true); }}>Presets</button>
                     <StemStatusBadge app={app} />
                     <RecButton app={app} />
                     <button
@@ -400,6 +403,7 @@ export function PerformHud({ app }: { app: VirusOnTheRockApp }) {
                         Share
                     </button>
                 </div>
+                {presetsOpen && <PresetModal onPick={card => app.applyPresetInPlace(card.fragment, card.label)} onClose={() => { setPresetsOpen(false); presetsChip.current?.focus(); }} />}
                 {shared && <SharePopover result={shared} onClose={() => setShared(undefined)} defaultName={formatPresetLabel(state.activePreset)} onSave={name => saveToGallery(galleryStorage(), shared.url, name, state.activePreset)} />}
                 {audioOpen && <div className='votr-c-pop' role='menu' aria-label='Audio source'>
                     {AudioUrlPresets.map(preset => (

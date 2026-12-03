@@ -55,7 +55,7 @@ import { createStructureColorThemeParams } from '../../mol-plugin-state/helpers/
 import { getClipPlaneProps, sameClip, type ClipPlane } from './clip-plane';
 import { AxisCycleTarget, LoadedEntry, VirusOnTheRockState, createInitialState, getAssemblyOrderFromCycleTarget, getAxisAnimationPatch, getAxisOptions, getDefaultCycleTargets, getEnabledCycleOptions, getLocalAxisFromCycleTarget, getMotionTargetState, getPresetAnimationPatch, isLocalCycleTarget, sanitizeCycleTargets } from './state';
 import { createRouteMotionsFollower } from './route-motions';
-import { createShareLink, openShareLink, shareStructureAfterPdb, type ShareSource } from './share-link';
+import { applyShareFragment, createShareLink, escapeHtml, openShareLink, shareStructureAfterPdb, type ShareSettingsPorts, type ShareSource } from './share-link';
 import { VirusOnTheRockControls } from './ui/controls';
 
 function isAudioFile(file: File) {
@@ -413,18 +413,41 @@ export class VirusOnTheRockApp {
     private openShared() {
         const plugin = this.viewer.plugin, audio = plugin.managers.audioReactive;
         return openShareLink(location.hash, {
+            ...this.settingsPorts(),
             loadStructure: async s => {
                 if ('pdb' in s) { if (!await this.loadPdb(s.pdb, true)) throw new Error('no such entry'); } else await this.loadMesoscaleExample(MesoscaleExamples.find(e => e.id === s.meso)!);
             },
+            loadAudio: async a => { if (!a) return this.loadDefaultAudio(); await audio.loadUrl(await resolveAudioUrl(a.url), a.label); this.shareSource = { ...this.shareSource, audio: a }; },
+            play: () => audio.play(),
+            notify: (message, error) => PluginCommands.Toast.Show(plugin, { title: error ? 'Shared link failed' : 'Shared link', message, timeoutMs: 8000 }),
+        });
+    }
+
+    /** the ports that set a preset's settings (routes, motions, analysis, animation), shared by a link and the Presets modal */
+    private settingsPorts(): ShareSettingsPorts {
+        const plugin = this.viewer.plugin, audio = plugin.managers.audioReactive;
+        return {
             applyPreset: name => this.applyAudioPreset(name),
             setRoutes: drafts => { audio.setRoutes(routesFromDrafts(drafts)); for (const r of audio.state.routes.value) audio.setRouteAffect(r.id, r.affect); },
             setLoop: loop => audio.setMotionLoop(loop),
             setAnalysis: values => audio.setParams(values),
             setAnimation: async values => { await this.updateAnimationOptions(values); this.patchState(getMotionTargetState(plugin.managers.structure.component.state.options.animation)); },
-            loadAudio: async a => { if (!a) return this.loadDefaultAudio(); await audio.loadUrl(await resolveAudioUrl(a.url), a.label); this.shareSource = { ...this.shareSource, audio: a }; },
-            play: () => audio.play(),
-            notify: (message, error) => PluginCommands.Toast.Show(plugin, { title: error ? 'Shared link failed' : 'Shared link', message, timeoutMs: 8000 }),
-        });
+        };
+    }
+
+    /** applies the preset of a gallery card (its `#p=` fragment) to the scene as it is: the model and the song stay. Toasts the result */
+    async applyPresetInPlace(fragment: string, label: string) {
+        const plugin = this.viewer.plugin;
+        const toast = (message: string, error: boolean) => PluginCommands.Toast.Show(plugin, { title: error ? 'Preset failed' : 'Preset', message: escapeHtml(message), timeoutMs: 6000 });
+        try {
+            const r = await applyShareFragment(fragment, this.settingsPorts());
+            if (r?.ok) toast([`Applied ${label}.`, ...r.notes].join(' '), false);
+            else toast(r ? r.error : 'That preset link is not readable.', true);
+            return !!r?.ok;
+        } catch (e) {
+            toast(`The preset could not be applied: ${e}`, true);
+            return false;
+        }
     }
 
     /** the link to this preset, model and audio (the page's address with #p=), and the notes on what it leaves out */

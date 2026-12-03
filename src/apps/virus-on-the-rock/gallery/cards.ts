@@ -9,6 +9,7 @@
 
 import type { AudioReactivePresetDefinition, AudioReactivePresetName } from '../../../mol-plugin-state/helpers/audio-reactive-presets';
 import { encodeSharePayload, ShareVersion } from '../share-codec';
+import type { SavedPreset } from './store';
 
 /** the scene every loop is recorded on (2TBV, Blob) and every card's link opens: the click shows what the loop showed */
 export const GalleryStructure = { pdb: '2tbv' };
@@ -61,4 +62,19 @@ export async function galleryCards(defs: readonly AudioReactivePresetDefinition[
             video: galleryVideoUrl(name), poster: galleryPosterUrl(name), recorded: !GalleryNotRecorded.includes(name),
         };
     }));
+}
+
+export type ModalSection = { title: 'Featured' | 'My presets' | 'All presets', cards: GalleryCard[] };
+
+/** the Presets modal's sections, in order: Featured, My presets (a saved card plays the loop of its base preset), All presets; empty ones left out */
+export function modalSections(cards: readonly GalleryCard[], saved: readonly SavedPreset[], labelOf: (name: AudioReactivePresetName) => string): ModalSection[] {
+    const mine: GalleryCard[] = saved.map(s => ({
+        name: s.preset, label: s.name, description: `${labelOf(s.preset)}, as saved.`, featured: false,
+        fragment: s.fragment, href: `index.html${s.fragment}`, video: galleryVideoUrl(s.preset), poster: galleryPosterUrl(s.preset), recorded: true,
+    }));
+    return ([
+        { title: 'Featured', cards: cards.filter(c => c.featured) },
+        { title: 'My presets', cards: mine },
+        { title: 'All presets', cards: cards.filter(c => !c.featured) },
+    ] as ModalSection[]).filter(s => s.cards.length);
 }

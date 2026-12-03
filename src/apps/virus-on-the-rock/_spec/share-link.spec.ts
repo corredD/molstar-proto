@@ -9,7 +9,7 @@ import { AudioReactiveAnimationManagerParams } from '../../../mol-plugin-state/m
 import { type AudioRouteDraft } from '../../../mol-plugin-state/manager/audio-routing';
 import { DefaultAudioUrl, DefaultPdbId, DefaultPresetName, DefaultRoutingDrafts } from '../catalog';
 import {
-    buildShareDocument, createShareLink, decodeShareFragment, encodeShareDocument, encodeSharePayload, fromBase64Url,
+    applyShareFragment, applyShareSettings, buildShareDocument, createShareLink, decodeShareFragment, encodeShareDocument, encodeSharePayload, fromBase64Url,
     MaxShareRoutes, MaxSharePayloadLength, openShareLink, readShareFragment, resolveShareDocument, ShareAnalysisKeys, ShareAnalysisSkipped,
     shareBaseline, shareStructureAfterPdb, toBase64Url, type ShareApplyPorts, type ShareResolved, type ShareState
 } from '../share-link';
@@ -422,6 +422,56 @@ describe('share link: opening one at boot', () => {
     it('no link: nothing at all', async () => {
         const { calls, ports } = fakePorts();
         expect(await openShareLink('#about', ports)).toBe(false);
+        expect(calls).toEqual([]);
+    });
+});
+
+describe('share link: applying a preset in place (no structure, no audio)', () => {
+    it('applyShareSettings: preset, routes, loop, analysis, animation in that order, and nothing else', async () => {
+        const { calls, scene, ports } = fakePorts();
+        const loadStructure = jest.spyOn(ports, 'loadStructure'), loadAudio = jest.spyOn(ports, 'loadAudio'), play = jest.spyOn(ports, 'play');
+        const state = baselineState('parts-vortex');
+        state.animation = { ...state.animation, tumbleAmplitude: 4.4 };
+        state.routes = DefaultRoutingDrafts.map(r => ({ ...r }));
+        await applyShareSettings(resolveShareDocument(buildShareDocument(state).doc), ports);
+        expect(calls.map(c => c[0])).toEqual(['preset', 'routes', 'loop', 'analysis', 'animation']);
+        expect(loadStructure).not.toHaveBeenCalled();
+        expect(loadAudio).not.toHaveBeenCalled();
+        expect(play).not.toHaveBeenCalled();
+        const want = expected(state);
+        expect(scene.preset).toBe('parts-vortex');
+        expect(scene.animation).toMatchObject(want.animation);
+        expect(scene.routes).toEqual(want.routes);
+    });
+
+    it('applyShareFragment: a link carrying a structure and an audio loads neither, and its notes say nothing of them', async () => {
+        const { calls, ports } = fakePorts();
+        const loadStructure = jest.spyOn(ports, 'loadStructure'), loadAudio = jest.spyOn(ports, 'loadAudio'), play = jest.spyOn(ports, 'play');
+        const hash = await encodeShareDocument({ v: 1, preset: 'lpump', structure: { pdb: '2tbv' }, audio: { url: 'https://example.org/a.mp3' }, unshared: ['structure', 'audio'] });
+        expect(await applyShareFragment(hash, ports)).toEqual({ ok: true, preset: 'lpump', notes: [] });
+        expect(calls.map(c => c[0])).toEqual(['preset', 'routes', 'loop', 'analysis', 'animation']);
+        expect(loadStructure).not.toHaveBeenCalled();
+        expect(loadAudio).not.toHaveBeenCalled();
+        expect(play).not.toHaveBeenCalled();
+        // a bad structure or audio is not reported either; the other notes are
+        const odd = await encodeShareDocument({ v: 1, preset: 'nope', structure: { pdb: 'abc' }, audio: { url: 'ftp://x' } } as never);
+        const result = await applyShareFragment(odd, fakePorts().ports);
+        expect(result).toMatchObject({ ok: true, preset: DefaultPresetName });
+        expect(result?.ok && result.notes.length).toBe(1);
+        expect(result?.ok && result.notes[0]).toMatch(/not known here/);
+    });
+
+    it('applyShareFragment: a damaged link returns its error and applies nothing', async () => {
+        const { calls, ports } = fakePorts();
+        const result = await applyShareFragment('#p=AAAA', ports);
+        expect(result).toMatchObject({ ok: false });
+        expect(result?.ok === false && result.error).toMatch(/damaged/);
+        expect(calls).toEqual([]);
+    });
+
+    it('applyShareFragment: not a shared link (#about) returns undefined, as decodeShareFragment, and applies nothing', async () => {
+        const { calls, ports } = fakePorts();
+        expect(await applyShareFragment('#about', ports)).toBeUndefined();
         expect(calls).toEqual([]);
     });
 });
