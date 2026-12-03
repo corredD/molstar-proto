@@ -87,7 +87,8 @@ export const MesoscaleExamples: MesoscaleExample[] = [
 ];
 /** the dev server: where the repo's own local files are served */
 export const IsLocalHost = typeof location !== 'undefined' && /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname);
-export const DefaultPresetName: AudioReactivePresetName = 'drums-bass-burst';
+/** Virus pump (Ludo, 2026-12-03), with its own routes */
+export const DefaultPresetName: AudioReactivePresetName = 'viruspump';
 /** the model the page opens on (a MesoscaleExamples id); DefaultPdbId when it cannot be loaded */
 export const DefaultMesoscaleId = 'machineryoflife';
 /** the motion loop at startup: always on in this app (Ludo, 2026-12-01); the core default is Off */
@@ -122,7 +123,8 @@ export { FeaturedPresetNames } from './featured-presets';
 // LOD for large instanced structures (e.g. CellPack assemblies).
 /** How the structure is drawn. Blob surface trades per-atom spheres for one coarse mesh. */
 export type RepresentationMode = 'spacefill' | 'blob-surface'
-export const DefaultRepresentationMode: RepresentationMode = 'blob-surface';
+/** spacefill at startup (Ludo, 2026-12-03) */
+export const DefaultRepresentationMode: RepresentationMode = 'spacefill';
 
 /**
  * The `type` block for drawing the structure as a coarse blob surface.

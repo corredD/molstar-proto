@@ -82,10 +82,10 @@ describe('AudioReactiveAnimationManager ports', () => {
                 delayNodes.push(d);
                 return d;
             },
-            // made in order: the mix gain, the stem player's four, the analysis's silent sink
+            // made in order: the output bus, the mix gain, the stem player's four, the analysis's silent sink
             createGain: () => {
-                const n = ++gains, g = node(n === 1 ? 'mix' : n <= 5 ? `stem${n - 2}` : 'sink', { gain: { value: 1 } }) as Node & { gain: { value: number } };
-                if (n > 5) sink = g;
+                const n = ++gains, g = node(n === 1 ? 'bus' : n === 2 ? 'mix' : n <= 6 ? `stem${n - 3}` : 'sink', { gain: { value: 1 } }) as Node & { gain: { value: number } };
+                if (n > 6) sink = g;
                 return g;
             },
             resume: async () => { }, close: async () => { },
@@ -98,9 +98,9 @@ describe('AudioReactiveAnimationManager ports', () => {
         const manager = new AudioReactiveAnimationManager({} as ConstructorParameters<typeof AudioReactiveAnimationManager>[0], ports);
         manager.state.audioPlayer.next(audio as unknown as HTMLAudioElement);
         await manager.play();
-        // what is heard: source -> delay -> mix gain -> speakers (the stems play beside it, into the speakers too); what is
+        // what is heard: source -> delay -> mix gain -> bus -> speakers (the stems play beside it, into the bus too); what is
         // analysed: source -> analysis delay -> analyser -> silent sink
-        expect(log).toEqual(['source->delay1', 'delay1->mix', 'mix->destination', 'stem0->destination', 'stem0->heard', 'stem1->destination', 'stem1->heard', 'stem2->destination', 'stem2->heard', 'stem3->destination', 'stem3->heard',
+        expect(log).toEqual(['source->delay1', 'bus->destination', 'delay1->mix', 'mix->bus', 'stem0->bus', 'stem0->heard', 'stem1->bus', 'stem1->heard', 'stem2->bus', 'stem2->heard', 'stem3->bus', 'stem3->heard',
             'source->delay2', 'delay2->analyser', 'analyser->sink', 'sink->destination', 'heard->sink']);
         // the analysis branch reaches the speakers only through a silent sink: else it is heard the lead ahead (a pre-echo)
         expect(sink!.gain.value).toBe(0);
@@ -159,8 +159,8 @@ describe('AudioReactiveAnimationManager ports', () => {
             createAnalyser: () => analyser,
             createMediaElementSource: () => node('source'),
             createDelay: () => node(`delay${++delays}`, { delayTime: { value: 0, setValueAtTime(v: number) { this.value = v; } } }),
-            // the mix gain, the stem player's four, the analysis's silent sink
-            createGain: (() => { let n = 0; return () => node(++n === 1 ? 'mix' : n <= 5 ? `stem${n - 2}` : 'sink', { gain: { value: 1 } }); })(),
+            // the output bus, the mix gain, the stem player's four, the analysis's silent sink
+            createGain: (() => { let n = 0; return () => node(++n === 1 ? 'bus' : n === 2 ? 'mix' : n <= 6 ? `stem${n - 3}` : 'sink', { gain: { value: 1 } }); })(),
             resume: async () => { }, close: async () => { },
         };
         const ports: AudioReactivePorts = { createContext: () => ctx as unknown as AudioContext, outputClock: () => ({ now: () => now, latency: () => 0 }) };

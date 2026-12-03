@@ -377,8 +377,12 @@ export class AudioReactiveAnimationManager {
     private analysisDelayNode?: DelayNode;
     private analysisSink?: GainNode;
     private separator?: StemSeparator;
-    /** the mix is heard through this (delay -> mix gain -> speakers): 0 while a stem plays instead */
+    /** the mix is heard through this (delay -> mix gain -> bus -> speakers): 0 while a stem plays instead */
     private mixGain?: GainNode;
+    /** what is heard (the mix gain, the stems) goes through this to the speakers; the recorder taps it (recordStream) */
+    private outputBus?: GainNode;
+    /** the record tap on the output bus, made on the first recordStream() and kept */
+    private recordDestination?: MediaStreamAudioDestinationNode;
     private stemPlayer?: StemPlayer;
     private stemStatus: StemSeparatorStatus = { state: 'off' };
     private currentStems: StemLevels = ZeroStems;
@@ -814,18 +818,20 @@ export class AudioReactiveAnimationManager {
         }
         if (!this.sourceNode) {
             const ctx = this.audioContext, source = this.sourceNode = ctx.createMediaElementSource(audio);
-            // source -> delay (D) -> speakers: what is heard; source -> analysis delay (D - lead) -> analyser -> silent
+            // source -> delay (D) -> mix gain -> bus -> speakers: what is heard; source -> analysis delay (D - lead) -> analyser -> silent
             // sink: the analysis runs the lead ahead of what is heard (0 without lookahead). The stem separator taps the
             // source ahead of both
             this.delayNode = ctx.createDelay(30);
             this.delayNode.delayTime.value = getAudioDelaySeconds(this.state.params.value);
             source.connect(this.delayNode);
+            const bus = this.outputBus = ctx.createGain();
+            bus.connect(ctx.destination);
             this.mixGain = ctx.createGain();
             this.delayNode.connect(this.mixGain);
-            this.mixGain.connect(ctx.destination);
+            this.mixGain.connect(bus);
             // the stems also go to an analyser (silent: its sink): while the mix is muted the bars and the waveform read what is heard
             const heardAnalyser = this.heardAnalyser = ctx.createAnalyser();
-            this.stemPlayer = new StemPlayer(ctx, ctx.destination, this.mixGain.gain, () => getAudioDelaySeconds(this.state.params.value), heardAnalyser);
+            this.stemPlayer = new StemPlayer(ctx, bus, this.mixGain.gain, () => getAudioDelaySeconds(this.state.params.value), heardAnalyser);
             for (const s of StemNames) this.stemPlayer.setStem(s, this.state.stemListen.value[s]);
             this.analysisDelayNode = ctx.createDelay(30);
             this.analysisDelayNode.delayTime.value = this.getAnalysisDelaySeconds(ctx);
@@ -839,6 +845,20 @@ export class AudioReactiveAnimationManager {
         }
         this.syncAnalyserConfig();
         this.syncStems();
+    }
+
+    /**
+     * What the speakers play (the mix or the stems, after the audio delay), as a stream to record; undefined before the
+     * audio graph exists (nothing played yet). The tap is made once and kept: the same stream on every call
+     */
+    recordStream(): MediaStream | undefined {
+        const ctx = this.audioContext, bus = this.outputBus;
+        if (!ctx || !bus) return;
+        if (!this.recordDestination) {
+            this.recordDestination = ctx.createMediaStreamDestination();
+            bus.connect(this.recordDestination);
+        }
+        return this.recordDestination.stream;
     }
 
     private async waitForLoad(audio: HTMLAudioElement) {
@@ -1192,6 +1212,10 @@ export class AudioReactiveAnimationManager {
         this.separator?.dispose();
         this.stemPlayer?.dispose();
         this.mixGain?.disconnect();
+        this.recordDestination?.disconnect();
+        this.recordDestination = void 0;
+        this.outputBus?.disconnect();
+        this.outputBus = void 0;
         this.delayNode?.disconnect();
         this.analysisDelayNode?.disconnect();
         this.analyser?.disconnect();

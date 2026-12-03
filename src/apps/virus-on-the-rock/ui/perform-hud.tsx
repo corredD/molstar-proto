@@ -26,6 +26,7 @@ import { MotionTargetsCard } from './cards/motion-targets';
 import { ProminenceCard } from './cards/prominence';
 import { StemMeters, StemSeparationCard } from './cards/stem-separation';
 import { describeStemStatus, shortStemStatus } from './cards/stem-status';
+import { formatElapsed } from '../recorder';
 import { copyShareLink, galleryStorage, saveToGallery, type ShareResult } from './share-copy';
 import { PresetModal } from './preset-modal';
 import { SharePopover } from './share-link';
@@ -51,10 +52,10 @@ const selectPerform = (s: VirusOnTheRockState) => ({
 
 const EntryCardKey = 'votr.entryCard.shown';
 
-/** the card is shown by default; the viewer's choice is kept in this browser */
+/** the card is shown on every visit (Ludo, 2026-12-03); the viewer's choice lasts while the tab is open */
 function readEntryCardShown() {
     try {
-        return localStorage.getItem(EntryCardKey) !== '0';
+        return sessionStorage.getItem(EntryCardKey) !== '0';
     } catch {
         return true;
     }
@@ -62,7 +63,7 @@ function readEntryCardShown() {
 
 function writeEntryCardShown(shown: boolean) {
     try {
-        localStorage.setItem(EntryCardKey, shown ? '1' : '0');
+        sessionStorage.setItem(EntryCardKey, shown ? '1' : '0');
     } catch {
         // private window or blocked storage: the choice lasts until the page closes
     }
@@ -181,9 +182,30 @@ function RoutesSection({ app }: { app: VirusOnTheRockApp }) {
     </>;
 }
 
+/** Rec: red with m:ss while it records; the second click downloads the file (D17) */
+function RecButton({ app }: { app: VirusOnTheRockApp }) {
+    const rec = useBehavior(app.recorder.state);
+    const hasSound = !!useBehavior(app.viewer.plugin.managers.audioReactive.state.audioPlayer)?.src;
+    const title = !rec.supported
+        ? 'This browser cannot record a canvas (no MediaRecorder).'
+        : rec.recording ? 'Stop and save the file' : hasSound
+            ? 'Record the Mol* canvas and the sound that is heard to one file'
+            : 'Record the Mol* canvas (no sound is loaded, so the file has no sound)';
+    return <button
+        type='button'
+        className={`votr-alt-btn ${rec.recording ? 'is-active votr-rec-on' : ''}`}
+        disabled={!rec.supported}
+        title={title}
+        onClick={() => { try { rec.recording ? app.recorder.stop() : app.recorder.start(); } catch (e) { app.viewer.plugin.log.warn(`Recording failed: ${e}`); } }}
+    >
+        <span className='votr-rec-dot' />
+        {rec.recording ? `Rec ${formatElapsed(rec.elapsedMs)}` : 'Rec'}
+    </button>;
+}
+
 /**
  * The glass performance HUD (04d), the only layout. The drawer holds the live cards, Axis Mode, Entries and Session
- * too. Rec is the D17 placeholder: the file is not written yet.
+ * too. Rec records the canvas and the sound that is heard (D17).
  */
 export function PerformHud({ app }: { app: VirusOnTheRockApp }) {
     const state = useStateSlice(app, selectPerform);
@@ -369,15 +391,7 @@ export function PerformHud({ app }: { app: VirusOnTheRockApp }) {
                     </select>
                     <button ref={presetsChip} type='button' className='votr-alt-btn' aria-haspopup='dialog' aria-expanded={presetsOpen} title='Every preset with a few seconds of its motion; click one to apply it here' onClick={() => { setDrawerOpen(false); setAudioOpen(false); setVirusOpen(false); setPresetsOpen(true); }}>Presets</button>
                     <StemStatusBadge app={app} />
-                    <button
-                        type='button'
-                        className='votr-alt-btn'
-                        disabled
-                        title='Record the Mol* canvas and the sound that is heard to one WebM. Not built yet.'
-                    >
-                        <span className='votr-rec-dot' />
-                        Rec
-                    </button>
+                    <RecButton app={app} />
                     <button
                         type='button'
                         className={`votr-alt-btn ${drawerOpen ? 'is-active' : ''}`}

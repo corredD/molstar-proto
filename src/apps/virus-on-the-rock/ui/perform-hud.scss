@@ -274,6 +274,45 @@
     }
 }
 
+/* Below ~1440 px the right-aligned bar (~780 px) still reached over the top-left row and the (i) (Ludo, 2026-12-03):
+   it moves to a second row, under the top-left row, and the entry card moves down below it */
+@media (max-width: 1439px) {
+    /* the virus menu opens down over the second row: above it, not under it */
+    .votr-c-top-left {
+        z-index: 20;
+    }
+    .votr-c-top-center {
+        top: 66px;
+        > .votr-alt-pill {
+            max-width: calc(100vw - 70px);
+        }
+    }
+    .votr-c-top-right,
+    .vor-perform .votr-c-load {
+        top: 118px;
+    }
+    .votr-c-top-right {
+        max-height: calc(100vh - 118px - 72px);
+    }
+}
+
+/* below ~860 px the bar wraps to two lines: the card and the "Music in" bar go one line lower */
+@media (max-width: 859px) {
+    .votr-c-top-right,
+    .vor-perform .votr-c-load {
+        top: 166px;
+    }
+    /* to the left, clear of the card */
+    .vor-perform .votr-c-load {
+        left: 14px;
+        transform: none;
+        width: min(320px, calc(100vw - 290px - 56px - 28px));
+    }
+    .votr-c-top-right {
+        max-height: calc(100vh - 166px - 72px);
+    }
+}
+
 .votr-c-caret {
     font-size: 0.65rem;
     opacity: 0.7;
@@ -534,6 +573,11 @@ button.votr-c-fold {
 
 .vor-perform .vor-card > .vor-section-title {
     display: none;
+}
+
+.votr-rec-on {
+    color: #ff6b6b;
+    border-color: #ff6b6b;
 }
 
 .votr-pm-backdrop {
