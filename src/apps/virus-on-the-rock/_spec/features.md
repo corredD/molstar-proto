@@ -102,7 +102,7 @@ References are `file › symbol`, the file relative to `src/apps/virus-on-the-ro
 | Stand-in | the route rests while stem events arrive, acts again when they stop; Drums & Bass Burst's drums and bass routes | Tested | audio-routing.spec.ts, audio-pipeline.spec.ts › stem events |
 | Route math | floor + gain × curve(input); rise at once, fall over release; duck; sum per channel, cap 40 | Tested (curve, duck, slots, cap on parse), Measured (gain, sync); release not tested | audio-routing.ts:180-243 |
 | Hits mode | the rise over its own 3 s running peak; on an event source (stem events) the event's strength, as Level | Built (bands), Tested (events) | bands: no test; events: audio-routing.spec.ts › stem events |
-| Sources | Drums, Bass, Other, Vocals (stems), Kick, Snare/hats, Bass notes (stem events), Beat, Loudness, Loudness (vs. the song), Sub-bass, Bass band, Low-mids, Mids, High-mids, Treble, Mids/Treble, Pitch (dominant frequency), Loudness (vs. the song, soft), Section (rise), Section (fall), Beat LFO (1/1), (1/2), (1/4), Bar phase (4 beats), Onset (flux), Percussive level, Harmonic level | Tested | audio-routing.ts › AudioRouteSources |
+| Sources | Every source, with what it measures and its range: [motion-registry.md §1](motion-registry.md#1-sources) | Tested | audio-routing.ts › AudioRouteSources |
 | Duck (wip) | A duck route scales every other route by max(0.1, 1 − its value); its own source, other duck and camera-step routes untouched | Tested | |
 | Gain ×2 → motion ×2 | linear | Measured | 1.96 |
 | Routes survive a load | same routes after a song or model load | Measured | `keep.mjs` |
@@ -114,6 +114,8 @@ References are `file › symbol`, the file relative to `src/apps/virus-on-the-ro
 | Built-in route sets (wip) | Datamatics, MilkDrop Breath, Emergence, Hollow Descent, Sidechain Pump, Watercolour; routes only; load turns on the motion they need (as any added, enabled or retargeted route does); not deletable | Partial | audio-routing-inspired.ts. Weak with separation off (routing spec: needs tuning, route by route) |
 
 ## 7. Visual channels (route targets)
+
+The list of targets with their uniforms, switches and files is [motion-registry.md §2](motion-registry.md#2-motions-route-targets); this table holds each one's behaviour and status.
 
 GPU channels run in the vertex or fragment shader of spheres, cylinders, lines, meshes and points (not volumes, images
 or text). CPU channels run in the app after each draw, so they exist only in VotR.
@@ -166,7 +168,7 @@ or text). CPU channels run in the app after each draw, so they exist only in Vot
 
 | Feature | Expected behaviour | Status | Where |
 | --- | --- | --- | --- |
-| Preset chips | Drums & Bass Burst (default), Heartbeat, Club Pump, Phrase Tour, Soft Focus, Spectral Garden, Full Spectrum (lane presets, 2026-11-28; each scored on nine clips and two synthetic stretches, with and without stems: `progress/2026-11-28-presets.md`): replace the routes, set the analysis and motion shapes, keep the user's sensitivities, threshold and axis order | Built | `catalog.ts › FeaturedPresetNames`, `app.tsx › applyAudioPreset` |
+| Preset chips | The chips are the `chip` rows of the presets table of [motion-registry.md §4](motion-registry.md#4-presets), with their routes and origin (lane presets, 2026-11-28; each scored on nine clips and two synthetic stretches, with and without stems: `progress/2026-11-28-presets.md`): replace the routes, set the analysis and motion shapes, keep the user's sensitivities, threshold and axis order | Built | `catalog.ts › FeaturedPresetNames`, `app.tsx › applyAudioPreset` |
 | Stem Drift's description | says what it does: not auto-picked (D14) | **Broken** (text) | it claims to be picked when separation goes on; `ui/cards/stem-separation.tsx › StemSeparationCard` does not |
 | A route never moves nothing because its motion is off | `getPresetRoutes` makes no route on a motion its preset turns off (Ambient Pulse has no instance route); a route added, enabled or retargeted to a motion that is off turns that motion on, once (a gain, floor or curve edit never does); instanceWave needs no motion; loading a model or a song (`applyAudioPreset(name, 'keep')`) keeps the motion flags as they are, only a preset chip or startup applies the preset's | Built | `route-motions.ts`, wired in `app.tsx`; tests `route-motions.spec.ts`, `audio-reactive-presets.spec.ts` |
 | Motion targets | Atom Wiggle, Instance Beats, Whole Object (Uniform / Spectral) | Built | `ui/cards/motion-targets.tsx › MotionTargetsCard` |

@@ -1,5 +1,7 @@
 # Proposals: what the routes cannot say yet
 
+The presets and sources that exist now are the tables of [motion-registry.md](motion-registry.md); this page keeps the proposals.
+
 Lane `votr/presets`, 2026-11-28. Nothing here is built. Each proposal is a menu item for Ludo: pick, and it becomes
 its own lane. Ranked by look-per-line (what a viewer sees, over production lines). Evidence for each idea is in
 [preset-research.md](preset-research.md) (entry numbers in brackets); the "enables" column names the preset or look
