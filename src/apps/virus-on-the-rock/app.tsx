@@ -345,18 +345,14 @@ export class VirusOnTheRockApp {
         this.viewer.plugin.managers.audioReactive.setParams(DefaultAudioSync);
         this.applyBootRouting();
         if (await this.openShared()) return;
-        // the model first: play() can stay pending when autoplay is blocked, and the structure must not wait on it
-        const machinery = MesoscaleExamples.find(example => example.id === DefaultMesoscaleId);
+        // the model first: play() can stay pending when autoplay is blocked, and the structure must not wait on it.
+        // A random model, as the Random button picks it (Ludo, 2026-12-03); Machinery of Life if that fails, then 2TBV
         try {
-            if (!machinery) throw new Error('missing machineryoflife');
-            await this.loadMesoscaleExample(machinery);
+            await this.loadRandomModel();
+            if (this.getAllStructures().length === 0) throw new Error('no model loaded');
         } catch (error) {
-            this.viewer.plugin.log.error(`Failed to load Machinery of Life: ${error}`);
-            try {
-                await this.loadPdb(DefaultPdbId);
-            } catch (fallback) {
-                this.viewer.plugin.log.error(`Failed to load default structure ${DefaultPdbId.toUpperCase()}: ${fallback}`);
-            }
+            this.viewer.plugin.log.error(`Failed to load a random model: ${error}`);
+            await this.loadFallbackModel();
         }
         // the effect scales and beat threshold are the user's knobs, kept across presets: set once here.
         // Burst's motions stay (the symmetry axes need instance tumble); its routes are put back to pump2 just after.
@@ -369,6 +365,22 @@ export class VirusOnTheRockApp {
             await this.loadDefaultAudio();
         } catch (error) {
             this.viewer.plugin.log.error(`Failed to load default audio ${DefaultAudioLabel}: ${error}`);
+        }
+    }
+
+    /** Machinery of Life, or 2TBV if that download fails */
+    private async loadFallbackModel() {
+        const machinery = MesoscaleExamples.find(example => example.id === DefaultMesoscaleId);
+        try {
+            if (!machinery) throw new Error('missing machineryoflife');
+            await this.loadMesoscaleExample(machinery);
+        } catch (error) {
+            this.viewer.plugin.log.error(`Failed to load Machinery of Life: ${error}`);
+            try {
+                await this.loadPdb(DefaultPdbId);
+            } catch (fallback) {
+                this.viewer.plugin.log.error(`Failed to load default structure ${DefaultPdbId.toUpperCase()}: ${fallback}`);
+            }
         }
     }
 
