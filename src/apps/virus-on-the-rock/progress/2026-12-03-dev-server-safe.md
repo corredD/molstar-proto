@@ -28,14 +28,28 @@
 ## Learned
 
 - The old crash on a bad escape was confirmed as a throw from `decodeURIComponent`, not by crashing a running server.
-- Node's `URL` keeps `%2f` and `%2e` encoded in `pathname` and folds only literal dot segments: decoding after parsing
-  reopens them.
+- Node's `URL` folds `..` segments, literal or `%2e`-encoded, but keeps `%2f` encoded in `pathname`: decoding after
+  parsing reopens `..%2f`. (Corrected by the review, N5.)
+- Binding to 127.0.0.1 is not enough on its own: a page that rebinds its own name to 127.0.0.1 (DNS rebinding) reads
+  the server through the browser; the Host check closes it.
 
 ## Size
 
-~30 production lines (the module 30 with its header, build.mjs +8/-6), tests 55.
+~70 production lines against ~30 (the Host check and the open-before-headers send took the room), tests ~80.
 
 ## Review
 
+Reviewer (lane-reviewer, Opus): 0 must-fix, 4 should-fix, 4 nits; no containment escape found (raw-socket probes,
+double encoding, backslashes, absolute-form targets, `path.win32` simulation). Each should-fix was re-probed by the
+coordinator before its fix (the skeptic step: the reviewer's probes were concrete and re-ran).
+
 | Finding | Severity | Verdict | Commit / open |
 | ------- | -------- | ------- | ------------- |
+| S1 a DNS-rebound page reads the repo through 127.0.0.1 (any Host answered) | should-fix | confirmed (curl with `Host: attacker.example` gave 200) | Host check, red test first |
+| S2 an unreadable or vanished file ends the server (stream 'error' unhandled) | should-fix, pre-existing | confirmed (a `chmod 000` file) | headers once the file is open: 500, server keeps going |
+| S3 the "encoded backslash" test had no backslash | should-fix | confirmed | `%5c` and `%252f` cases added |
+| S4 `node --test 'scripts/**/*.test.mjs'` is not in the done-list (jest runs `.spec.ts` only) | should-fix | confirmed | AGENTS.md done-list |
+| N5 the comment said `%2e` stays encoded | nit | confirmed | comment and Learned fixed |
+| N6 `//build/...` parsed `build` as a host | nit | confirmed | origin-form targets parsed as paths, test |
+| N7 symlinks are followed (node_modules) | nit | accepted: not attacker-made; realpath would break node_modules fetches | open |
+| N8 `[::1]` refused (IPv4 bind), `IsLocalHost` lists it | nit | confirmed, harmless: `localhost` falls back to 127.0.0.1 | open |
