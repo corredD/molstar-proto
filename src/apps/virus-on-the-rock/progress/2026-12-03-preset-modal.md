@@ -45,3 +45,38 @@ ref and the audio element src did not change and `state.activePreset` is the car
 browser at a time); never serve on 1338 or build in ~/molstar-votr; probe port 1354; PR to corredD/molstar-proto base
 virus-on-the-rock; no merge. Another lane (rec-live) edits `ui/perform-hud.tsx` near the Rec button: keep your
 perform-hud.tsx hunk to the Presets chip.
+
+## Built (2026-12-03)
+
+- `share-link.ts`: `applyShareSettings` (preset, routes, loop, analysis, animation; one order) used by `openShareLink` and by
+  `applyShareFragment` (a card's fragment, structure/audio/unshared ignored; plain-text notes, the caller escapes).
+- `app.tsx`: `settingsPorts()` shared by a link and `applyPresetInPlace(fragment, label)` (toasts the result).
+- `gallery/cards.ts › modalSections` (Featured, My presets, All presets); `ui/preset-modal.tsx` (portal to body, dialog,
+  focus in/return, Esc, Tab trap, backdrop, loops `preload='none'` and on hover, mounted only while open);
+  `ui/preset-pick.ts › pickGuard`; the Presets chip is a button (hud hunk: chip, its state, the mount, nothing near Rec).
+- Specs: ui.md, features.md, motion-registry.md.
+
+## Decided
+
+- Apply split designed by an Opus subagent: `applyShareFragment` strips structure/audio/unshared before the document
+  reader, so those notes never appear. (lane)
+- The modal lists All presets too (not only Featured): a non-featured preset was reachable only through the page.
+- A pick in flight ignores Esc, Close, backdrop and a second pick (reviewer S1).
+
+## Learned
+
+- A `position: fixed` inside `.votr-c-top-center` is clipped by its `translateX(-50%)` above 1620 px and ranks only inside
+  its z-18 stacking context: a modal goes through a portal. The 1280x720 probe could not show it; the probe now runs at 1920x1080.
+- jest here transforms `.ts` only: `.tsx` components are guarded by source checks and by pure helpers.
+
+## Review
+
+Reviewer: 2 must-fix, 2 should-fix, 5 nits. Skeptic: M1 confirmed, S1 confirmed, S2 confirmed, M2 a coordination note
+(rec-live also edits app.tsx, perform-hud.tsx/scss; trial merge: app.tsx and hud clean, scss append-at-EOF conflict);
+3 new minor (chip left the drawer open: fixed; Zen under the modal: moot with the portal, which covers the Zen button).
+Open to the queue: N1 tokens for colours, N2 card keys use `SavedPreset.id`, N3 empty-My-presets line position, N4 keyboard
+focus does not play the loop, N5 busy as a ref (now covered by pickGuard).
+
+## Size
+
+Brief ~180 production lines; built ~215 (ts/tsx ~150, scss ~60 of the modal's styling, the portal/guard fixes ~35).
