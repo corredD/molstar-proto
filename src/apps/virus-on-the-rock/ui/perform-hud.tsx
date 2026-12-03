@@ -14,7 +14,7 @@ import { AudioScopeSlotCount, narrowedRouteCount } from '../../../mol-plugin-sta
 import type { VirusOnTheRockApp } from '../app';
 import { AudioUrlPresets, DefaultAudioUrlPreset, DefaultPdbId, FeaturedPresetNames, IsLocalHost, MesoscaleExamples } from '../catalog';
 import { CapsidNames, RandomStructurePdbIds } from '../random-structures';
-import { formatPresetLabel, type VirusOnTheRockState } from '../state';
+import { formatPresetLabel, playNudge, type VirusOnTheRockState } from '../state';
 import { AxisModeCard } from './cards/axis-mode';
 import { EntriesCard } from './cards/entries';
 import { EntryCardSlot } from './cards/entry-card';
@@ -27,6 +27,7 @@ import { ProminenceCard } from './cards/prominence';
 import { StemMeters, StemSeparationCard } from './cards/stem-separation';
 import { describeStemStatus, shortStemStatus } from './cards/stem-status';
 import { formatElapsed } from '../recorder';
+import { VotrVersion } from '../version-label';
 import { copyShareLink, galleryStorage, saveToGallery, type ShareResult } from './share-copy';
 import { PresetModal } from './preset-modal';
 import { SharePopover } from './share-link';
@@ -38,6 +39,7 @@ const selectPerform = (s: VirusOnTheRockState) => ({
     currentAudioLabel: s.currentAudioLabel,
     audioLoaded: s.audioLoaded,
     audioPlaying: s.audioPlaying,
+    playNudge: playNudge(s),
     activePreset: s.activePreset,
     representationMode: s.representationMode,
     randomPerSong: s.randomPerSong,
@@ -357,9 +359,9 @@ export function PerformHud({ app }: { app: VirusOnTheRockApp }) {
                 <div className='votr-alt-pill'>
                     <button
                         type='button'
-                        className='votr-alt-btn is-primary'
+                        className={`votr-alt-btn is-primary ${state.playNudge ? 'votr-play-nudge' : ''}`}
                         disabled={!state.audioLoaded}
-                        title={state.audioPlaying ? 'Pause Current' : 'Play Current'}
+                        title={state.audioPlaying ? 'Pause Current' : state.playNudge ? 'Click to play: the browser did not start the music' : 'Play Current'}
                         onClick={() => state.audioPlaying ? app.pauseAudio() : void app.playAudio()}
                     >
                         {state.audioPlaying ? '⏸' : '▶'}
@@ -479,6 +481,7 @@ export function PerformHud({ app }: { app: VirusOnTheRockApp }) {
                     <button type='button' className={`votr-alt-btn ${state.audioClipEnabled ? 'is-active' : ''}`} title='Clip objects in the scene react to audio' onClick={() => app.setAudioClipEnabled(!state.audioClipEnabled)}>Clip</button>
                     {zenButton}
                 </div>
+                <span className='votr-c-version' title={VotrVersion.title}>{VotrVersion.text}</span>
             </div>
 
             {drawerOpen && <aside className='votr-c-drawer' aria-label='Quick patch'>
