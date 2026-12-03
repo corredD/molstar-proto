@@ -215,7 +215,7 @@ export const GlobalUniformSchema = {
     uOrderDrive: UniformSpec('f'),
     /** the loop's own clock, 0-1: every part is home at 0 and at 1 */
     uLoopPhase: UniformSpec('f'),
-    /** 0 off, 1 tower, 2 vortex, 3 gravity (motion-loop.ts) */
+    /** 0 off, 1 tower, 2 vortex, 3 gravity, 4 attract, 5 shape (motion-loop.ts) */
     uLoopKind: UniformSpec('f'),
     /** the scene's centre (xyz) and radius (w): the vortex's axis passes through it, the gravity's floor lies below it */
     uLoopCenter: UniformSpec('v4'),
@@ -225,6 +225,8 @@ export const GlobalUniformSchema = {
     uOrderUp: UniformSpec('v3'),
     /** the attract simulation's state texture's size in texels (twice the parts' width, the height) */
     uAttractDim: UniformSpec('v2'),
+    /** the Shape loop's targets texture's size in texels */
+    uShapeDim: UniformSpec('v2'),
     /** narrowed routes: how many, which channel (audio-routing.ts AudioScopeKinds), and that route's drive */
     uAudioScopeCount: UniformSpec('i'),
     uAudioScopeKind: UniformSpec('i[]'),
@@ -240,6 +242,8 @@ export const GlobalTextureSchema = {
     tDepth: TextureSpec('texture', 'depth', 'ushort', 'nearest'),
     /** the attract loop's state: texel 2k the offset of part k from home, 2k+1 its velocity (a 1x1 while the loop is not running) */
     tAttractState: TextureSpec('texture', 'rgba', 'float', 'nearest'),
+    /** the Shape loop's targets: texel k the world position part k settles on in the shape (a 1x1 while there is none) */
+    tShapeTarget: TextureSpec('texture', 'rgba', 'float', 'nearest'),
 
     // dpoit
     tDpoitDepth: TextureSpec('texture', 'rg', 'float', 'nearest'),
@@ -510,6 +514,8 @@ export const AnimationSchema = {
     uOrderPivot: UniformSpec('v4'),
     /** attract: the index of the object's first part in the simulation's state texture; -1 = not in it (the object stays home). Not 'material': each object has its own */
     uAttractBase: UniformSpec('f'),
+    /** shape: the index of the object's first part in the targets texture; -1 = none (the object stays home). Not 'material': each object has its own */
+    uShapeBase: UniformSpec('f'),
     /**
      * A flight to and from the object's rest pose, a closed form of uTime (applyFly): where it starts from its rest pose
      * (xyz, world) and the uTime it leaves for it (w); where it ends (uFlyTo xyz) and the uTime it leaves the rest pose

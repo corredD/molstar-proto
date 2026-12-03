@@ -28,6 +28,7 @@ export type AudioReactivePresetName =
     | 'parts-vortex'
     | 'parts-gravity'
     | 'parts-attract'
+    | 'parts-shape'
     | 'parts-cycle'
     | 'soft-focus'
     | 'spectral-garden'
@@ -683,9 +684,25 @@ export const AudioReactivePresetDefinitions: readonly AudioReactivePresetDefinit
         ],
     },
     {
+        name: 'parts-shape',
+        label: 'Parts shape',
+        description: 'Every part flies, at its real size and never mirrored, into a shape facing the camera (a heart, a star, a smiley, a face, a word, or a picture you load), holds it while the beat shakes it, and flies home, round and round; the loudness sets its pace (slower in quiet, up to twice as fast in loud passages), a section rise kicks it up; the kick bursts the symmetry axes and the mids and treble shimmer the atoms on top of the loop.',
+        analysis: BurstAnalysis,
+        animation: BurstMotion,
+        loop: { kind: 'shape' },
+        routes: () => [
+            /** the loop always runs; its drive sets the speed both ways (0.5x quiet, 2x loud): the loudness sets the pace, a section rise (a build or a drop) kicks it up for a few seconds */
+            createAudioRoute({ enabled: true, source: 'amplitude', mode: 'level', target: 'motionLoop', gain: 1.5, floor: 0.2, releaseMs: 800, attackMs: 200 }),
+            createAudioRoute({ enabled: true, source: 'sectionRise', mode: 'level', target: 'motionLoop', gain: 3, floor: 0, releaseMs: 3000, attackMs: 300 }),
+            ...hitRoutes('symAxis', 3.5, 250),
+            createAudioRoute({ enabled: true, source: 'midsTreble', mode: 'level', curve: 'log', target: 'wiggle', gain: 1, floor: 0.1, releaseMs: 400 }),
+            createAudioRoute({ enabled: true, source: 'mids', mode: 'level', curve: 'log', target: 'cameraZoom', gain: 0.5, floor: 0, releaseMs: 500 }),
+        ],
+    },
+    {
         name: 'parts-cycle',
         label: 'Parts cycle',
-        description: 'Every part runs the tower, the vortex, the fall and the attract in turn, one round each, switching where all are home; the loudness sets its pace (slower in quiet, up to twice as fast in loud passages), a section rise kicks it up; the kick bursts the symmetry axes and the mids and treble shimmer the atoms on top of the loop.',
+        description: 'Every part runs the tower, the vortex, the fall, the attract and the shape in turn, one round each, switching where all are home; the loudness sets its pace (slower in quiet, up to twice as fast in loud passages), a section rise kicks it up; the kick bursts the symmetry axes and the mids and treble shimmer the atoms on top of the loop.',
         analysis: BurstAnalysis,
         animation: BurstMotion,
         loop: { kind: 'cycle' },

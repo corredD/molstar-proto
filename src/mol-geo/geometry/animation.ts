@@ -51,6 +51,8 @@ export type AnimationData = {
     uOrderPivot: ValueCell<Vec4>,
     /** attract: the index of the object's first part in the simulation's texture, -1 = not in it (set by the sim) */
     uAttractBase: ValueCell<number>,
+    /** shape: the index of the object's first part in the targets texture, -1 = none (set by the app's layout) */
+    uShapeBase: ValueCell<number>,
     /** a flight to and from the rest pose (the shader's applyFly): start offset and departure time, end offset and departure time, the seconds a leg takes (0: none) */
     uFlyFrom: ValueCell<Vec4>,
     uFlyTo: ValueCell<Vec4>,
@@ -262,6 +264,7 @@ export function createAnimationValues(props: AnimationProps) {
         uOrderLayout: ValueCell.create(Vec4.zero()),
         uOrderPivot: ValueCell.create(Vec4.zero()),
         uAttractBase: ValueCell.create(-1),
+        uShapeBase: ValueCell.create(-1),
         uFlyFrom: ValueCell.create(Vec4.zero()),
         uFlyTo: ValueCell.create(Vec4.zero()),
         uFlyLeg: ValueCell.create(0),

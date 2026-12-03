@@ -12,6 +12,7 @@ import { audioAffectFromLoci, clampAffectToLevel, resolveAudioAffect, specialize
 import { StructureElement } from '../../mol-model/structure';
 import { Vec3 } from '../../mol-math/linear-algebra/3d/vec3';
 import type { OrderBasis } from '../../mol-gl/renderer';
+import type { ShapeTargets } from '../../mol-gl/shape-target-texture';
 import { DefaultMotionLoop, MotionLoopClock, MotionLoopSettings } from '../../mol-geo/geometry/motion-loop';
 import { StemPlayer } from './audio-stems/stem-player';
 import { NoTempo, TempoTracker, TempoValues } from './audio-tempo';
@@ -472,6 +473,9 @@ export class AudioReactiveAnimationManager {
      * when the parts leave), read by the animation loop every frame; the renderer takes it again when `version` changes
      */
     readonly orderBasis: OrderBasis = { version: 0, origin: Vec3(), arc: 0, right: Vec3.create(1, 0, 0), up: Vec3.create(0, 1, 0), rankSpan: 1, center: Vec3(), radius: 1 };
+
+    /** the Shape loop's targets: written by whoever lays the shape out (the app, once a round of Shape), uploaded by the renderer when `version` changes */
+    readonly shapeTargets: ShapeTargets = { version: 0, data: new Float32Array(0), count: 0 };
 
     /** the motion loop's own clock (its phase advances per frame, its route's drive speeds it and sets how far it goes) */
     readonly loopClock = new MotionLoopClock();
