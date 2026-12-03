@@ -1,0 +1,53 @@
+# One registry for sources, motions and presets (2026-12-02, lane `motion-registry`)
+
+## Brief
+
+- **Asked** (Ludo's words, 2026-12-02): "I also need a good spec for describing audio route and features impacted and
+  preset motion, so it will be easy to add more in the features." Then a landing page of preset cards and shareable
+  presets (lanes share-link, preset-gallery) build on this page.
+  **Check:** open `_spec/motion-registry.md`: every audio source, every motion (route target), every motion loop and
+  every preset of the menu is a row, with what it does; the "Add a motion" and "Add a preset" recipes name the files
+  to touch. Add a fake preset name or route target in the code: `npx jest src/apps/virus-on-the-rock/_spec/motion-registry.spec.ts` fails, naming it.
+
+- **Spec:** new `_spec/motion-registry.md`, the one place for these tables:
+  1. **Sources** (`AudioRouteSources`, `mol-plugin-state/manager/audio-routing.ts`): id, label, what it measures
+     (band, onset, prominence, beat, tempo LFO, stem level, stem event, section), its range, whether it needs a stem
+     model, its stand-in when there is none.
+  2. **Motions / route targets** (`AudioRouteTargets`): id, label, what moves on screen, the uniform(s) or CPU channel it
+     drives (schema.ts, common-animation.glsl.ts, cpu-channels.ts, canvas3d-channel-target.ts), the animation switch
+     that gates it (`MotionFlagOfTarget`), whether Who can narrow it, its shader file.
+  3. **Motion loops** (`MotionLoopKindOptions`, `MotionLoopCycle`): kind, what the parts do, layout file, state
+     (closed form or texture), Cycle membership. (PR #99 adds `shape`: if it has merged when you start, include it; if
+     not, the lane that merges second adds the row: say so in the PR.)
+  4. **Presets** (`AudioReactivePresetDefinitions`): name, label, chip or menu, its routes (source -> target, mode,
+     gain), the motions it turns on, its loop, its analysis base (BurstAnalysis or own), where it came from (Ludo's
+     saved routing, the literature, a progress file).
+  5. **Recipes**: "Add a source", "Add a motion", "Add a loop", "Add a preset": the files, in order, and the tests.
+  6. **A preset as data** (the part the share-link lane will serialize): the fields of a preset definition and which
+     are plain data (analysis, animation, routes as `AudioRouteDraft`, loop) vs code (`routes?: () => AudioRoute[]`),
+     and the existing JSON the Routing card's Save/Export writes (`serializeAudioRouting`). Describe, do not change.
+  `audio-routing-spec.md`, `preset-proposals.md`, `preset-research.md` and `features.md` keep their content and link to
+  the registry for the tables (no duplicated tables: if a table there is the same list, replace it with the link).
+- **Tests:** `_spec/motion-registry.spec.ts` reads the markdown and fails, naming the id, when a source, a target, a
+  loop kind or a preset name in the code has no row (and when a row names an id the code does not have). Failing first:
+  write the test against an empty page.
+- **Touches:** `_spec/*.md` and the new spec test only. **Stays off:** code (entry-card is running beside it; #99 is
+  open).
+- **Size:** ~80 lines of test, the page itself is docs (no production lines).
+- **Lane model:** Sonnet: reading code into tables. One Opus subagent reviews the recipes for correctness.
+- **Steps and models:** 1. tables from the code (Sonnet) 2. spec test, failing first (Sonnet) 3. recipes (Sonnet,
+  then an Opus subagent checks each against the code) 4. checks (Sonnet) 5. gate (Opus) 6. PR.
+- **Memory (Ludo, 2026-12-02):** every jest run is `node --max-old-space-size=2048 node_modules/.bin/jest -w 1 <files>`.
+
+## Built
+
+## Decided
+
+## Learned
+
+## Size
+
+## Review
+
+| Finding | Severity | Verdict | Commit / open |
+| ------- | -------- | ------- | ------------- |
