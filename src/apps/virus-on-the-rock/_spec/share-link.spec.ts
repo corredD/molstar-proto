@@ -269,7 +269,7 @@ describe('share link: the document', () => {
 });
 
 type Call = [string, unknown];
-function fakePorts(failStructure?: (s: unknown) => boolean) {
+function fakePorts(failStructure?: (s: unknown) => boolean, blockPlay = false) {
     const calls: Call[] = [];
     const scene = { preset: '', analysis: {} as Record<string, unknown>, animation: {} as Record<string, unknown>, loop: {} as Record<string, unknown>, routes: [] as unknown[] };
     const ports: ShareApplyPorts = {
@@ -289,6 +289,7 @@ function fakePorts(failStructure?: (s: unknown) => boolean) {
         setAnalysis: values => { calls.push(['analysis', 0]); scene.analysis = { ...scene.analysis, ...values }; },
         setAnimation: async values => { calls.push(['animation', 0]); scene.animation = { ...scene.animation, ...values }; },
         loadAudio: async audio => { calls.push(['audio', audio]); },
+        play: async () => { calls.push(['play', 0]); if (blockPlay) throw new Error('NotAllowedError'); },
         notify: (message, error) => { calls.push([error ? 'error' : 'note', message]); },
     };
     return { calls, scene, ports };
@@ -345,6 +346,18 @@ describe('share link: opening one at boot', () => {
         await openShareLink(await encodeShareDocument({ v: 1, preset: 'lpump', structure: { pdb: 'zzzz' } }), ports);
         expect(calls.filter(c => c[0] === 'structure').map(c => c[1])).toEqual([{ pdb: 'zzzz' }, { pdb: DefaultPdbId }]);
         expect(String(calls.find(c => c[0] === 'note')?.[1])).toMatch(/ZZZZ/);
+    });
+
+    it('autoplay blocked: the shared audio is loaded, a note says to press Play, no error', async () => {
+        const state = baselineState('lpump');
+        state.source = { audio: { url: 'https://example.org/a.mp3' } };
+        const { url } = await createShareLink(Loc, state);
+        const { calls, ports } = fakePorts(undefined, true);
+        expect(await openShareLink(url.slice(url.indexOf('#')), ports)).toBe(true);
+        await new Promise(r => setTimeout(r, 0));
+        expect(calls.map(c => c[0]).slice(-3)).toEqual(['audio', 'play', 'note']);
+        expect(String(calls[calls.length - 1][1])).toMatch(/press Play/);
+        expect(calls.some(c => c[0] === 'error')).toBe(false);
     });
 
     it('a bad link: the error is told, nothing is applied, the app goes on with its defaults', async () => {
