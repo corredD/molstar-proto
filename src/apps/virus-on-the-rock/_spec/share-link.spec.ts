@@ -296,6 +296,15 @@ function fakePorts(failStructure?: (s: unknown) => boolean, blockPlay = false) {
 }
 
 describe('share link: opening one at boot', () => {
+    it('a PDB id shorter than 4 characters is left out with a note (the download drops it silently)', async () => {
+        const decoded = await decodeShareFragment(await encodeShareDocument({ v: 1, preset: 'lpump', structure: { pdb: 'abc' } } as never));
+        expect(decoded).toMatchObject({ ok: true });
+        if (decoded?.ok) {
+            expect(decoded.doc.structure).toBeUndefined();
+            expect(decoded.notes.join(' ')).toContain('structure');
+        }
+    });
+
     it('a hostile preset name never reaches the toast as markup (Mol*\'s toast renders its message as HTML)', async () => {
         const { calls, ports } = fakePorts();
         await openShareLink(await encodeShareDocument({ v: 1, preset: '<img src=x onerror=alert(1)>' } as never), ports);

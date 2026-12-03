@@ -202,7 +202,7 @@ function structureLabel(s: ShareStructure) {
 
 function readStructure(value: unknown, notes: string[]): ShareStructure | undefined {
     if (!isRecord(value)) return;
-    if (typeof value.pdb === 'string' && /^[A-Za-z0-9_]{1,16}$/.test(value.pdb)) return { pdb: value.pdb };
+    if (typeof value.pdb === 'string' && /^[A-Za-z0-9_]{4,16}$/.test(value.pdb)) return { pdb: value.pdb };
     if (typeof value.meso === 'string' && MesoscaleExamples.some(e => e.id === value.meso)) return { meso: value.meso };
     notes.push('The structure of the link is not known here: it was left out.');
 }

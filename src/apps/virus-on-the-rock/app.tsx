@@ -373,7 +373,9 @@ export class VirusOnTheRockApp {
     private openShared() {
         const plugin = this.viewer.plugin, audio = plugin.managers.audioReactive;
         return openShareLink(location.hash, {
-            loadStructure: s => 'pdb' in s ? this.loadPdb(s.pdb, true) : this.loadMesoscaleExample(MesoscaleExamples.find(e => e.id === s.meso)!),
+            loadStructure: async s => {
+                if ('pdb' in s) { if (!await this.loadPdb(s.pdb, true)) throw new Error('no such entry'); } else await this.loadMesoscaleExample(MesoscaleExamples.find(e => e.id === s.meso)!);
+            },
             applyPreset: name => this.applyAudioPreset(name),
             setRoutes: drafts => { audio.setRoutes(routesFromDrafts(drafts)); for (const r of audio.state.routes.value) audio.setRouteAffect(r.id, r.affect); },
             setLoop: loop => audio.setMotionLoop(loop),
@@ -1036,14 +1038,17 @@ export class VirusOnTheRockApp {
         }
     }
 
+    /** true when the entry was added (a download that fails resolves, with no structure: the share source stays) */
     async loadPdb(id: string, replaceCurrent = false) {
         const pdbId = id.trim();
-        if (!pdbId) return;
-        await this.whileLoading(pdbId.toUpperCase(), () => this.loadPdbNow(pdbId, replaceCurrent));
-        this.shareSource = { ...this.shareSource, structure: { pdb: pdbId } };
+        if (!pdbId) return false;
+        let added = false;
+        await this.whileLoading(pdbId.toUpperCase(), async () => { added = await this.loadPdbNow(pdbId, replaceCurrent); });
+        if (added) this.shareSource = { ...this.shareSource, structure: { pdb: pdbId } };
+        return added;
     }
 
-    private async loadPdbNow(pdbId: string, replaceCurrent: boolean) {
+    private async loadPdbNow(pdbId: string, replaceCurrent: boolean): Promise<boolean> {
         const nameTicket = this.nameFlight.beginLoad();
         this.restoreModeAfterMesoscale();
         const previousRefs = new Set(this.getAllStructures().map(structure => structure.cell.transform.ref));
@@ -1058,6 +1063,7 @@ export class VirusOnTheRockApp {
         await this.applyAudioPreset(this.state.value.activePreset, 'keep');
         await this.resetCamera(replaceCurrent);
         if (newStructures.length > 0) this.showName(pickModelName((CapsidNames as Record<string, string | undefined>)[pdbId.toLowerCase()], getStructureTitle(newStructures[0]), pdbId.toUpperCase()), nameTicket);
+        return newStructures.length > 0;
     }
 
     async loadStructureFiles(files: File[]) {
