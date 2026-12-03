@@ -364,7 +364,7 @@ do those recipes first.
    other menus that list `AudioReactivePresetDefinitions` (`src/mol-plugin-ui/structure/procedural-animation.tsx` and
    `src/apps/mesoscale-explorer/ui/states.tsx` build theirs from the whole list, no edit).
    In VotR the only picker is the HUD select in `src/apps/virus-on-the-rock/ui/perform-hud.tsx`, which lists the featured
-   names plus the active one (the core panel is hidden there): a preset that is not featured is reached from the gallery page (the HUD's Presets chip; its card link opens it).
+   names plus the active one (the core panel is hidden there): a preset that is not featured is reached from the Presets modal (the HUD's Presets chip; a card applies it in place).
    `ui/storybook/alt-c-minimal-vj.tsx` keeps a hand-written copy (`HudPresetNames`) that nothing checks.
 4. **The page.** Add the row to the `presets` table of `src/apps/virus-on-the-rock/_spec/motion-registry.md`:
    name, label, `Menu` = `chip` if it is in `FeaturedPresetNames` and `menu` if not. Fails if skipped: test,
