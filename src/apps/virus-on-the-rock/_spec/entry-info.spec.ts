@@ -219,6 +219,20 @@ describe('describeEntry', () => {
     });
 });
 
+describe('the summaries say no more than their source (review S4, S5, X1)', () => {
+    const line = (id: keyof typeof EntryInfos.capsids) => EntryInfos.capsids[id].summary;
+    it('2plv does not give the 2.4 A of the Sabin structure of another entry', () => {
+        expect(line('2plv')).not.toMatch(/2\.4/);
+    });
+    it('2buk says the 11 N-terminal residues could not be located, as the abstract does', () => {
+        expect(line('2buk')).toMatch(/could not locate/);
+        expect(line('2buk')).not.toMatch(/calcium/);
+    });
+    it('2tbv, 4rhv and 2plv do not add that the capsid is icosahedral, which their abstracts do not say', () => {
+        for (const id of ['2tbv', '4rhv', '2plv'] as const) expect(line(id)).not.toMatch(/icosahedral/);
+    });
+});
+
 describe('the summaries table', () => {
     it('has a summary with a source for every capsid id', () => {
         for (const id of RandomStructurePdbIds) {

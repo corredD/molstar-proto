@@ -39,17 +39,17 @@ export const EntryInfos: {
     capsids: {
         '2tbv': {
             name: 'Tomato bushy stunt virus',
-            summary: 'An icosahedral virus. Its source paper gives the sequence of the 387-residue coat protein, which has R and S domains.',
+            summary: 'Its source paper gives the sequence of the coat protein, which has R and S domains.',
             source: doi('10.1016/0022-2836(84)90045-7'),
         },
         '2plv': {
             name: 'Poliovirus',
-            summary: 'A picornavirus with an icosahedral capsid. Its source paper solves the Sabin type 3 strain at 2.4 Å and compares it with the Mahoney type 1 strain.',
+            summary: 'A picornavirus. Its source paper, on conformational transitions and serotype specificity, compares the Sabin type 3 strain with the Mahoney type 1 strain.',
             source: doi('10.1002/j.1460-2075.1989.tb03541.x'),
         },
         '4rhv': {
             name: 'Human rhinovirus 14',
-            summary: 'An icosahedral picornavirus. Its source paper refines the structure to an R factor of 0.16, with phases extended to 2.94 Å.',
+            summary: 'A picornavirus. Its source paper refines the structure to an R factor of 0.16, with phases extended to 2.94 Å.',
             source: doi('10.1107/S0108767387011875'),
         },
         '1al2': {
@@ -69,7 +69,7 @@ export const EntryInfos: {
         },
         '2buk': {
             name: 'Satellite tobacco necrosis virus',
-            summary: 'A satellite virus refined at 2.5 Å with the icosahedral symmetry of the particle. The 11 N-terminal residues point into the interior and calcium sites link subunits.',
+            summary: 'A satellite virus refined at 2.5 Å with the icosahedral symmetry of the particle. Its source paper could not locate the first 11 N-terminal residues, which point into the virus interior.',
             source: doi('10.1016/0022-2836(84)90047-0'),
         },
         '2ms2': {
