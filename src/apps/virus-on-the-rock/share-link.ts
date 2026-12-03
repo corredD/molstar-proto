@@ -69,7 +69,10 @@ export type ShareDocument = {
     structure?: ShareStructure,
     /** absent: the app's default audio (a local file is absent too, with a note) */
     audio?: ShareAudio,
+    /** what the sender had that could not travel (a local file): the receiver is told, and loads its default */
+    unshared?: ShareUnshared[],
 };
+export type ShareUnshared = 'structure' | 'audio';
 
 /** where the scene's model and audio came from; undefined: the app's defaults, 'local': a file of this computer */
 export type ShareSource = { structure?: ShareStructure | 'local', audio?: ShareAudio | 'local' };
@@ -93,6 +96,7 @@ export type ShareResolved = {
     routes: AudioRouteDraft[],
     structure?: ShareStructure,
     audio?: ShareAudio,
+    unshared?: ShareUnshared[],
 };
 
 export type ShareDecoded = { ok: true, doc: ShareDocument, notes: string[] } | { ok: false, error: string };
@@ -255,11 +259,16 @@ export function buildShareDocument(state: ShareState): { doc: ShareDocument, not
     if (JSON.stringify(routes) !== JSON.stringify(base.routes)) doc.routes = routes.map(compactRoute);
 
     const { structure, audio } = state.source;
-    if (structure === 'local') notes.push('The structure is a local file: it was not shared.');
-    else if (structure && !('meso' in structure && structure.meso === DefaultMesoscaleId)) doc.structure = structure;
-    if (audio === 'local') notes.push('The audio is a local file: it was not shared.');
-    else if (audio && !isPublicUrl(audio.url)) notes.push('The audio is not at an http(s) address: it was not shared.');
-    else if (audio && audio.url !== DefaultAudioUrl) doc.audio = audio.label && audio.label !== audio.url ? { url: audio.url, label: audio.label } : { url: audio.url };
+    const unshared: ShareUnshared[] = [];
+    if (structure === 'local') {
+        notes.push('The structure is a local file: it was not shared.');
+        unshared.push('structure');
+    } else if (structure && !('meso' in structure && structure.meso === DefaultMesoscaleId)) doc.structure = structure;
+    if (audio === 'local' || (audio && !isPublicUrl(audio.url))) {
+        notes.push(audio === 'local' ? 'The audio is a local file: it was not shared.' : 'The audio is not at an http(s) address: it was not shared.');
+        unshared.push('audio');
+    } else if (audio && audio.url !== DefaultAudioUrl) doc.audio = audio.label && audio.label !== audio.url ? { url: audio.url, label: audio.label } : { url: audio.url };
+    if (unshared.length) doc.unshared = unshared;
     return { doc, notes };
 }
 
@@ -293,6 +302,10 @@ function readShareDocument(data: unknown): ShareDecoded {
     if (structure) doc.structure = structure;
     const audio = readAudio(data.audio, notes);
     if (audio) doc.audio = audio;
+    const unshared = Array.isArray(data.unshared) ? (['structure', 'audio'] as const).filter(k => (data.unshared as unknown[]).includes(k)) : [];
+    if (unshared.length) doc.unshared = unshared;
+    if (unshared.includes('structure') && !structure) notes.push(`The model was a local file of the sender and was not shared: opened on ${mesoscaleLabel(DefaultMesoscaleId)}.`);
+    if (unshared.includes('audio') && !audio) notes.push('The audio was a local file of the sender and was not shared: the default audio plays.');
     return { ok: true, doc, notes };
 }
 
@@ -307,6 +320,7 @@ export function resolveShareDocument(doc: ShareDocument): ShareResolved {
         routes: doc.routes ? readRoutes(doc.routes)!.routes : base.routes,
         ...(doc.structure ? { structure: doc.structure } : {}),
         ...(doc.audio ? { audio: doc.audio } : {}),
+        ...(doc.unshared ? { unshared: doc.unshared } : {}),
     };
 }
 
