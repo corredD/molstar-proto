@@ -375,6 +375,9 @@ Each its own commit, no app hunks; see [progress/2026-12-02-shape-loop.md](../pr
   `shapeTargets` (written by the app as `orderBasis` is), one `update` per render.
 - **`mol-plugin-state/helpers/audio-reactive-presets.ts`**: Parts shape; Parts cycle's description.
 - Tests adjusted: `audio-attract.spec.ts` (Attract is still the fourth of Cycle), `audio-motion-loop.spec.ts` (Cycle runs five).
+- **2026-12-03, `motion-loop.ts` and `common-animation.glsl.ts`** (Ludo: Shape stayed longer than the other motions): `ShapeStagger` 0.05,
+  new `ShapeLeave` 0.15 and `ShapeHome` 0.85, `ShapeHoldIn` 0.395, `ShapeHoldOut` 0.605: a Shape part is away 2/3 of the round and on its
+  target 1/5, as a tower part; the shape is whole over phases 0.42-0.58. The shader's `smoothstep` bounds follow.
 
 ## Gallery lane (2026-12-03)
 

@@ -6,7 +6,7 @@
 
 import {
     MotionLoopClock, MotionLoopCycle, motionLoopKindId, MotionLoopKindOptions, MotionLoopSettings, nextLoopKind, shapeHoldWindow, ShapeHoldIn, ShapeHoldOut,
-    shapeLoopWanted, shapeShare, ShapeStagger, LoopHoldIn, LoopHoldOut, LoopStagger
+    shapeLoopWanted, shapeShare, ShapeStagger, ShapeLeave, ShapeHome, LoopHoldIn, LoopHoldOut, LoopStagger
 } from '../motion-loop';
 import { common_animation } from '../../../mol-gl/shader/chunks/common-animation.glsl';
 import { ShapeTargetTexture } from '../../../mol-gl/shape-target-texture';
@@ -91,7 +91,7 @@ describe('the Shape loop: the shader', () => {
         expect(shape).toBeLessThan(common_animation.indexOf('uLoopKind > 3.5'));
         expect(common_animation).toContain('tShapeTarget');
         expect(common_animation).toContain('uShapeBase');
-        for (const v of [ShapeStagger, ShapeHoldIn, ShapeHoldOut]) expect(common_animation).toMatch(new RegExp(`#define Shape\\w+ ${String(v).replace('.', '\\.')}`));
+        for (const v of [ShapeStagger, ShapeHoldIn, ShapeHoldOut, ShapeLeave, ShapeHome]) expect(common_animation).toMatch(new RegExp(`#define Shape\\w+ ${String(v).replace('.', '\\.')}`));
     });
 
     it('adds only to the translation: the shape branch never writes the rotation columns (no scale, no mirror)', () => {
