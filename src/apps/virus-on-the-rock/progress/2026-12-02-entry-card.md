@@ -51,6 +51,22 @@
 
 ## Built
 
+- `entry-info.ts` (pure): `readProvenance` (title, organism, method, resolution, primary citation with DOI / PubMed from the loaded mmCIF, `?` and `.` read as missing, resolution rounded to a hundredth), `classifyRoot` and `findRootRef` (a PDB download, a mesoscale example by its URL, a local file by its name; a cellPACK part hops through `structureRef`), `pickShownStructure`, `describeEntry` (the card's model, no empty field) and `EntryInfos`, the sourced summaries (13 capsids, 4 of 6 mesoscale examples; Machinery of Life and Nipah are `null`: provenance only).
+- `entry-card-source.ts`: the plugin adapter (structures in, model out; provenance cached per file; the atom count of a group is the sum of its parts' `elementCount`).
+- `ui/cards/entry-card.tsx`: `EntryCard` (pure render of the model) and `EntryCardSlot` (re-read when a sync changes `loadedEntries`).
+- `ui/perform-hud.tsx` / `.scss`: the (i) under the virus pill, the card top right, the choice in `localStorage` (try/catch), hidden in Zen. `_spec/ui.md`, `_spec/features.md`. `app.tsx` untouched.
+- Tests: `_spec/entry-info.spec.ts`, 27 tests, failing first (module missing; the rounding and period cases failing before their fixes).
+- Headless (Playwright, Metal, 1280x720): `2026-12-02-entry-card/` 2tbv.png, 2plv.png (no DOI: PubMed link), sarscov2.png, local-file.png (2plv.cif dropped through the virus menu), hidden.png, zen.png.
+
+## Decided
+
+- **The card follows the entry loaded last** (Claude, lane): the brief says "the selected entry in the Entries tree, else the last loaded one"; the Entries tree has no selection and `hierarchy.selection` keeps the first loaded (the virus pill's rule, `app.tsx › currentStructureRef`), so the pill's rule would show the old entry after a file load and fail the brief's check ("load a local file: what its header gives"). For Ludo: say if the card should follow the pill instead (`pickShownStructure` is one function).
+- No release year: the PDBe file has no revision history (see Learned); the card shows the citation's year.
+- 1a34 and 2buk are named as the satellite viruses on the card; `CapsidNames` (name-flight, the Capsid menu) is unchanged.
+- The (i) sits under the virus pill, not inside it: inside, the pill met the top-centre pill at 1280 px (they already touched there).
+- The card reads the plugin itself (`EntryCardSlot` builds the adapter inside the HUD) because `app.tsx` is off limits while shape-loop runs; a later lane can wire it in `VirusOnTheRockApp.create`.
+- No storybook story: the app's stories mock whole HUD alternatives, not single cards.
+
 ## Decided
 
 ## Learned
@@ -61,6 +77,8 @@
 - **What the loaded file holds** (PDBe `*_updated.cif`, the Mol* default provider; fetched for 2tbv and 2plv): `struct.title`, `exptl.method`, `refine.ls_d_res_high`, `entity_src_gen`/`entity_src_nat`, `citation` (id `primary`, title, journal, year, PubMed id, DOI) are there. **No `pdbx_audit_revision_history` and no `pdbx_database_status`: the release year is not in the loaded file**, so the card shows the primary citation's year, not a release year (a release year would need the RCSB API: not built, the brief reads the data, not the network).
 
 ## Size
+
+Brief ~300 production lines. Built: `entry-info.ts` 338 (of which about 120 are the sourced summaries and papers), `entry-card-source.ts` 57, `entry-card.tsx` 63, HUD 35 + scss 89 = 582. Over by the sourced text and the styles.
 
 ## Review
 
