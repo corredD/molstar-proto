@@ -167,6 +167,13 @@
     box-shadow: 0 12px 34px rgba(0, 0, 0, 0.36);
 }
 
+.vor-perform .votr-c-top-right {
+    /* Mol*'s settings and screenshot panels open under the same corner: the card steps aside while one is open (review S2) */
+    body:has(.msp-viewport-controls-panel) & {
+        display: none;
+    }
+}
+
 .votr-c-info {
     font-style: italic;
     font-family: Georgia, 'Times New Roman', serif;
@@ -485,7 +492,8 @@ button.votr-c-fold {
 
 .votr-c-drawer {
     position: absolute;
-    top: 66px;
+    /* clears the (i) under the virus pill (review S3) */
+    top: 98px;
     left: 14px;
     /* clears the stem capsule (bottom 14px, about 150px tall) */
     bottom: 176px;
