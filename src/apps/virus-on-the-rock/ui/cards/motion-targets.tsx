@@ -79,7 +79,7 @@ function MotionLoopControls({ app }: { app: VirusOnTheRockApp }) {
             <div className='vor-chip-row'>
                 <label className='vor-chip' title='Load a picture (a face photo, a drawing): its dark parts become the shape. It stays in this page, nothing is uploaded.'>
                     Shape from picture
-                    <input type='file' accept='image/*' style={{ display: 'none' }} onChange={e => {
+                    <input type='file' accept='image/*' className='vor-file' hidden onChange={e => {
                         const input = e.currentTarget;
                         const file = input.files?.[0];
                         input.value = '';
