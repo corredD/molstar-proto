@@ -8,7 +8,7 @@ queue ([TODO.md](../TODO.md)).
 
 Two lanes at a time (Ludo, 2026-12-02); a lane is cleared once merged.
 
-- preset-gallery (branch `votr/preset-gallery`, [progress](2026-12-03-preset-gallery.md), port 1359, Sonnet): a page of preset cards with recorded loops; a card opens its share link; My presets; every preset reachable.
+- preset-gallery ([PR #103](https://github.com/corredD/molstar-proto/pull/103), [progress](2026-12-03-preset-gallery.md)): `gallery.html`, 26 cards with recorded loops, My presets, Presets chip. For Ludo: the loops look alike (stems off, one 4 s clip); Presets chip opens in the same tab; a card carries no audio. Open (pre-existing, security): the dev server in `scripts/build.mjs` serves paths outside the repo (`%2f..`) on 0.0.0.0, and a bad `%` escape crashes it.
 
 ## Waiting on Ludo
 
