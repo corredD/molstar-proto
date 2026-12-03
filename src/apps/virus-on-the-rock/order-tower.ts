@@ -27,8 +27,9 @@ import { Vec3 } from '../../mol-math/linear-algebra/3d/vec3';
 import { Vec4 } from '../../mol-math/linear-algebra/3d/vec4';
 import { ValueCell } from '../../mol-util/value-cell';
 
-/** a slot is this much larger than the part's bounding sphere's diameter */
-export const SlotPadding = 1.15;
+import { SlotPadding } from './shape-targets';
+/** a slot is this much larger than the part's bounding sphere's diameter (shared with the Shape loop) */
+export { SlotPadding };
 
 /** a kind of part: what the layout needs to know about one symmetry group */
 export type OrderShelfInput = {
