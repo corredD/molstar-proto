@@ -8,15 +8,15 @@ queue ([TODO.md](../TODO.md)).
 
 Two lanes at a time (Ludo, 2026-12-02); a lane is cleared once merged.
 
-- shape-loop ([PR #99](https://github.com/corredD/molstar-proto/pull/99), [progress](2026-12-02-shape-loop.md)): the parts rearrange into a shape, a face, a word or your picture and back; Shape in Cycle, Parts shape preset. Open: the closed form chosen over the spring (no overlap at the hold); a long word pulls the camera far back.
-- motion-registry ([PR #100](https://github.com/corredD/molstar-proto/pull/100), [progress](2026-12-02-motion-registry.md)): one spec page for sources, motions, loops and presets, with a test that keeps it complete. Open: the shape row (whichever of #99/#100 merges second).
-- entry-card ([PR #101](https://github.com/corredD/molstar-proto/pull/101), [progress](2026-12-02-entry-card.md)): summary and provenance card top right, (i) under the virus pill. For Ludo: the card follows the entry loaded last (not the pill's first); no release year (the PDBe file has none). Open: S8 wire the adapter in `VirusOnTheRockApp.create`.
-- share-link (branch `votr/share-link`, [progress](2026-12-02-share-link.md), port 1358, Sonnet): Share copies a `#p=` link with the preset, the virus and the audio; opening it restores them.
-- queued: preset-gallery (landing page of preset cards with recorded loops).
+- preset-gallery ([PR #103](https://github.com/corredD/molstar-proto/pull/103), [progress](2026-12-03-preset-gallery.md)): `gallery.html`, 26 cards with recorded loops, My presets, Presets chip. For Ludo: the loops look alike (stems off, one 4 s clip); Presets chip opens in the same tab; a card carries no audio. Open (pre-existing, security): the dev server in `scripts/build.mjs` serves paths outside the repo (`%2f..`) on 0.0.0.0, and a bad `%` escape crashes it.
 
 ## Waiting on Ludo
 
 - **P1, approximate spheres** ([perf review](2026-11-30-perf-review.md)): HIV 53 → 19 ms with ring artifacts; a look call. Screenshots in `~/molstar-votr-lanes/_notes/perf-overnight-2026-11-30/scratch/hiv-*.png`.
+
+## Merged 2026-12-03
+
+- #99 shape loop ([progress](2026-12-02-shape-loop.md): heart, star, smiley, face, words, a picture; open: the closed form over the spring, a long word pulls the camera back, picture not run headless), #100 motion registry ([progress](2026-12-02-motion-registry.md): `_spec/motion-registry.md`; open: Loop/Analysis columns not pinned, two hand-copied target-to-switch maps, `audio-redraw.ts` for a new GPU channel, `sameRouteDrafts` ignores `noStemsSource`), #101 entry card ([progress](2026-12-02-entry-card.md): the (i) last on the top-left row, Ludo 2026-12-03; for Ludo: follows the entry loaded last, no release year, satellite names in CapsidNames; open: S8 adapter in `create`), #102 share link ([progress](2026-12-02-share-link.md): `#p=`; open: shared stream with no fallback, http audio on https, `localOnly` meso in a link, `periodS` unclamped).
 
 ## Merged 2026-12-02
 
