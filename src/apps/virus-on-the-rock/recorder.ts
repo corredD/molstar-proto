@@ -16,7 +16,7 @@ export const RecordingMimeTypes = ['video/webm;codecs=vp9,opus', 'video/webm;cod
 export const MaxRecordingMs = 10 * 60 * 1000;
 
 const CaptureFps = 60;
-/** a chunk a second: a stop loses at most this much if the page goes away */
+/** a chunk a second (kept in memory only: a reload or a closed tab loses the take) */
 const TimesliceMs = 1000;
 const ElapsedPollMs = 250;
 /** the download reads the object URL after the click returns: it is revoked later */
@@ -121,7 +121,10 @@ export function createRecorder(ports: RecorderPorts): Recorder {
                 data: blob => { if (blob.size > 0) chunks.push(blob); },
                 stop: () => {
                     stopTracks();
-                    if (active === recorder) active = void 0;
+                    if (active === recorder) {
+                        active = void 0;
+                        release(); // the recorder stopped by itself (an error, the tracks ended)
+                    }
                     if (chunks.length === 0) return;
                     const url = ports.objectUrl.create(new Blob(chunks, { type: mime }));
                     chunks.length = 0;
@@ -145,11 +148,16 @@ export function createRecorder(ports: RecorderPorts): Recorder {
 
     function stop() {
         if (!state.value.recording) return;
+        release();
+        active?.stop();
+    }
+
+    /** the timers and the listener of a recording off, the state at rest (safe to call twice) */
+    function release() {
         ports.timer.clearTimeout(capTimer);
         ports.timer.clearInterval(elapsedTimer);
         ports.pageHide.remove(onPageHide);
         emit(false, 0);
-        active?.stop();
     }
 
     return {

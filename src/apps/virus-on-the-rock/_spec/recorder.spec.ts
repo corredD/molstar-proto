@@ -81,6 +81,7 @@ function setup(options: { audio?: boolean, supported?: (mime: string) => boolean
         },
     };
 
+    const selfStops: (() => void)[] = [];
     const recorders: { mime: string, timeslice?: number, stopped: boolean, stream: { tracks: FakeTrack[] } }[] = [];
     let chunk = 0;
     const urls = { made: [] as { url: string, blob: Blob }[], revoked: [] as string[] };
@@ -95,6 +96,7 @@ function setup(options: { audio?: boolean, supported?: (mime: string) => boolean
             const r = { mime, timeslice: void 0 as number | undefined, stopped: false, stream: stream as unknown as { tracks: FakeTrack[] } };
             recorders.push(r);
             let interval = -1;
+            selfStops.push(() => { timers.delete(interval); on.data(new Blob(['x'])); on.stop(); });
             return {
                 start(timeslice: number) {
                     r.timeslice = timeslice;
@@ -130,7 +132,7 @@ function setup(options: { audio?: boolean, supported?: (mime: string) => boolean
     const recorder = createRecorder(ports);
     const states: { recording: boolean, elapsedMs: number, supported: boolean }[] = [];
     recorder.state.subscribe(s => states.push(s));
-    return { recorder, advance, now: () => now, timers, fps, videoTracks, audioTrack, clones, canvasStreams, recorders, urls, downloads, pagehide, states };
+    return { recorder, advance, now: () => now, timers, fps, videoTracks, audioTrack, clones, canvasStreams, recorders, urls, downloads, pagehide, states, selfStops };
 }
 
 describe('recorder', () => {
@@ -211,6 +213,19 @@ describe('recorder', () => {
         expect(t.downloads.length).toBe(1);
         // elapsed was emitted once a second, not more
         expect(t.states.filter(s => s.recording).length).toBeLessThanOrEqual(MaxRecordingMs / 1000 + 1);
+    });
+
+    it('a MediaRecorder that stops by itself (error, tracks ended) saves the take and resets the state, timers and listener', () => {
+        const t = setup({ audio: true });
+        t.recorder.start();
+        t.advance(2_000);
+        t.selfStops[0]();
+        expect(t.downloads.length).toBe(1);
+        expect(t.recorder.state.value.recording).toBe(false);
+        expect(t.pagehide.size).toBe(0);
+        expect(t.timers.size).toBe(1); // only the URL revoke
+        t.recorder.start();
+        expect(t.recorders.length).toBe(2); // the next click starts
     });
 
     it('stops on pagehide', () => {
