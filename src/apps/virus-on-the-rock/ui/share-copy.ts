@@ -30,3 +30,12 @@ export function saveToGallery(storage: GalleryStorage | undefined, url: string, 
     const hash = url.includes('#') ? url.slice(url.indexOf('#')) : '';
     return saveFragment(storage, { name, preset, fragment: hash }).length > 0;
 }
+
+/** localStorage, or undefined where the browser refuses it (a private window) */
+export function galleryStorage(): Storage | undefined {
+    try {
+        return window.localStorage;
+    } catch {
+        return undefined;
+    }
+}

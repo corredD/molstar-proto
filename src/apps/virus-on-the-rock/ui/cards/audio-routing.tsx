@@ -13,8 +13,9 @@ import { describeAudioAffect, listAudioAffectChoices } from '../../../../mol-plu
 import { AudioAffectLevels, AudioRouteCurves, AudioRouteSources, AudioRouteTargets, AudioScopeSlotCount, canonicalAudioAffect, createAudioRoute, draftsFromRoutes, maxScopeLevel, narrowedRouteCount, getDefaultAudioRoutes, isStemEventSource, loadStoredAudioRouting, parseAudioRouting, routesFromDrafts, sameAudioAffect, storeAudioRouting, type AudioAffect, type AudioRoute, type AudioRouteDraft, type AudioRoutingPreset } from '../../../../mol-plugin-state/manager/audio-routing';
 import { type AudioReactiveStatus } from '../../../../mol-plugin-state/manager/audio-reactive-animation';
 import type { VirusOnTheRockApp } from '../../app';
-import { copyShareLink, type ShareResult } from '../share-copy';
+import { copyShareLink, galleryStorage, saveToGallery, type ShareResult } from '../share-copy';
 import { SharePopover } from '../share-link';
+import { formatPresetLabel } from '../../state';
 
 /** why a Who select is disabled once 8 routes act on a part (D3) */
 export const NarrowedSlotsFullNote = '8 routes are narrowed (on or off): widen one to All first';
@@ -202,7 +203,7 @@ export function AudioRoutingLibrary({ app }: { app: VirusOnTheRockApp }) {
         <button className='vor-chip' title='Download this routing as JSON' onClick={download}>Export</button>
         <button className='vor-chip' title='Load a routing JSON file' onClick={() => fileRef.current?.click()}>Import</button>
         <button className='vor-chip' title='Copy a link to this preset, model and audio' onClick={() => { setShared(undefined); void copyShareLink(app).then(setShared); }}>Copy link</button>
-        {shared && <SharePopover result={shared} onClose={() => setShared(undefined)} />}
+        {shared && <SharePopover result={shared} onClose={() => setShared(undefined)} defaultName={formatPresetLabel(app.state.value.activePreset)} onSave={name => saveToGallery(galleryStorage(), shared.url, name, app.state.value.activePreset)} />}
         <input ref={fileRef} className='vor-file' type='file' accept='application/json,.json' hidden onChange={e => {
             importFile(e.target.files?.[0]);
             e.target.value = '';

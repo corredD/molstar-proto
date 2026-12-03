@@ -8,8 +8,8 @@
  * One headless Chromium at a time, closed before the next preset (a laptop froze once on parallel work). The page is
  * opened on the preset's share link, as a card opens it (the fragment is built here the way share-codec.ts builds it:
  * the JSON deflated raw, base64url). Zen is pressed; the canvas is copied each draw to a 360x240 canvas, whose
- * captureStream feeds a MediaRecorder (VP8, ~200 kbit/s). Where a preset has a motion loop, the recording starts a
- * little after the round's start (phase 0.1), so the parts are moving, not home. Stems are off: the clip is analysed
+ * captureStream feeds a MediaRecorder (VP8, ~200 kbit/s). Where a preset has a motion loop, the audio starts at the
+ * start of a round (phase < 0.03), so the recording, a second later, shows the parts moving, not home. Stems are off: the clip is analysed
  * by the bands, the same for every preset. `ffmpeg -c copy` (when found) adds the duration the recorder leaves out, so
  * a <video loop> loops cleanly.
  * Playwright is not a dependency: LAB_PLAYWRIGHT, else the prism-me install, else `playwright`.
@@ -41,6 +41,7 @@ const W = 360, H = 240;
 function allPresets() {
     const lines = readFileSync(join(root, 'src/apps/virus-on-the-rock/_spec/motion-registry.md'), 'utf8').split('\n');
     const at = lines.indexOf('<!-- registry:presets -->');
+    if (at < 0) throw new Error('motion-registry.md has no presets table (<!-- registry:presets -->)');
     const names = [];
     for (let i = at + 3; i < lines.length && lines[i].startsWith('|'); i++) names.push(lines[i].split('|')[1].trim().replace(/`/g, ''));
     return names;
