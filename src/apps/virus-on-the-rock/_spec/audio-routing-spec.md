@@ -1,5 +1,7 @@
 # Audio routing: spec, rules, expectations
 
+The sources and targets the routes name are listed, with their labels and what they do, in [motion-registry.md](motion-registry.md).
+
 Written 2026-11-26 after Ludo found the routes "messy, not synchronized" on a single drums/bass → symmetry-axes route.
 This file is the contract: a change to the audio path is checked against the expectations below before it is shown.
 

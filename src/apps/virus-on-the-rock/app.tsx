@@ -44,6 +44,7 @@ import { clearScene, deleteAllData } from './clear-scene';
 import { BackgroundBaseColor, CpuChannels, type CpuChannelTarget } from './cpu-channels';
 import { OrderTower } from './order-tower';
 import { createOrderTowerPorts } from './order-tower-ports';
+import { rasterizeTextInCanvas, ShapeSources } from './shape-sources';
 import { createCanvas3DChannelTarget } from './canvas3d-channel-target';
 import { patchIfChanged } from './state-patch';
 import { AudioUrlPresets, BootMotionLoop, DefaultAudioFallbackLabel, DefaultAudioFallbackUrl, DefaultAudioLabel, DefaultAudioSync, DefaultAudioUrl, DefaultEffectKnobs, DefaultMesoscaleId, DefaultPdbId, DefaultPresetName, DefaultRoutingDrafts, DefaultRoutingName, FrameRadiusPadding, LargeStructureElementThreshold, LargeStructureLodLevels, MesoscaleExample, MesoscaleExamples, NearClipAfterCameraReset, RepresentationMode, getBlobSurfaceTypeParams, getDefaultMultiScaleOcclusionProps, getPetworldGroups, getSpacefillTypeParams } from './catalog';
@@ -135,6 +136,8 @@ export class VirusOnTheRockApp {
     private lastRandomPdbId: string | undefined;
     /** the loaded model's name in protein letters: flies in at each load, out after a few bars */
     private readonly nameFlight: NameFlight;
+    /** the shapes the Shape loop offers (the user's picture in memory only) */
+    readonly shapes = new ShapeSources(rasterizeTextInCanvas);
     private songFeedMs = 0;
 
     private constructor(readonly viewer: Viewer, uiTarget: HTMLElement, channelTarget: CpuChannelTarget) {
@@ -232,7 +235,7 @@ export class VirusOnTheRockApp {
 
         this.nameFlight = new NameFlight(createNameFlightPorts(this.viewer.plugin, radius => radius * FrameRadiusPadding));
         // the loop's framing keeps the name in view on a small scene
-        const orderTower = new OrderTower(createOrderTowerPorts(this.viewer.plugin, () => this.nameFlight.frameSphere));
+        const orderTower = new OrderTower(createOrderTowerPorts(this.viewer.plugin, () => this.nameFlight.frameSphere, index => this.shapes.at(index)));
         const canvas3d = this.viewer.plugin.canvas3d!;
         this.subscriptions.add(
             canvas3d.didDraw.subscribe(() => {

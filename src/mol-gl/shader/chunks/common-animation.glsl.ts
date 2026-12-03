@@ -5,7 +5,7 @@
  * @author Ludovic Autin <autin@scripps.edu>
  */
 
-import { AttractBlendStart, LoopBounceEnd, LoopBounceHeight, LoopFallEnd, LoopFloor, LoopHoldIn, LoopHoldOut, LoopRest, LoopRestEnd, LoopStagger, LoopVortexCore, LoopVortexExpand, LoopVortexLift, LoopVortexTurns } from '../../../mol-geo/geometry/motion-loop';
+import { AttractBlendStart, LoopBounceEnd, LoopBounceHeight, LoopFallEnd, LoopFloor, LoopHoldIn, LoopHoldOut, LoopRest, LoopRestEnd, LoopStagger, LoopVortexCore, LoopVortexExpand, LoopVortexLift, LoopVortexTurns, ShapeHoldIn, ShapeHoldOut, ShapeStagger } from '../../../mol-geo/geometry/motion-loop';
 
 /** a GLSL ES float literal: a whole number needs its point */
 const f = (v: number) => Number.isInteger(v) ? v.toFixed(1) : String(v);
@@ -83,6 +83,9 @@ uniform vec4 uFlyTo;
 uniform float uFlyLeg;
 uniform vec2 uAttractDim;
 uniform sampler2D tAttractState;
+uniform float uShapeBase;
+uniform vec2 uShapeDim;
+uniform sampler2D tShapeTarget;
 uniform int uAudioScopeCount;
 uniform int uAudioScopeKind[8];
 uniform float uAudioScopeDrive[8];
@@ -427,10 +430,18 @@ vec2 audioScopedLight(float instanceIndex, float groupId) {
 #define LoopRestEnd ${f(LoopRestEnd)}
 #define LoopBounceHeight ${f(LoopBounceHeight)}
 #define AttractBlendStart ${f(AttractBlendStart)}
+#define ShapeStagger ${f(ShapeStagger)}
+#define ShapeHoldIn ${f(ShapeHoldIn)}
+#define ShapeHoldOut ${f(ShapeHoldOut)}
+
+// the part's rank (0-1): its shelf's first copy, then the copy; it staggers the loop
+float loopRank(float instanceIndex) {
+    return uOrderPivot.w + uOrderRight.w * (instanceIndex / max(float(uInstanceCount) - 1.0, 1.0));
+}
 
 // the part's progress through the loop, 0 at home before it leaves and after it is back
 float loopProgress(float instanceIndex) {
-    float rank = uOrderPivot.w + uOrderRight.w * (instanceIndex / max(float(uInstanceCount) - 1.0, 1.0));
+    float rank = loopRank(instanceIndex);
     return clamp(uLoopPhase * (1.0 + LoopStagger) - rank * LoopStagger, 0.0, 1.0);
 }
 
@@ -457,6 +468,20 @@ float loopHop(float u) {
 
 mat4 applyLoop(mat4 transform, mat4 home, float instanceIndex) {
     if (uOrderDrive <= LoopRest || uOrderLayout.x <= 0.0) return transform;
+    if (uLoopKind > 4.5) {
+        // shape: the part flies from home to its target in the shape (texel uShapeBase + instance, laid out by the app once a
+        // round), holds, and flies home; a smaller stagger and a longer hold than the tower's, so every rank holds together
+        // (motion-loop.ts shapeShare is the mirror). Only the translation: the part keeps its size and its rotation, never mirrored
+        if (uShapeBase < 0.0) return transform;
+        float v = clamp(uLoopPhase * (1.0 + ShapeStagger) - loopRank(instanceIndex) * ShapeStagger, 0.0, 1.0);
+        float e = smoothstep(0.0, ShapeHoldIn, v) * (1.0 - smoothstep(ShapeHoldOut, 1.0, v)) * uOrderDrive;
+        if (e <= 0.0) return transform;
+        vec3 from = home[3].xyz + mat3(home) * uOrderPivot.xyz;
+        vec3 target = readFromTexture(tShapeTarget, uShapeBase + instanceIndex, uShapeDim).xyz;
+        vec3 toward = cross(uOrderRight.xyz, uOrderUp);
+        transform[3].xyz += (target - from) * e + toward * (uOrderOrigin.w * sin(3.14159265 * e));
+        return transform;
+    }
     if (uLoopKind > 3.5) {
         // attract: the part's offset from home is the simulation's (attract.frag.ts), not a function of the phase; a part
         // that is not in it (base < 0) stays home, and the display blends to exactly home at the round's end

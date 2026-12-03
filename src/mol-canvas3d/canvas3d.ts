@@ -11,6 +11,7 @@
 
 import { AudioRedrawTracker } from './audio-redraw';
 import { AttractFrame, AttractSim } from '../mol-gl/attract-sim';
+import { ShapeTargetTexture } from '../mol-gl/shape-target-texture';
 import { motionLoopKindId } from '../mol-geo/geometry/motion-loop';
 import { BehaviorSubject, Subject, Subscription, debounceTime, merge } from 'rxjs';
 import { now } from '../mol-util/now';
@@ -501,10 +502,13 @@ namespace Canvas3D {
         // the Attract loop's simulation: one pass a frame while it runs (mol-gl/attract-sim.ts)
         const attractSim = new AttractSim(webgl);
         const attractFrame: AttractFrame = { wanted: false, active: 'off', amplitude: 0, phase: 0, round: 0, gain: 1, center: Vec3(), radius: 1, right: Vec3(), up: Vec3() };
+        // the Shape loop's targets: uploaded when the app lays a shape out (mol-gl/shape-target-texture.ts)
+        const shapeTargets = new ShapeTargetTexture(webgl);
         let lastAudioFrame: AudioReactiveFrame | undefined;
         function stepAttract() {
             const f = lastAudioFrame;
             if (!f || !f.order) return;
+            if (shapeTargets.update(f.shapeTargets)) renderer.setShapeTargets(shapeTargets.state.texture, shapeTargets.state.dim);
             attractFrame.wanted = f.attractWanted === true;
             attractFrame.active = f.loopKind === motionLoopKindId('attract') ? 'attract' : 'off';
             attractFrame.amplitude = f.driveOrder ?? 0;
@@ -1498,6 +1502,7 @@ namespace Canvas3D {
                 interactionHelper.dispose();
                 hiZ.dispose();
                 attractSim.dispose();
+                shapeTargets.dispose();
                 pickHelper.dispose();
                 rayHelper.dispose();
                 xrManager.dispose();

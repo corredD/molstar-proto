@@ -35,7 +35,7 @@ describe('attract: the kind', () => {
     it('is an option with its own shader id, and the fourth motion of Cycle', () => {
         expect(MotionLoopKindOptions.some(o => o[0] === 'attract' && o[1] === 'Attract')).toBe(true);
         expect(motionLoopKindId('attract')).toBe(4);
-        expect(MotionLoopCycle).toEqual(['tower', 'vortex', 'gravity', 'attract']);
+        expect(MotionLoopCycle.slice(0, 4)).toEqual(['tower', 'vortex', 'gravity', 'attract']);
     });
 
     it('the shader does not run gravity for the new id: attract (id 4) is its own branch before the gravity fallthrough', () => {

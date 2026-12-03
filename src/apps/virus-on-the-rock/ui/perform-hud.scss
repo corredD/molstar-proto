@@ -16,6 +16,7 @@
 
 .vor-perform .votr-c-top-left,
 .vor-perform .votr-c-top-center,
+.vor-perform .votr-c-top-right,
 .vor-perform .votr-c-bottom-left,
 .vor-perform .votr-c-bottom-right,
 .vor-perform .votr-c-drawer {
@@ -149,6 +150,99 @@
     gap: 8px;
 }
 
+.votr-c-top-right {
+    position: absolute;
+    top: 66px;
+    /* clears Mol*'s viewport icons (right 10px, 32px wide) */
+    right: 56px;
+    z-index: 17;
+    width: min(290px, calc(100vw - 80px));
+    /* clears the bottom-right pill */
+    max-height: calc(100vh - 66px - 72px);
+    overflow-y: auto;
+    border-radius: 16px;
+    backdrop-filter: blur(18px);
+    background: rgba(8, 17, 28, 0.78);
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    box-shadow: 0 12px 34px rgba(0, 0, 0, 0.36);
+}
+
+.vor-perform .votr-c-top-right {
+    /* Mol*'s settings and screenshot panels open under the same corner: the card steps aside while one is open (review S2) */
+    body:has(.msp-viewport-controls-panel) & {
+        display: none;
+    }
+}
+
+.votr-c-info {
+    font-style: italic;
+    font-family: Georgia, 'Times New Roman', serif;
+    width: 28px;
+    height: 28px;
+    padding: 0;
+    justify-content: center;
+}
+
+.votr-entry-card {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding: 12px 14px;
+    font-size: 0.78rem;
+    line-height: 1.4;
+
+    a {
+        color: rgb(121, 184, 255);
+    }
+}
+
+.votr-ec-which {
+    font-size: 0.68rem;
+    letter-spacing: 0.07em;
+    text-transform: uppercase;
+    opacity: 0.65;
+}
+
+.votr-ec-name {
+    margin: 0;
+    font-size: 0.95rem;
+    font-weight: 600;
+}
+
+.votr-ec-summary,
+.votr-ec-empty {
+    margin: 0;
+}
+
+.votr-ec-list {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    margin: 0;
+}
+
+.votr-ec-row {
+    display: grid;
+    grid-template-columns: 4.6rem 1fr;
+    gap: 6px;
+
+    dt {
+        opacity: 0.6;
+    }
+
+    dd {
+        margin: 0;
+        min-width: 0;
+        overflow-wrap: anywhere;
+    }
+}
+
+.votr-ec-links {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 12px;
+}
+
 .votr-c-top-center {
     position: absolute;
     top: 14px;
@@ -164,6 +258,17 @@
         flex-wrap: wrap;
         justify-content: center;
         max-width: min(920px, calc(100vw - 48px));
+    }
+}
+
+/* Below ~1620 px the centred bar (~630 px) reached over the top-left row and hid Clear scene and the (i) (Ludo,
+   2026-12-03): it then sits to the right of that row, clear of Mol*'s viewport icons (56 px) */
+@media (max-width: 1620px) {
+    .votr-c-top-center {
+        left: auto;
+        right: 56px;
+        transform: none;
+        align-items: flex-end;
     }
 }
 
@@ -396,7 +501,8 @@ button.votr-c-fold {
 
 .votr-c-drawer {
     position: absolute;
-    top: 66px;
+    /* clears the (i) under the virus pill (review S3) */
+    top: 98px;
     left: 14px;
     /* clears the stem capsule (bottom 14px, about 150px tall) */
     bottom: 176px;
