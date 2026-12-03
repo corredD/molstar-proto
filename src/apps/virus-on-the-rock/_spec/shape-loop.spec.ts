@@ -4,8 +4,16 @@
  * @author Ludovic Autin <autin@scripps.edu>
  */
 
-import { SlotPadding } from '../order-tower';
-import { layoutShape, matchAlongCurve, ProceduralShapes, rasterizeProcedural, ShapeDensity, ShapeKind, ShapeLayout } from '../shape-targets';
+import type { MotionLoopKind } from '../../../mol-geo/geometry/motion-loop';
+import type { OrderBasis } from '../../../mol-gl/renderer';
+import type { ShapeTargets } from '../../../mol-gl/shape-target-texture';
+import { Mat4 } from '../../../mol-math/linear-algebra/3d/mat4';
+import { Vec3 } from '../../../mol-math/linear-algebra/3d/vec3';
+import { Vec4 } from '../../../mol-math/linear-algebra/3d/vec4';
+import { ValueCell } from '../../../mol-util/value-cell';
+import { loopReach, OrderPart, OrderTower, OrderTowerPorts, SlotPadding } from '../order-tower';
+import { pictureDensity, ShapeSources } from '../shape-sources';
+import { layoutShape, matchAlongCurve, ProceduralShapes, rasterizeProcedural, ShapeDensity, ShapeKind, ShapeLayout, ShapeSource } from '../shape-targets';
 
 // a small deterministic generator, so a failure is repeatable
 function rng(seed: number) {
@@ -204,5 +212,167 @@ describe('shape targets: which copy goes where', () => {
         };
         time(20000);
         expect(time(160000) / time(40000)).toBeLessThan(9);
+    });
+});
+
+/** a fake scene for the loop's layout: groups of copies on a ring (a capsid seen from the camera), one or more objects a group */
+function fakeScene(groups: { count: number, radius: number, objects: number }[], shape: ShapeSource | undefined = { key: 'heart', density: rasterizeProcedural('heart', 64), relief: 0 }) {
+    const parts: OrderPart[] = [];
+    const makeValues = () => ({ uOrderLayout: ValueCell.create(Vec4.zero()), uOrderPivot: ValueCell.create(Vec4.zero()), uShapeBase: ValueCell.create(-1) });
+    groups.forEach((g, gi) => {
+        const transforms = new Float32Array(16 * g.count);
+        for (let i = 0; i < g.count; i++) {
+            const a = 2 * Math.PI * i / g.count;
+            Mat4.toArray(Mat4.fromTranslation(Mat4(), Vec3.create(400 * Math.cos(a) + gi, 400 * Math.sin(a), 50 * gi)), transforms, 16 * i);
+        }
+        const group = { gi };
+        for (let o = 0; o < g.objects; o++) parts.push({ values: makeValues(), instanceCount: g.count, group, pivot: Vec3.create(1, 2, 3), radius: g.radius, transforms });
+    });
+    let drive = 0, phase = 0, kind: MotionLoopKind = 'shape', active: MotionLoopKind = 'shape';
+    const reach = Vec4();
+    const asked: number[] = [];
+    const basis: OrderBasis = { version: 0, origin: Vec3(), arc: 0, right: Vec3(), up: Vec3(), rankSpan: 1, center: Vec3(), radius: 1 };
+    const shapeTargets: ShapeTargets = { version: 0, data: new Float32Array(0), count: 0 };
+    const scratch: OrderPart = { values: undefined as any, instanceCount: 0, group: {}, pivot: Vec3(), radius: 0 };
+    const ports: OrderTowerPorts = {
+        drive: () => drive,
+        phase: () => phase,
+        basis,
+        requestDraw: () => { },
+        camera: () => ({ position: Vec3.create(0, 0, 1000), target: Vec3(), up: Vec3.create(0, 1, 0), aspect: 1.5 }),
+        scene: () => ({ center: Vec3(), radius: 420 }),
+        kind: () => kind,
+        active: () => active,
+        shape: i => { asked.push(i); return shape; },
+        shapeTargets,
+        setReach: (r: Vec4) => { Vec4.copy(reach, r); },
+        frame: () => { },
+        forEachPart: visit => { for (const p of parts) { Object.assign(scratch, p); visit(scratch); } },
+    };
+    return { parts, ports, basis, shapeTargets, reach, asked, setDrive: (d: number) => { drive = d; }, setPhase: (p: number) => { phase = p; }, setKind: (k: MotionLoopKind) => { kind = k; }, setActive: (k: MotionLoopKind) => { active = k; } };
+}
+
+describe('OrderTower, the Shape loop', () => {
+    it('lays the shape out when a round of Shape departs: one base a group, shared by its objects, every copy a target in the shape\'s plane', () => {
+        const scene = fakeScene([{ count: 60, radius: 30, objects: 2 }, { count: 60, radius: 20, objects: 1 }]);
+        const tower = new OrderTower(scene.ports);
+        scene.setDrive(1); scene.setPhase(0.01);
+        tower.update();
+        const [a, b, c] = scene.parts.map(p => (p.values as any).uShapeBase.ref.value);
+        expect(a).toBe(b);
+        expect(new Set([a, c]).size).toBe(2);
+        expect(Math.min(a, c)).toBe(0);
+        expect(Math.max(a, c)).toBe(60);
+        expect(scene.shapeTargets.count).toBe(120);
+        expect(scene.shapeTargets.version).toBe(1);
+        // the plane faces the camera (z toward it): every target within the shape's reach of the scene's centre, in its plane
+        let far = 0;
+        for (let i = 0; i < 120; i++) {
+            const d = scene.shapeTargets.data;
+            expect(Math.abs(d[4 * i + 2])).toBeLessThan(1e-3);
+            far = Math.max(far, Math.hypot(d[4 * i], d[4 * i + 1]));
+        }
+        expect(far).toBeGreaterThan(0);
+        // and the camera's clipping holds it
+        expect(scene.reach[3]).toBeGreaterThanOrEqual(far);
+    });
+
+    it('the targets of one group are a bijection onto its layout, and every two targets are at least two slots apart', () => {
+        const scene = fakeScene([{ count: 90, radius: 25, objects: 1 }]);
+        const tower = new OrderTower(scene.ports);
+        scene.setDrive(1); scene.setPhase(0.01);
+        tower.update();
+        const d = scene.shapeTargets.data, s = 25 * SlotPadding;
+        for (let i = 0; i < 90; i++) for (let j = i + 1; j < 90; j++) {
+            expect(Math.hypot(d[4 * i] - d[4 * j], d[4 * i + 1] - d[4 * j + 1])).toBeGreaterThanOrEqual(2 * s - 1e-3);
+        }
+    });
+
+    it('lays nothing out while another motion of the cycle runs, but counts the shape in the reach; the next shape round takes the next shape', () => {
+        const scene = fakeScene([{ count: 30, radius: 30, objects: 1 }]);
+        const tower = new OrderTower(scene.ports);
+        scene.setKind('cycle'); scene.setActive('tower');
+        scene.setDrive(1); scene.setPhase(0.01);
+        tower.update();
+        expect(scene.shapeTargets.version).toBe(0);
+        expect((scene.parts[0].values as any).uShapeBase.ref.value).toBe(-1);
+        const withShape = scene.reach[3];
+        const plain = loopReach(scene.basis, { center: Vec3(), radius: 420 }, 1, 1, 30, Vec4(), 'cycle');
+        expect(withShape).toBeGreaterThanOrEqual(plain[3]);
+        scene.setActive('shape'); scene.setPhase(0);
+        tower.update();
+        expect(scene.shapeTargets.version).toBe(1);
+        scene.setPhase(0.5); tower.update();
+        scene.setActive('tower'); scene.setPhase(0.01); tower.update();
+        scene.setPhase(0.5); tower.update();
+        scene.setActive('shape'); scene.setPhase(0.02); tower.update();
+        expect(scene.shapeTargets.version).toBe(2);
+        // round 0 then round 1 of Shape
+        expect(scene.asked.filter((v, i, all) => all.indexOf(v) === i)).toEqual([0, 1]);
+    });
+
+    it('frees the targets when the chosen loop no longer has Shape', () => {
+        const scene = fakeScene([{ count: 30, radius: 30, objects: 1 }]);
+        const tower = new OrderTower(scene.ports);
+        scene.setDrive(1); scene.setPhase(0.01);
+        tower.update();
+        expect(scene.shapeTargets.count).toBe(30);
+        scene.setKind('tower'); scene.setActive('tower');
+        scene.setPhase(0.5); tower.update();
+        scene.setPhase(0.01); tower.update();
+        expect(scene.shapeTargets.count).toBe(0);
+        expect(scene.shapeTargets.version).toBe(2);
+    });
+
+    it('lays the 2D shape out once per shape and scene (cached), not at every round: a round costs the projection and the match', () => {
+        const scene = fakeScene([{ count: 200, radius: 10, objects: 1 }]);
+        const tower = new OrderTower(scene.ports);
+        scene.setDrive(1); scene.setPhase(0.01);
+        tower.update();
+        expect(tower.shapeLayouts).toBe(1);
+        for (let r = 0; r < 3; r++) { scene.setPhase(0.5); tower.update(); scene.setPhase(0.01); tower.update(); }
+        expect(tower.shapeLayouts).toBe(1);
+        expect(scene.shapeTargets.version).toBe(4);
+    });
+});
+
+describe('the shapes on offer', () => {
+    it('Cycle goes through the shapes one round of Shape after another; a choice holds one', () => {
+        const sources = new ShapeSources(() => ({ width: 4, height: 4, data: new Float32Array(16).fill(1) }));
+        const keys = [0, 1, 2, 3, 4, 5, 6].map(i => sources.at(i)!.key);
+        expect(keys.slice(0, 6)).toEqual(['heart', 'star', 'smiley', 'face', 'molstar', 'autinlab']);
+        expect(keys[6]).toBe('heart');
+        sources.setChoice('star');
+        expect(sources.at(0)!.key).toBe('star');
+        expect(sources.at(5)!.key).toBe('star');
+    });
+
+    it('a word with no canvas (the tests) is skipped, not drawn as nothing', () => {
+        const sources = new ShapeSources(() => undefined);
+        sources.setChoice('molstar');
+        expect(sources.at(0)).toBeUndefined();
+        sources.setChoice('cycle');
+        expect([0, 1, 2, 3, 4, 5].map(i => sources.at(i)?.key)).toEqual(['heart', 'star', 'smiley', 'face', 'heart', 'star']);
+    });
+
+    it('a picture is the user\'s, kept in memory: it joins the cycle and is chosen when dropped', () => {
+        const sources = new ShapeSources(() => undefined);
+        sources.setPicture({ width: 2, height: 2, data: new Float32Array([1, 0, 0, 1]) });
+        expect(sources.choice.value).toBe('picture');
+        const a = sources.at(0)!;
+        expect(a.key.startsWith('picture')).toBe(true);
+        sources.setPicture({ width: 2, height: 2, data: new Float32Array([0, 1, 1, 0]) });
+        expect(sources.at(0)!.key).not.toBe(a.key);
+    });
+
+    it('a picture\'s density is its darkness where it is opaque, stretched to its own contrast', () => {
+        // 2 x 2 RGBA: black, white, mid grey, transparent black
+        const px = new Uint8ClampedArray([0, 0, 0, 255, 255, 255, 255, 255, 128, 128, 128, 255, 0, 0, 0, 0]);
+        const d = pictureDensity(px, 2, 2);
+        expect(d.data[0]).toBeCloseTo(1, 5);
+        expect(d.data[1]).toBeCloseTo(0, 5);
+        expect(d.data[2]).toBeGreaterThan(0.4);
+        expect(d.data[2]).toBeLessThan(0.6);
+        expect(d.data[3]).toBe(0);
     });
 });

@@ -22,6 +22,8 @@ export const SlotPadding = 1.15;
 
 /** a density raster: `width` x `height` values 0-1, row 0 at the top */
 export type ShapeDensity = { readonly width: number, readonly height: number, readonly data: Float32Array };
+/** a shape on offer: its key names it for the layout's cache, `relief` (0-1) lifts its denser parts toward the camera */
+export type ShapeSource = { readonly key: string, readonly density: ShapeDensity, readonly relief: number };
 /** a kind of part: its copies and its bounding radius (real size) */
 export type ShapeKind = { readonly count: number, readonly radius: number };
 

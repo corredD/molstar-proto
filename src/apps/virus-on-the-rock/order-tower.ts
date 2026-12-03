@@ -21,13 +21,15 @@
  */
 
 import type { MotionLoopKind } from '../../mol-geo/geometry/motion-loop';
-import { AttractReach, LoopFloor, LoopRest, LoopTowerArc, LoopTowerGap, LoopVortexExpand, LoopVortexLift } from '../../mol-geo/geometry/motion-loop';
+import { AttractReach, LoopFloor, LoopRest, LoopTowerArc, LoopTowerGap, LoopVortexExpand, LoopVortexLift, shapeLoopWanted } from '../../mol-geo/geometry/motion-loop';
 import type { OrderBasis } from '../../mol-gl/renderer';
+import type { ShapeTargets } from '../../mol-gl/shape-target-texture';
+import { attractHomes } from '../../mol-gl/attract-sim';
 import { Vec3 } from '../../mol-math/linear-algebra/3d/vec3';
 import { Vec4 } from '../../mol-math/linear-algebra/3d/vec4';
 import { ValueCell } from '../../mol-util/value-cell';
 
-import { SlotPadding } from './shape-targets';
+import { layoutShape, matchAlongCurve, ShapeLayout, ShapeSource, SlotPadding } from './shape-targets';
 /** a slot is this much larger than the part's bounding sphere's diameter (shared with the Shape loop) */
 export { SlotPadding };
 
@@ -134,6 +136,8 @@ export function orderSlot(shelf: OrderShelf, instance: number, out: [number, num
 export type OrderValues = {
     uOrderLayout: ValueCell<Vec4>,
     uOrderPivot: ValueCell<Vec4>,
+    /** the Shape loop: the object's first part in the targets texture (-1: none) */
+    uShapeBase?: ValueCell<number>,
 };
 
 /** one render object that can fly, as the ports hand it out (the same scratch object for every call) */
@@ -146,6 +150,8 @@ export type OrderPart = {
     /** the group's bounding sphere in its own space */
     pivot: Vec3,
     radius: number,
+    /** the copies' matrices, 16 floats each (the Shape loop reads the homes from them) */
+    transforms?: ArrayLike<number>,
 };
 
 /** the camera as the loop reads it when the parts leave: only its directions matter (right and up of the view) */
@@ -182,6 +188,12 @@ export interface OrderTowerPorts {
     setReach(reach: Vec4): void,
     /** frames the camera once on a sphere (the app's choice, see `OrderTower`) */
     frame(center: Vec3, radius: number): void,
+    /** the motion that runs this round (with Cycle, one of them); without it, no Shape loop */
+    active?(): MotionLoopKind,
+    /** the shape of the `index`th round of Shape */
+    shape?(index: number): ShapeSource | undefined,
+    /** where the Shape loop's targets go: written here once a round of Shape, uploaded by the renderer when its version changes */
+    readonly shapeTargets?: ShapeTargets,
 }
 
 const tmpRight = Vec3();
@@ -222,6 +234,8 @@ export function placeOrderTower(cam: OrderCamera, scene: OrderScene, basis: Orde
 }
 
 const tmpMerge = Vec3();
+const tmpHome = Vec3();
+const tmpToward = Vec3();
 const tmpDelta = Vec3();
 
 /** the smallest sphere holding the spheres (c1, r1) and (c2, r2), written into `out` (xyz, w) */
@@ -243,9 +257,9 @@ const tmpTowerC = Vec3();
  * made, not per frame): the scene's sphere, the tower block (`width` x `height` along right and up from the block's bottom-left corner, with
  * the arc toward the camera), the vortex (a part at most R from the axis grows to 1.5 R and lifts 0.4 R) and gravity
  * (parts down to the floor 1.2 R below the centre) and attract (within 1.5 R of the centre), each grown by the largest part radius `rmax` (a part is its centre
- * and its extent). `out` = xyz, radius.
+ * and its extent) and the shape (its slots within `shapeRadius` of the centre, the Shape loop's layout). `out` = xyz, radius.
  */
-export function loopReach(basis: OrderBasis, scene: OrderScene, width: number, height: number, rmax: number, out: Vec4, kind: MotionLoopKind = 'cycle') {
+export function loopReach(basis: OrderBasis, scene: OrderScene, width: number, height: number, rmax: number, out: Vec4, kind: MotionLoopKind = 'cycle', shapeRadius = 0) {
     const R = Math.max(scene.radius, 1e-6);
     // vortex and gravity are about the scene's centre
     const vortex = Math.hypot((1 + LoopVortexExpand) * R, R + LoopVortexLift * R) + rmax;
@@ -254,7 +268,9 @@ export function loopReach(basis: OrderBasis, scene: OrderScene, width: number, h
     const all = kind === 'cycle' || kind === 'off' || kind === 'tower';
     // attract: the simulation keeps every part within AttractReach x R of the centre, a part is its centre and its extent
     const attract = AttractReach * R + rmax;
-    const around = Math.max(R, kind === 'vortex' || all ? vortex : 0, kind === 'gravity' || all ? gravity : 0, kind === 'attract' || kind === 'cycle' ? attract : 0);
+    // shape: its slots within `shapeRadius` of the centre, in the plane facing the camera, and the arc of the flight toward it
+    const shape = shapeLoopWanted(kind) && shapeRadius > 0 ? shapeRadius + basis.arc : 0;
+    const around = Math.max(R, kind === 'vortex' || all ? vortex : 0, kind === 'gravity' || all ? gravity : 0, kind === 'attract' || kind === 'cycle' ? attract : 0, shape);
     if (!(width > 0 && height > 0) || !(kind === 'tower' || kind === 'cycle' || kind === 'off')) return Vec4.set(out, scene.center[0], scene.center[1], scene.center[2], around);
     Vec3.scaleAndAdd(tmpTowerC, basis.origin, basis.right, width / 2);
     Vec3.scaleAndAdd(tmpTowerC, tmpTowerC, basis.up, height / 2);
@@ -312,6 +328,26 @@ export class OrderTower {
         this.laidOut.set(v, part.instanceCount);
     };
 
+    /** the Shape loop: rounds of Shape so far (which shape comes next), the 2D layout of the last shape and scene, its radius */
+    private shapeRounds = 0;
+    private shapeLayout: { key: string, layout: ShapeLayout } | undefined;
+    private shapeRadius = 0;
+    /** 2D layouts made so far (tests: once per shape and scene, not per round) */
+    shapeLayouts = 0;
+    private shapeBase: number[] = [];
+    private shapeDone: boolean[] = [];
+    private homes = new Float32Array(0);
+    private match = new Int32Array(0);
+    private readonly visitShape = (part: OrderPart) => {
+        const i = this.shelfOfGroup.get(part.group);
+        if (i === undefined) return;
+        const base = this.shapeBase[i];
+        if (part.values.uShapeBase) ValueCell.updateIfChanged(part.values.uShapeBase, base);
+        if (this.shapeDone[i] || !part.transforms || part.instanceCount < this.inputs[i].count) return;
+        this.shapeDone[i] = true;
+        this.writeTargets(part, base, this.shapeLayout!.layout.positions[i], this.inputs[i].count);
+    };
+
     constructor(private readonly ports: OrderTowerPorts) { }
 
     /** whether the loop runs (its amplitude is up) */
@@ -348,7 +384,7 @@ export class OrderTower {
 
     /** the reach of the loop that was chosen, for the camera's clipping and fog */
     private reachNow(scene: OrderScene) {
-        loopReach(this.ports.basis, scene, this.size.width, this.size.height, this.size.rmax, this.reach, this.ports.kind());
+        loopReach(this.ports.basis, scene, this.size.width, this.size.height, this.size.rmax, this.reach, this.ports.kind(), this.shapeRadius);
         this.ports.setReach(this.reach);
     }
 
@@ -357,9 +393,11 @@ export class OrderTower {
         const camera = this.ports.camera(), scene = this.ports.scene();
         this.departed = new WeakMap();
         this.departing = true;
-        this.shelve(false, camera.aspect);
+        this.shelve(false, camera.aspect, true);
         this.departing = false;
         placeOrderTower(camera, scene, this.ports.basis, this.size.height);
+        this.layShape();
+        this.shelfOfGroup.clear();
         // the camera's near/far and fog hold one sphere for every loop, so they do not change during a round
         this.reachNow(scene);
         // the scene changed (another structure): the camera and the controls were reset with it, frame again
@@ -376,8 +414,68 @@ export class OrderTower {
         }
     }
 
+    /**
+     * The Shape loop at a departure (every part is home): with Shape in the chosen loop, the shape's 2D layout (cached per
+     * shape and scene) and its radius for the reach; when the round that starts is Shape's, every copy's target, written
+     * once into the targets the renderer uploads. The cost of a round is the projection and the match, O(n log n).
+     */
+    private layShape() {
+        const { ports } = this;
+        const targets = ports.shapeTargets;
+        if (!targets || !ports.active || !ports.shape) return;
+        const active = ports.active();
+        if (!shapeLoopWanted(ports.kind()) && active !== 'shape') {
+            this.shapeRadius = 0;
+            if (targets.count > 0) { targets.count = 0; targets.version++; }
+            return;
+        }
+        const source = ports.shape(this.shapeRounds);
+        if (!source || this.inputs.length === 0) { this.shapeRadius = 0; return; }
+        let key = source.key;
+        for (const input of this.inputs) key += `|${input.count}:${input.radius}`;
+        if (this.shapeLayout?.key !== key) {
+            this.shapeLayout = { key, layout: layoutShape(source.density, this.inputs, 1, source.relief) };
+            this.shapeLayouts++;
+        }
+        this.shapeRadius = this.shapeLayout.layout.reach;
+        if (active !== 'shape') return;
+        this.shapeRounds++;
+        let total = 0;
+        this.shapeBase.length = this.shapeDone.length = this.inputs.length;
+        for (let i = 0; i < this.inputs.length; i++) {
+            this.shapeBase[i] = total;
+            this.shapeDone[i] = false;
+            total += this.inputs[i].count;
+        }
+        if (targets.data.length < 4 * total) targets.data = new Float32Array(4 * total);
+        ports.forEachPart(this.visitShape);
+        targets.count = total;
+        targets.version++;
+    }
+
+    /** the targets of one group's copies: homes seen along the view's right and up, matched to the layout's places along one curve, in world space */
+    private writeTargets(part: OrderPart, base: number, places: Float32Array, count: number) {
+        const { basis, shapeTargets } = this.ports;
+        const data = shapeTargets!.data;
+        if (this.homes.length < 2 * count) { this.homes = new Float32Array(2 * count); this.match = new Int32Array(count); }
+        const home = tmpHome;
+        for (let i = 0; i < count; i++) {
+            attractHomes(home, part.transforms!, i, part.pivot);
+            Vec3.sub(home, home, basis.center);
+            this.homes[2 * i] = Vec3.dot(home, basis.right);
+            this.homes[2 * i + 1] = Vec3.dot(home, basis.up);
+        }
+        matchAlongCurve(this.homes, places, count, this.match);
+        Vec3.cross(tmpToward, basis.right, basis.up);
+        for (let i = 0; i < count; i++) {
+            const t = this.match[i], x = places[3 * t], y = places[3 * t + 1], z = places[3 * t + 2], o = 4 * (base + i);
+            for (let c = 0; c < 3; c++) data[o + c] = basis.center[c] + basis.right[c] * x + basis.up[c] * y + tmpToward[c] * z;
+            data[o + 3] = 1;
+        }
+    }
+
     /** every part's slot in the tower that stands (never moves the tower: the camera may have, since it left) */
-    private shelve(readAgain: boolean, aspectIn?: number) {
+    private shelve(readAgain: boolean, aspectIn?: number, keepGroups = false) {
         const aspect = aspectIn ?? this.aspect;
         this.aspect = aspect;
         this.inputs.length = 0;
@@ -401,7 +499,7 @@ export class OrderTower {
         this.ports.forEachPart(this.visitWrite);
         if (readAgain) this.reachNow(this.ports.scene());
         // the groups hold units and models: not between departures
-        this.shelfOfGroup.clear();
+        if (!keepGroups) this.shelfOfGroup.clear();
         this.ports.requestDraw();
     }
 }

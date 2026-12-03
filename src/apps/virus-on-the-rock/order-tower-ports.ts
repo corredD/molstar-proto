@@ -13,14 +13,16 @@ import type { PluginContext } from '../../mol-plugin/context';
 import { frameCameraOnSphere } from './camera-frame';
 import { getAudioAffectBinding } from '../../mol-repr/structure/audio-affect-binding';
 import { mergeSpheres, OrderCamera, OrderPart, OrderScene, OrderTowerPorts } from './order-tower';
+import type { ShapeSource } from './shape-targets';
 
 /**
  * Ports on `plugin`: every render object of a units visual (a chain kind and its copies; the cartoon and the surface of
  * one are two objects of one group) that moves its instances. A complex visual, or an object whose copies are baked
  * into one mesh (uAudioAffectInstances 0), stays where it is. The walk is the one `syncAudioAffect` makes each frame.
- * `alsoFrame`: a sphere the loop's framing keeps in view too (the name, name-flight.ts), when there is one
+ * `alsoFrame`: a sphere the loop's framing keeps in view too (the name, name-flight.ts), when there is one;
+ * `shape`: the shape of the index-th round of Shape (shape-sources.ts)
  */
-export function createOrderTowerPorts(plugin: PluginContext, alsoFrame?: () => { center: Vec3, radius: number } | undefined): OrderTowerPorts {
+export function createOrderTowerPorts(plugin: PluginContext, alsoFrame?: () => { center: Vec3, radius: number } | undefined, shape?: (index: number) => ShapeSource | undefined): OrderTowerPorts {
     const audio = plugin.managers.audioReactive;
     const part: OrderPart = { values: undefined as unknown as OrderPart['values'], instanceCount: 0, group: undefined as unknown as object, pivot: Vec3(), radius: 0 };
     const camera: { -readonly [K in keyof OrderCamera]: OrderCamera[K] } = { position: Vec3(), target: Vec3(), up: Vec3(), aspect: 1 };
@@ -46,6 +48,9 @@ export function createOrderTowerPorts(plugin: PluginContext, alsoFrame?: () => {
             return scene;
         },
         kind: () => audio.state.motionLoop.value.kind,
+        active: () => audio.loopClock.active,
+        shape: index => shape?.(index),
+        shapeTargets: audio.shapeTargets,
         setReach: reach => {
             const c = plugin.canvas3d?.camera;
             if (!c) return;
@@ -77,7 +82,7 @@ export function createOrderTowerPorts(plugin: PluginContext, alsoFrame?: () => {
                         if (!repr) continue;
                         for (const ro of repr.renderObjects) {
                             if (!ro.state.visible) continue;
-                            const values = ro.values as Partial<AnimationData> & { uInstanceCount?: { ref: { value: number } } };
+                            const values = ro.values as Partial<AnimationData> & { uInstanceCount?: { ref: { value: number } }, aTransform?: { ref: { value: ArrayLike<number> } } };
                             if (!values.uOrderLayout || !values.uInstanceCount || values.uAudioAffectInstances?.ref.value === 0) continue;
                             const binding = getAudioAffectBinding(ro);
                             if (binding?.kind !== 'units') continue;
@@ -87,6 +92,7 @@ export function createOrderTowerPorts(plugin: PluginContext, alsoFrame?: () => {
                             part.group = binding.group;
                             Vec3.copy(part.pivot, sphere.center);
                             part.radius = sphere.radius;
+                            part.transforms = values.aTransform?.ref.value;
                             visit(part);
                         }
                     }
@@ -95,6 +101,7 @@ export function createOrderTowerPorts(plugin: PluginContext, alsoFrame?: () => {
             // do not keep the last part's group (and its models) alive between walks
             part.values = undefined as unknown as OrderPart['values'];
             part.group = undefined as unknown as object;
+            part.transforms = undefined;
         },
     };
 }
