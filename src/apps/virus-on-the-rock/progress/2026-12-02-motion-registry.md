@@ -41,11 +41,29 @@
 
 ## Built
 
+- `_spec/motion-registry.md`: tables of the 28 sources, 21 motions (targets), 6 loops, 25 presets; recipes to add a
+  source, a motion, a loop, a preset; "A preset as data" (fields, plain data vs code, the Save/Export JSON).
+- `_spec/motion-registry.spec.ts` (5 tests): ids, labels, the Switch column (`MotionFlagOfTarget`), the Cycle column,
+  the chip/menu column (`FeaturedPresetNames`), and that every `src/` path of the page exists. Red first (commit 9eac1e7db4, no page), green with the page.
+- features.md Sources row, routing spec, preset-proposals, preset-research, README link to the page.
+
 ## Decided
+
+- Table markers are `<!-- registry:<name> -->` lines; the first column is the id in backticks; the test also pins labels.
+- No `shape` loop row: PR #99 had not merged. Whichever merges second adds it (said in the PR).
+- Presets not in `FeaturedPresetNames` are called `menu`, though VotR has no menu for them (Opus review): said so on the page.
 
 ## Learned
 
+- Sonnet drafted tables and recipes from the code; an Opus pass found 10 wrong claims (a hand-written test line number, `motionLoop`
+  drives the loop speed not its distortion, `full-spectrum` reads Loudness not a mix source, a new motion switch touches state.ts and the uniform chain). All fixed.
+- Bands read 0-1 (the curve comment saying "past 1" is looser than the code); only `midsTreble` goes up to 2.
+- Silent gaps worth a later lane: two hand-copied target-to-switch maps in specs, `audio-redraw.ts` for a new GPU channel, `sameRouteDrafts` ignores `noStemsSource`.
+
 ## Size
+
+Brief: ~80 test lines, no production lines. Test 84 lines; no production code touched; the page is ~520 lines of docs (the
+recipes took the room).
 
 ## Review
 
