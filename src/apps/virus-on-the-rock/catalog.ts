@@ -117,25 +117,7 @@ export const DefaultAudioSync: Partial<AudioReactiveAnimationManagerValues> = {
 export const DefaultRoutingName = 'pump2';
 /** the same routes as the Lpump preset chip */
 export const DefaultRoutingDrafts: AudioRouteDraft[] = LpumpRouteDrafts.map(route => ({ ...route, affect: { ...route.affect } }));
-/**
- * The preset chips (lane presets, 2026-11-28): Drums & Bass Burst, the reference, then five that were scored on nine
- * clips and two synthetic stretches (progress/2026-11-28-presets.md), then Full Spectrum, the one older preset that
- * passed. Lpump and Viruspump (Ludo's saved pump2 and MyRouting, 2026-11-30) come right after the reference. The other presets stay in the shared list (the mesoscale explorer shows them) but not here
- */
-export const FeaturedPresetNames: readonly AudioReactivePresetName[] = [
-    'drums-bass-burst',
-    'lpump',
-    'viruspump',
-    'heartbeat',
-    'club-pump',
-    'phrase-tour',
-    'parts-cycle',
-    'soft-focus',
-    'spectral-garden',
-    'steady-hits',
-    'section-palette',
-    'full-spectrum',
-];
+export { FeaturedPresetNames } from './featured-presets';
 
 // LOD for large instanced structures (e.g. CellPack assemblies).
 /** How the structure is drawn. Blob surface trades per-atom spheres for one coarse mesh. */
