@@ -18,6 +18,8 @@ built-in route sets). A change to the app updates the page it touches in the sam
   [core-changes.md](core-changes.md).
 - **The audio routing contract** (signal path, the five rules, measured sync expectations):
   [audio-routing-spec.md](audio-routing-spec.md). It wins over this folder on routing.
+- **Sources, motions, loops and presets as tables, and the recipes to add one:** [motion-registry.md](motion-registry.md)
+  (guarded by `motion-registry.spec.ts`).
 - **The research behind the built-in route sets:** [audio-reactive-research.md](audio-reactive-research.md).
 
 ## Decisions on record

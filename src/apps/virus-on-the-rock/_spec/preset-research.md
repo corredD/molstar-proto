@@ -1,5 +1,7 @@
 # Preset research: what the field does, and what it means for our presets
 
+The presets and sources that exist now are the tables of [motion-registry.md](motion-registry.md); this page keeps the research.
+
 Lane `votr/presets`, 2026-11-28 (all pages "seen" that day, by web search or fetch; a claim from a search snippet is
 marked *(snippet)*). It extends [audio-reactive-research.md](audio-reactive-research.md) (2026-11-25, which holds the
 sources [1]-[23], cited here as R1-R23) and does not repeat it. Sources are summarised in our own words, at most a few
