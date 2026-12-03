@@ -11,7 +11,7 @@ import { DefaultAudioUrl, DefaultPdbId, DefaultPresetName, DefaultRoutingDrafts 
 import {
     buildShareDocument, createShareLink, decodeShareFragment, encodeShareDocument, encodeSharePayload, fromBase64Url,
     MaxSharePayloadLength, openShareLink, readShareFragment, resolveShareDocument, ShareAnalysisKeys, ShareAnalysisSkipped,
-    shareBaseline, toBase64Url, type ShareApplyPorts, type ShareResolved, type ShareState
+    shareBaseline, shareStructureAfterPdb, toBase64Url, type ShareApplyPorts, type ShareResolved, type ShareState
 } from '../share-link';
 
 const Loc = { origin: 'https://example.org', pathname: '/build/virus-on-the-rock/', search: '' };
@@ -256,7 +256,7 @@ describe('share link: the document', () => {
         expect(doc.structure).toBeUndefined();
         expect(doc.audio).toBeUndefined();
         expect(doc.unshared).toEqual(['structure', 'audio']);
-        expect(notes).toEqual(['The structure is a local file: it was not shared.', 'The audio is a local file: it was not shared.']);
+        expect(notes).toEqual(['The structure is a local file or a stack of entries: it was not shared.', 'The audio is a local file: it was not shared.']);
         state.source = { audio: { url: 'blob:https://example.org/1234' } };
         expect(buildShareDocument(state).notes.length).toBe(1);
         expect(buildShareDocument(state).doc.unshared).toEqual(['audio']);
@@ -294,6 +294,18 @@ function fakePorts(failStructure?: (s: unknown) => boolean, blockPlay = false) {
     };
     return { calls, scene, ports };
 }
+
+describe('the structure a link would carry after a PDB load', () => {
+    it('replacing, or the first entry: that entry', () => {
+        expect(shareStructureAfterPdb(undefined, '1stm', false)).toEqual({ pdb: '1stm' });
+        expect(shareStructureAfterPdb('local', '1stm', true)).toEqual({ pdb: '1stm' });
+        expect(shareStructureAfterPdb({ pdb: '2plv' }, '1stm', true)).toEqual({ pdb: '1stm' });
+    });
+    it('stacked on a local file or another entry: not one entry, so not shared (never silently the last one)', () => {
+        expect(shareStructureAfterPdb('local', '1stm', false)).toBe('local');
+        expect(shareStructureAfterPdb({ pdb: '2plv' }, '1stm', false)).toBe('local');
+    });
+});
 
 describe('share link: opening one at boot', () => {
     it('a PDB id shorter than 4 characters is left out with a note (the download drops it silently)', async () => {

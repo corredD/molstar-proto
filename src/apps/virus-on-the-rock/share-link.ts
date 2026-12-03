@@ -74,6 +74,11 @@ export type ShareDocument = {
 };
 export type ShareUnshared = 'structure' | 'audio';
 
+/** the source after a PDB entry was added: it replaces, or is the first; stacked on others it is no single entry ('local': not shared) */
+export function shareStructureAfterPdb(current: ShareSource['structure'], pdb: string, replaced: boolean): ShareSource['structure'] {
+    return replaced || current === undefined ? { pdb } : 'local';
+}
+
 /** where the scene's model and audio came from; undefined: the app's defaults, 'local': a file of this computer */
 export type ShareSource = { structure?: ShareStructure | 'local', audio?: ShareAudio | 'local' };
 
@@ -261,7 +266,7 @@ export function buildShareDocument(state: ShareState): { doc: ShareDocument, not
     const { structure, audio } = state.source;
     const unshared: ShareUnshared[] = [];
     if (structure === 'local') {
-        notes.push('The structure is a local file: it was not shared.');
+        notes.push('The structure is a local file or a stack of entries: it was not shared.');
         unshared.push('structure');
     } else if (structure && !('meso' in structure && structure.meso === DefaultMesoscaleId)) doc.structure = structure;
     if (audio === 'local' || (audio && !isPublicUrl(audio.url))) {

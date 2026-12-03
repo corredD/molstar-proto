@@ -53,7 +53,7 @@ import { createStructureColorThemeParams } from '../../mol-plugin-state/helpers/
 import { getClipPlaneProps, sameClip, type ClipPlane } from './clip-plane';
 import { AxisCycleTarget, LoadedEntry, VirusOnTheRockState, createInitialState, getAssemblyOrderFromCycleTarget, getAxisAnimationPatch, getAxisOptions, getDefaultCycleTargets, getEnabledCycleOptions, getLocalAxisFromCycleTarget, getMotionTargetState, getPresetAnimationPatch, isLocalCycleTarget, sanitizeCycleTargets } from './state';
 import { createRouteMotionsFollower } from './route-motions';
-import { createShareLink, openShareLink, type ShareSource } from './share-link';
+import { createShareLink, openShareLink, shareStructureAfterPdb, type ShareSource } from './share-link';
 import { VirusOnTheRockControls } from './ui/controls';
 
 function isAudioFile(file: File) {
@@ -1044,7 +1044,7 @@ export class VirusOnTheRockApp {
         if (!pdbId) return false;
         let added = false;
         await this.whileLoading(pdbId.toUpperCase(), async () => { added = await this.loadPdbNow(pdbId, replaceCurrent); });
-        if (added) this.shareSource = { ...this.shareSource, structure: { pdb: pdbId } };
+        if (added) this.shareSource = { ...this.shareSource, structure: shareStructureAfterPdb(this.shareSource.structure, pdbId, replaceCurrent) };
         return added;
     }
 
@@ -1396,7 +1396,7 @@ export class VirusOnTheRockApp {
     async removeStructures(refs: string[]) {
         await this.viewer.plugin.managers.structure.hierarchy.remove(refs, false);
         // the last model gone: its name goes with it
-        if (this.getAllStructures().length === 0) this.nameFlight.clear();
+        if (this.getAllStructures().length === 0) { this.nameFlight.clear(); this.shareSource = { ...this.shareSource, structure: undefined }; }
         await this.pruneDataWithoutStructures();
         await this.syncSelectedStructure();
         await this.resetCamera();
@@ -1411,7 +1411,7 @@ export class VirusOnTheRockApp {
         return this.whileLoading('Clearing', () => clearScene({
             stopRandomPerSong: () => this.setRandomPerSong(false),
             cancelSync: () => { this.syncToken += 1; },
-            clearName: () => this.nameFlight.clear(),
+            clearName: () => { this.nameFlight.clear(); this.shareSource = { ...this.shareSource, structure: undefined }; },
             deleteAllData: () => deleteAllData(this.viewer.plugin.state.data),
             restoreMode: () => this.restoreModeAfterMesoscale(),
             sync: () => this.syncSelectedStructure(),
