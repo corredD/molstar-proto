@@ -42,6 +42,8 @@ export type ShapeLayout = {
     reach: number,
     /** layouts tried (the shape grows by ShapeGrow at each) */
     tries: number,
+    /** the most cells a grid or a hash of the layout held (it is bounded by the grid's cap, whatever the parts' sizes) */
+    cells: number,
 };
 
 /** a raster value above this is in the shape */
@@ -198,7 +200,7 @@ export function layoutShape(densityIn: ShapeDensity, kinds: ReadonlyArray<ShapeK
         slotArea += kinds[i].count * Math.PI * slots[i] * slots[i];
     }
     const positions = kinds.map(k => new Float32Array(3 * Math.max(0, k.count)));
-    const result: ShapeLayout = { positions, slots, width: 0, height: 0, pixel: 0, box: mask.box, reach: 0, tries: 0 };
+    const result: ShapeLayout = { positions, slots, width: 0, height: 0, pixel: 0, box: mask.box, reach: 0, tries: 0, cells: 0 };
     if (slotArea === 0) return result;
 
     const [, , bw, bh] = mask.box;
@@ -227,7 +229,9 @@ function placeAll(density: ShapeDensity, kinds: ReadonlyArray<ShapeKind>, slots:
     for (const k of order) if (kinds[k].count > 0) sMin = Math.min(sMin, slots[k]);
     const h = Math.max(sMin / 2, Math.sqrt(W * H / MaxCells));
     const gw = Math.max(1, Math.ceil(W / h)), gh = Math.max(1, Math.ceil(H / h)), cells = gw * gh;
+    if (cells > 2 * MaxCells) throw new Error(`shape layout: a grid of ${cells} cells is past the cap`);
     const half = h * Math.SQRT1_2;
+    out.cells = Math.max(out.cells, cells);
     const lift = relief * 0.2 * Math.max(W, H);
 
     // the cells in the shape, densest first (a counting sort of the density, mixed by a hash): O(cells)
@@ -265,8 +269,12 @@ function placeAll(density: ShapeDensity, kinds: ReadonlyArray<ShapeKind>, slots:
         if (total > 0) {
             if (anyTaken) distanceTransform(taken, gw, gh, dist); else dist.fill(Inf);
             const fit = (s + half) / h, fit2 = fit * fit;
-            // the copies of the class apart: a hash of cells 2s wide
-            const hc = 2 * s, hw = Math.ceil(W / hc) + 2, hh = Math.ceil(H / hc) + 2;
+            // the copies of the class apart: a hash of cells 2s wide, never finer than the grid (copies sit on distinct grid
+            // cells, so two copies within 2s are still in neighbouring buckets): a class far smaller than the grid step costs no
+            // more than the grid (review M2: a 2s hash of a tiny part beside large ones took gigabytes)
+            const hc = Math.max(2 * s, h), hw = Math.ceil(W / hc) + 2, hh = Math.ceil(H / hc) + 2;
+            if (hw * hh > 4 * MaxCells) throw new Error(`shape layout: a hash of ${hw * hh} cells is past the cap`);
+            out.cells = Math.max(out.cells, hw * hh);
             const head = new Int32Array(hw * hh).fill(-1), next = new Int32Array(total), placed = new Int32Array(total);
             let n = 0;
             for (let i = 0; i < sorted.length && n < total; i++) {

@@ -187,6 +187,25 @@ describe('shape targets: placement', () => {
     });
 });
 
+describe('shape targets: tiny parts beside large ones (review M2, N2)', () => {
+    it('a class far smaller than the grid step costs no more than the grid: no hash sized by its own slot', () => {
+        const layout = layoutShape(rasterizeProcedural('heart', 96), [{ count: 2000, radius: 60 }, { count: 5, radius: 1 }], 1);
+        expect(layout.positions[1].every(Number.isFinite)).toBe(true);
+        expect(layout.cells).toBeLessThanOrEqual(1.1 * (1 << 20));
+    });
+
+    it('the grid and the hash stay within the cap for a 0.01 Å part beside large ones, and for 20k parts', () => {
+        const d = rasterizeProcedural('heart', 64);
+        expect(layoutShape(d, [{ count: 500, radius: 60 }, { count: 5, radius: 0.01 }], 1).cells).toBeLessThanOrEqual(1.1 * (1 << 20));
+        expect(layoutShape(d, [{ count: 10000, radius: 20 }, { count: 10000, radius: 8 }], 1).cells).toBeLessThanOrEqual(1.1 * (1 << 20));
+    });
+
+    it('a part of radius 0 (a single-point unit) is placed, not a RangeError', () => {
+        const layout = layoutShape(rasterizeProcedural('star', 64), [{ count: 60, radius: 30 }, { count: 3, radius: 0 }], 1);
+        expect(layout.positions[1].every(Number.isFinite)).toBe(true);
+    });
+});
+
 describe('shape targets: which copy goes where', () => {
     it('is a bijection, and its paths are shorter than a random matching\'s', () => {
         const next = rng(11);
