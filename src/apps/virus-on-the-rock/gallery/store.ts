@@ -8,7 +8,7 @@
  * is checked: another page of this origin, or an older build, may have written anything under the key.
  */
 
-import type { AudioReactivePresetName } from '../../../mol-plugin-state/helpers/audio-reactive-presets';
+import { AudioReactivePresetDefinitions, type AudioReactivePresetName } from '../../../mol-plugin-state/helpers/audio-reactive-presets';
 
 export const SavedPresetsKey = 'votr-gallery-presets';
 /** the list is capped: the oldest go first */
@@ -31,7 +31,7 @@ export type SavedPreset = {
 function isSaved(x: unknown): x is SavedPreset {
     if (!x || typeof x !== 'object') return false;
     const s = x as Record<string, unknown>;
-    return typeof s.id === 'string' && typeof s.name === 'string' && typeof s.preset === 'string'
+    return typeof s.id === 'string' && typeof s.name === 'string' && AudioReactivePresetDefinitions.some(d => d.name === s.preset)
         && typeof s.fragment === 'string' && s.fragment.startsWith('#p=') && s.fragment.length <= MaxFragmentLength;
 }
 
@@ -40,7 +40,8 @@ export function listSaved(storage: GalleryStorage | undefined): SavedPreset[] {
         const text = storage?.getItem(SavedPresetsKey);
         if (!text) return [];
         const data: unknown = JSON.parse(text);
-        return Array.isArray(data) ? data.filter(isSaved) : [];
+        // capped on read too: another page of this origin, or an older build, may have written any number
+        return Array.isArray(data) ? data.filter(isSaved).slice(-MaxSavedPresets) : [];
     } catch {
         return [];
     }

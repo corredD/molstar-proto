@@ -4,12 +4,13 @@
  * @author Ludovic Autin <autin@scripps.edu>
  */
 
+import * as esbuild from 'esbuild';
 import * as fs from 'fs';
 import * as path from 'path';
 import { AudioReactivePresetDefinitions } from '../../../mol-plugin-state/helpers/audio-reactive-presets';
 import { FeaturedPresetNames } from '../catalog';
 import { galleryCards, firstSentence, GalleryNotRecorded, GalleryStructure } from '../gallery/cards';
-import { listSaved, removeSaved, saveFragment, SavedPresetsKey, type GalleryStorage } from '../gallery/store';
+import { listSaved, MaxSavedPresets, removeSaved, saveFragment, SavedPresetsKey, type GalleryStorage } from '../gallery/store';
 import { decodeShareFragment, resolveShareDocument } from '../share-link';
 
 const GalleryDir = path.join(__dirname, '../gallery');
@@ -27,14 +28,17 @@ function memoryStorage(broken = false): GalleryStorage & { data: Map<string, str
 }
 
 describe('gallery bundle', () => {
-    it('imports nothing that pulls in the plugin (share-link, catalog, state, plugin context, React)', () => {
-        const heavy = /from '(?:\.\.\/(?:share-link|catalog|state|app)|[./]*\/?mol-plugin(?:-ui)?\/[^']*|react[^']*)'/;
-        const files = fs.readdirSync(GalleryDir).filter(f => f.endsWith('.ts'));
-        expect(files).toEqual(expect.arrayContaining(['cards.ts', 'store.ts', 'page.ts', 'index.ts']));
-        for (const f of files) {
-            const bad = fs.readFileSync(path.join(GalleryDir, f), 'utf8').split('\n').filter(l => /^import /.test(l) && heavy.test(l));
-            expect({ file: f, bad }).toEqual({ file: f, bad: [] });
-        }
+    it('bundles to a small script with no plugin in it: the page is built with esbuild and its inputs and size read', async () => {
+        const result = await esbuild.build({
+            entryPoints: [path.join(GalleryDir, 'page.ts')], bundle: true, write: false, metafile: true, minify: true, platform: 'browser',
+            tsconfig: path.join(__dirname, '../../../../tsconfig.json'), logLevel: 'silent',
+        });
+        const inputs = Object.keys(result.metafile.inputs);
+        const heavy = inputs.filter(f => /share-link|catalog\.ts|\/state\.ts|mol-plugin\/|mol-plugin-ui|manager\/audio-reactive-animation|mol-gl\/|mol-canvas3d|mol-repr|node_modules\/react/.test(f));
+        expect(heavy).toEqual([]);
+        // 35 KB when built; the plugin is 10 MB. A budget with room, that a chain of imports cannot slip under
+        expect(result.outputFiles[0].contents.length).toBeLessThan(200 * 1024);
+        expect(fs.readdirSync(GalleryDir)).toEqual(expect.arrayContaining(['cards.ts', 'store.ts', 'page.ts', 'index.ts']));
     });
 });
 
@@ -76,6 +80,12 @@ describe('gallery cards', () => {
         const files = fs.existsSync(path.join(GalleryDir, 'recordings')) ? fs.readdirSync(path.join(GalleryDir, 'recordings')) : [];
         for (const def of AudioReactivePresetDefinitions) {
             const recorded = files.includes(`${def.name}.webm`) && files.includes(`${def.name}.jpg`);
+            if (recorded) {
+                // a loop is real (not empty) and within the brief's ~150 KB; its poster is not empty
+                const webm = fs.statSync(path.join(GalleryDir, 'recordings', `${def.name}.webm`)).size;
+                const jpg = fs.statSync(path.join(GalleryDir, 'recordings', `${def.name}.jpg`)).size;
+                expect({ preset: def.name, ok: webm > 1024 && webm <= 150 * 1024 && jpg > 256 }).toEqual({ preset: def.name, ok: true });
+            }
             expect({ preset: def.name, recorded: recorded || GalleryNotRecorded.includes(def.name) }).toEqual({ preset: def.name, recorded: true });
         }
         // a name in the list that is also recorded, or that is no preset, is a stale entry
@@ -85,9 +95,9 @@ describe('gallery cards', () => {
         }
     });
 
-    it('the registry page says every preset has its recording', () => {
+    it('the registry page names the recordings folder, the script and the list of the unrecorded', () => {
         const page = fs.readFileSync(path.join(__dirname, 'motion-registry.md'), 'utf8');
-        expect(page).toContain('gallery/recordings/');
+        for (const word of ['gallery/recordings/', 'scripts/votr-gallery/record-presets.mjs', 'GalleryNotRecorded']) expect(page).toContain(word);
     });
 });
 
@@ -129,11 +139,26 @@ describe('My presets', () => {
         expect(listSaved(storage).map(s => s.id)).toEqual(['a']);
     });
 
+    it('a list written by someone else is capped on read too', () => {
+        const storage = memoryStorage();
+        storage.setItem(SavedPresetsKey, JSON.stringify(Array.from({ length: 500 }, (_, i) => ({ id: `i${i}`, name: 'n', preset: 'lpump', fragment: `#p=${i}` }))));
+        const list = listSaved(storage);
+        expect(list.length).toBe(MaxSavedPresets);
+        expect(list[list.length - 1].fragment).toBe('#p=499');
+    });
+
+    it('a record whose preset is no preset is ignored (its card would ask for a recording that is not there)', () => {
+        const storage = memoryStorage();
+        storage.setItem(SavedPresetsKey, JSON.stringify([{ id: 'a', name: 'n', preset: '../../x', fragment: '#p=1' }, { id: 'b', name: 'n', preset: 'lpump', fragment: '#p=2' }]));
+        expect(listSaved(storage).map(s => s.id)).toEqual(['b']);
+    });
+
     it('the list is capped, so a loop of saves cannot fill the storage', () => {
         const storage = memoryStorage();
         let list = listSaved(storage);
         for (let i = 0; i < 500; i++) list = saveFragment(storage, { name: `n${i}`, preset: 'lpump', fragment: `#p=${i}` });
-        expect(list.length).toBeLessThanOrEqual(100);
+        expect(list.length).toBe(MaxSavedPresets);
+        expect(list[0].fragment).toBe('#p=400');
         expect(list[list.length - 1].fragment).toBe('#p=499');
     });
 });
