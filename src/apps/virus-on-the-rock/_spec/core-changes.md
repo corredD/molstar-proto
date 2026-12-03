@@ -382,3 +382,5 @@ Each its own commit, no app hunks; see [progress/2026-12-02-shape-loop.md](../pr
   `filename`; its html and css come through `fileLoaderPlugin` as the app's do) and `entry` in `getPaths`; the dev server answers
   byte ranges (`206`) and knows `.webm` and `.jpg`, as a looping video seeks. Only the virus-on-the-rock item uses them: the
   gallery page, and `gallery/recordings/*` in its `copy`.
+- **`scripts/votr-gallery/record-presets.mjs`** (new, outside the app folder): the instrument that records the gallery's loops
+  (`gallery/recordings/`); one headless Chromium per preset, in turn. Spec `preset-gallery.spec.ts` (every preset has a recording).
