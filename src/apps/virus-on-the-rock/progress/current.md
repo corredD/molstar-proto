@@ -8,7 +8,7 @@ queue ([TODO.md](../TODO.md)).
 
 Two lanes at a time (Ludo, 2026-12-02); a lane is cleared once merged.
 
-None.
+- dev-server-safe ([PR #104](https://github.com/corredD/molstar-proto/pull/104), [progress](2026-12-03-dev-server-safe.md)): the dev server serves only the repo (403 outside), 400 on a bad escape, 500 when a file fails to open (no crash), listens on 127.0.0.1 and refuses a non-local Host unless `--host`.
 
 ## Waiting on Ludo
 
@@ -16,7 +16,7 @@ None.
 
 ## Merged 2026-12-03
 
-- #103 preset gallery ([progress](2026-12-03-preset-gallery.md): `gallery.html`, 26 cards with recorded loops, My presets, Presets chip). Open: the loops look alike (stems off, one 4 s clip: re-record with stems, a clip with a drop, loops later in their round); the Presets chip opens in the same tab; a card carries no audio; security, pre-existing: the dev server in `scripts/build.mjs` serves paths outside the repo (`%2f..`) on 0.0.0.0 and a bad `%` escape crashes it.
+- #103 preset gallery ([progress](2026-12-03-preset-gallery.md): `gallery.html`, 26 cards with recorded loops, My presets, Presets chip). Open: the loops look alike (stems off, one 4 s clip: re-record with stems, a clip with a drop, loops later in their round); the Presets chip opens in the same tab; a card carries no audio; the dev-server hole is PR #104.
 - #99 shape loop ([progress](2026-12-02-shape-loop.md): heart, star, smiley, face, words, a picture; open: the closed form over the spring, a long word pulls the camera back, picture not run headless), #100 motion registry ([progress](2026-12-02-motion-registry.md): `_spec/motion-registry.md`; open: Loop/Analysis columns not pinned, two hand-copied target-to-switch maps, `audio-redraw.ts` for a new GPU channel, `sameRouteDrafts` ignores `noStemsSource`), #101 entry card ([progress](2026-12-02-entry-card.md): the (i) last on the top-left row, Ludo 2026-12-03; for Ludo: follows the entry loaded last, no release year, satellite names in CapsidNames; open: S8 adapter in `create`), #102 share link ([progress](2026-12-02-share-link.md): `#p=`; open: shared stream with no fallback, http audio on https, `localOnly` meso in a link, `periodS` unclamped).
 
 ## Merged 2026-12-02
