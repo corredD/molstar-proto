@@ -111,28 +111,32 @@ export const AttractMaxDt = 0.02;
 
 /**
  * shape (Ludo, 2026-12-02): every part flies from home to its target in a shape facing the camera (shape-targets.ts in the
- * app lays the targets out), holds while the routes shake it, and flies home. A smaller stagger than the tower's and a longer
- * hold, so that every rank holds on its target together (`ShapeHoldIn + ShapeStagger <= ShapeHoldOut`): the shape is whole
- * over `shapeHoldWindow()`.
+ * app lays the targets out), holds while the routes shake it, and flies home. A small stagger, so that every rank holds on
+ * its target together (`ShapeHoldIn + ShapeStagger <= ShapeHoldOut`): the shape is whole over `shapeHoldWindow()`.
+ * A part leaves at ShapeLeave and is home at ShapeHome, so it is away and on its target as long as a tower part
+ * (Ludo, 2026-12-03: Shape stayed longer than the other motions): away 1 / (1 + LoopStagger) of the round, held
+ * (LoopHoldOut - LoopHoldIn) / (1 + LoopStagger), each leg LoopHoldIn / (1 + LoopStagger).
  */
-export const ShapeStagger = 0.15;
-export const ShapeHoldIn = 0.25;
-export const ShapeHoldOut = 0.8;
-
-function smooth01(a: number, b: number, x: number) {
-    const t = Math.min(1, Math.max(0, (x - a) / (b - a)));
-    return t * t * (3 - 2 * t);
-}
+export const ShapeStagger = 0.05;
+export const ShapeLeave = 0.15;
+export const ShapeHoldIn = 0.395;
+export const ShapeHoldOut = 0.605;
+export const ShapeHome = 0.85;
 
 /** the share of the way to its target of a part of rank `rank` (0-1) at `phase`: 0 at home (phase 0 and 1), 1 on the target; the shader's, mirrored */
 export function shapeShare(phase: number, rank: number) {
     const u = Math.min(1, Math.max(0, phase * (1 + ShapeStagger) - rank * ShapeStagger));
-    return smooth01(0, ShapeHoldIn, u) * (1 - smooth01(ShapeHoldOut, 1, u));
+    return smooth01(ShapeLeave, ShapeHoldIn, u) * (1 - smooth01(ShapeHoldOut, ShapeHome, u));
 }
 
 /** the phases over which every part, whatever its rank, is on its target */
 export function shapeHoldWindow(): [number, number] {
     return [(ShapeHoldIn + ShapeStagger) / (1 + ShapeStagger), ShapeHoldOut / (1 + ShapeStagger)];
+}
+
+function smooth01(a: number, b: number, x: number) {
+    const t = Math.min(1, Math.max(0, (x - a) / (b - a)));
+    return t * t * (3 - 2 * t);
 }
 
 /** the tower stands this many R right of the centre */

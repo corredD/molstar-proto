@@ -375,6 +375,9 @@ Each its own commit, no app hunks; see [progress/2026-12-02-shape-loop.md](../pr
   `shapeTargets` (written by the app as `orderBasis` is), one `update` per render.
 - **`mol-plugin-state/helpers/audio-reactive-presets.ts`**: Parts shape; Parts cycle's description.
 - Tests adjusted: `audio-attract.spec.ts` (Attract is still the fourth of Cycle), `audio-motion-loop.spec.ts` (Cycle runs five).
+- **2026-12-03, `motion-loop.ts` and `common-animation.glsl.ts`** (Ludo: Shape stayed longer than the other motions): `ShapeStagger` 0.05,
+  new `ShapeLeave` 0.15 and `ShapeHome` 0.85, `ShapeHoldIn` 0.395, `ShapeHoldOut` 0.605: a Shape part is away 2/3 of the round and on its
+  target 1/5, as a tower part; the shape is whole over phases 0.42-0.58. The shader's `smoothstep` bounds follow.
 
 ## Gallery lane (2026-12-03)
 
@@ -384,6 +387,17 @@ Each its own commit, no app hunks; see [progress/2026-12-02-shape-loop.md](../pr
   gallery page, and `gallery/recordings/*` in its `copy`.
 - **`scripts/votr-gallery/record-presets.mjs`** (new, outside the app folder): the instrument that records the gallery's loops
   (`gallery/recordings/`); one headless Chromium per preset, in turn. Spec `preset-gallery.spec.ts` (every preset has a recording).
+
+## dev-server-safe (2026-12-03)
+
+- **`scripts/build.mjs`** and new **`scripts/dev-server-path.mjs`** (outside the app folder; the dev server is this fork's,
+  added in the VotR baseline `2bde070fde`): the request-to-file rule moved to its own module. A decoded path that resolves
+  outside the repo is a 403 (`/..%2f..%2fetc%2fhosts` served `/etc/hosts`: the URL parser folds `..` but keeps `%2f`
+  encoded); a malformed `%` escape or a NUL is a 400 (the throw left the request handler); the server listens on
+  `127.0.0.1` unless `--host` (it listened on `0.0.0.0`, so any machine on the network could ask for those files).
+  Without `--host` a request whose Host is not localhost / 127.0.0.1 / [::1] is a 403 (DNS rebinding); a file that fails
+  to open is a 500 and the server keeps going (it was an unhandled stream error). Tests: `node --test
+  scripts/dev-server-path.test.mjs` (12). *votr only* (upstream's `build.mjs` has no server).
 
 ## Rec lane (2026-12-03)
 

@@ -212,7 +212,8 @@ export function createInitialState(params: AudioReactiveAnimationManagerValues, 
         activePreset: DefaultPresetName,
         loadedEntries: [],
         audioLoaded: false,
-        randomPerSong: false,
+        // on at startup (Ludo, 2026-12-03)
+        randomPerSong: true,
         ...axisState,
         // Override axis-mode defaults: axis mode on, assembly source, beat cycle on,
         // local X/Y/Z deselected (cycle picks up assembly axes once available).

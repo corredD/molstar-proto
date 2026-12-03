@@ -5,7 +5,7 @@
  * @author Ludovic Autin <autin@scripps.edu>
  */
 
-import { AttractBlendStart, LoopBounceEnd, LoopBounceHeight, LoopFallEnd, LoopFloor, LoopHoldIn, LoopHoldOut, LoopRest, LoopRestEnd, LoopStagger, LoopVortexCore, LoopVortexExpand, LoopVortexLift, LoopVortexTurns, ShapeHoldIn, ShapeHoldOut, ShapeStagger } from '../../../mol-geo/geometry/motion-loop';
+import { AttractBlendStart, LoopBounceEnd, LoopBounceHeight, LoopFallEnd, LoopFloor, LoopHoldIn, LoopHoldOut, LoopRest, LoopRestEnd, LoopStagger, LoopVortexCore, LoopVortexExpand, LoopVortexLift, LoopVortexTurns, ShapeHoldIn, ShapeHoldOut, ShapeHome, ShapeLeave, ShapeStagger } from '../../../mol-geo/geometry/motion-loop';
 
 /** a GLSL ES float literal: a whole number needs its point */
 const f = (v: number) => Number.isInteger(v) ? v.toFixed(1) : String(v);
@@ -433,6 +433,8 @@ vec2 audioScopedLight(float instanceIndex, float groupId) {
 #define ShapeStagger ${f(ShapeStagger)}
 #define ShapeHoldIn ${f(ShapeHoldIn)}
 #define ShapeHoldOut ${f(ShapeHoldOut)}
+#define ShapeLeave ${f(ShapeLeave)}
+#define ShapeHome ${f(ShapeHome)}
 
 // the part's rank (0-1): its shelf's first copy, then the copy; it staggers the loop
 float loopRank(float instanceIndex) {
@@ -474,7 +476,7 @@ mat4 applyLoop(mat4 transform, mat4 home, float instanceIndex) {
         // (motion-loop.ts shapeShare is the mirror). Only the translation: the part keeps its size and its rotation, never mirrored
         if (uShapeBase < 0.0) return transform;
         float v = clamp(uLoopPhase * (1.0 + ShapeStagger) - loopRank(instanceIndex) * ShapeStagger, 0.0, 1.0);
-        float e = smoothstep(0.0, ShapeHoldIn, v) * (1.0 - smoothstep(ShapeHoldOut, 1.0, v)) * uOrderDrive;
+        float e = smoothstep(ShapeLeave, ShapeHoldIn, v) * (1.0 - smoothstep(ShapeHoldOut, ShapeHome, v)) * uOrderDrive;
         if (e <= 0.0) return transform;
         vec3 from = home[3].xyz + mat3(home) * uOrderPivot.xyz;
         vec3 target = readFromTexture(tShapeTarget, uShapeBase + instanceIndex, uShapeDim).xyz;

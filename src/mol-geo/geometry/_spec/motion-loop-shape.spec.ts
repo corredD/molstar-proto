@@ -6,7 +6,7 @@
 
 import {
     MotionLoopClock, MotionLoopCycle, motionLoopKindId, MotionLoopKindOptions, MotionLoopSettings, nextLoopKind, shapeHoldWindow, ShapeHoldIn, ShapeHoldOut,
-    shapeLoopWanted, shapeShare, ShapeStagger
+    shapeLoopWanted, shapeShare, ShapeStagger, ShapeLeave, ShapeHome, LoopHoldIn, LoopHoldOut, LoopStagger
 } from '../motion-loop';
 import { common_animation } from '../../../mol-gl/shader/chunks/common-animation.glsl';
 import { ShapeTargetTexture } from '../../../mol-gl/shape-target-texture';
@@ -48,10 +48,26 @@ describe('the Shape loop: the round', () => {
     it('there is a window of phases where every rank is on its target together (the shape is whole)', () => {
         expect(ShapeHoldIn + ShapeStagger).toBeLessThanOrEqual(ShapeHoldOut);
         const [a, b] = shapeHoldWindow();
-        expect(b - a).toBeGreaterThan(0.25);
+        expect(b - a).toBeCloseTo(0.152, 2);
         for (let p = a; p <= b; p += 0.01) for (const rank of [0, 0.2, 0.5, 0.8, 1]) expect(shapeShare(p, rank)).toBe(1);
         // and outside it some rank is on its way
         expect(Math.min(shapeShare(a - 0.03, 1), shapeShare(a - 0.03, 0))).toBeLessThan(1);
+    });
+
+    it('a part is away and on its target as long as a tower part: Shape does not stay longer than the other motions (Ludo, 2026-12-03)', () => {
+        // the tower's part: away 1 / (1 + LoopStagger) of the round, on its place (LoopHoldOut - LoopHoldIn) / (1 + LoopStagger)
+        const towerAway = 1 / (1 + LoopStagger), towerHeld = (LoopHoldOut - LoopHoldIn) / (1 + LoopStagger);
+        const n = 20000;
+        for (const rank of [0, 0.5, 1]) {
+            let away = 0, held = 0;
+            for (let i = 0; i < n; i++) {
+                const s = shapeShare((i + 0.5) / n, rank);
+                if (s > 0) away++;
+                if (s >= 1) held++;
+            }
+            expect(Math.abs(away / n - towerAway)).toBeLessThan(0.01);
+            expect(Math.abs(held / n - towerHeld)).toBeLessThan(0.01);
+        }
     });
 
     it('is continuous in the phase and never leaves 0-1', () => {
@@ -75,7 +91,9 @@ describe('the Shape loop: the shader', () => {
         expect(shape).toBeLessThan(common_animation.indexOf('uLoopKind > 3.5'));
         expect(common_animation).toContain('tShapeTarget');
         expect(common_animation).toContain('uShapeBase');
-        for (const v of [ShapeStagger, ShapeHoldIn, ShapeHoldOut]) expect(common_animation).toMatch(new RegExp(`#define Shape\\w+ ${String(v).replace('.', '\\.')}`));
+        // the ease itself, as shapeShare's
+        expect(common_animation).toContain('smoothstep(ShapeLeave, ShapeHoldIn, v) * (1.0 - smoothstep(ShapeHoldOut, ShapeHome, v))');
+        for (const v of [ShapeStagger, ShapeHoldIn, ShapeHoldOut, ShapeLeave, ShapeHome]) expect(common_animation).toMatch(new RegExp(`#define Shape\\w+ ${String(v).replace('.', '\\.')}`));
     });
 
     it('adds only to the translation: the shape branch never writes the rotation columns (no scale, no mirror)', () => {

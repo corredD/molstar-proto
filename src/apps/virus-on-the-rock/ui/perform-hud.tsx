@@ -51,10 +51,10 @@ const selectPerform = (s: VirusOnTheRockState) => ({
 
 const EntryCardKey = 'votr.entryCard.shown';
 
-/** the card is shown by default; the viewer's choice is kept in this browser */
+/** the card is shown on every visit (Ludo, 2026-12-03); the viewer's choice lasts while the tab is open */
 function readEntryCardShown() {
     try {
-        return localStorage.getItem(EntryCardKey) !== '0';
+        return sessionStorage.getItem(EntryCardKey) !== '0';
     } catch {
         return true;
     }
@@ -62,7 +62,7 @@ function readEntryCardShown() {
 
 function writeEntryCardShown(shown: boolean) {
     try {
-        localStorage.setItem(EntryCardKey, shown ? '1' : '0');
+        sessionStorage.setItem(EntryCardKey, shown ? '1' : '0');
     } catch {
         // private window or blocked storage: the choice lasts until the page closes
     }

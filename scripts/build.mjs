@@ -12,6 +12,7 @@ import { sassPlugin } from 'esbuild-sass-plugin';
 import * as os from 'os';
 import * as http from 'http';
 import * as https from 'https';
+import { hostAllowed, listenHost, resolveRequestPath } from './dev-server-path.mjs';
 
 const GalleryRecordings = './src/apps/virus-on-the-rock/gallery/recordings';
 
@@ -387,7 +388,7 @@ argParser.add_argument('--port', '-p', {
 });
 
 argParser.add_argument('--host', {
-    help: 'Show all available host addresses.',
+    help: 'Serve on the network too (all interfaces) and show the addresses; without it the dev server answers on this machine only.',
     required: false,
     action: 'store_true',
 });
@@ -458,11 +459,18 @@ async function main() {
     const sslEnabled = fs.existsSync(certfile) && fs.existsSync(keyfile);
     const protocol = sslEnabled ? 'https' : 'http';
     const requestHandler = (req, res) => {
-        const url = new URL(req.url || '/', `${protocol}://localhost:${args.port}`);
-        let requestPath = decodeURIComponent(url.pathname);
-        if (requestPath === '/') requestPath = '/build/virus-on-the-rock/';
-
-        let filePath = path.resolve('.', `.${requestPath}`);
+        if (!hostAllowed(req.headers.host, !!args.host)) {
+            res.writeHead(403, { 'Content-Type': 'text/plain; charset=utf-8' });
+            res.end('Forbidden: this dev server answers localhost only (start it with --host to serve the network)');
+            return;
+        }
+        const resolved = resolveRequestPath('.', req.url);
+        if (resolved.status) {
+            res.writeHead(resolved.status, { 'Content-Type': 'text/plain; charset=utf-8' });
+            res.end(resolved.status === 403 ? 'Forbidden' : 'Bad request');
+            return;
+        }
+        let filePath = resolved.file;
         if (fs.existsSync(filePath) && fs.statSync(filePath).isDirectory()) {
             filePath = path.join(filePath, 'index.html');
         }
@@ -472,6 +480,17 @@ async function main() {
             res.end('Not found');
             return;
         }
+
+        // an unreadable file, or one esbuild replaced since the stat, was an unhandled 'error' that ended the server (review S2)
+        // the headers go out once the file is open, so an open that fails is an honest 500 and the server keeps going
+        const send = (status, headers, options) => {
+            const stream = fs.createReadStream(filePath, options);
+            stream.on('open', () => { res.writeHead(status, headers); stream.pipe(res); });
+            stream.on('error', () => {
+                if (!res.headersSent) res.writeHead(500, { 'Content-Type': 'text/plain; charset=utf-8' });
+                res.end();
+            });
+        };
 
         const ext = path.extname(filePath).toLowerCase();
         const contentType = ext === '.html' ? 'text/html; charset=utf-8'
@@ -498,20 +517,18 @@ async function main() {
                 res.end();
                 return;
             }
-            res.writeHead(206, {
+            send(206, {
                 'Content-Type': contentType, 'Cache-Control': 'no-store', 'Accept-Ranges': 'bytes',
                 'Content-Range': `bytes ${start}-${end}/${size}`, 'Content-Length': end - start + 1,
-            });
-            fs.createReadStream(filePath, { start, end }).pipe(res);
+            }, { start, end });
             return;
         }
 
-        res.writeHead(200, {
+        send(200, {
             'Content-Type': contentType,
             'Cache-Control': 'no-store',
             'Accept-Ranges': 'bytes',
         });
-        fs.createReadStream(filePath).pipe(res);
     };
     const server = sslEnabled
         ? https.createServer({
@@ -521,7 +538,7 @@ async function main() {
         : http.createServer(requestHandler);
     await new Promise((resolve, reject) => {
         server.once('error', reject);
-        server.listen(args.port, '0.0.0.0', () => resolve());
+        server.listen(args.port, listenHost(args.host), () => resolve());
     });
 
     console.log('');

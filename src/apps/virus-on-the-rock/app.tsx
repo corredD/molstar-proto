@@ -6,7 +6,7 @@
  */
 
 import { createRoot, Root } from 'react-dom/client';
-import { BehaviorSubject, Subscription } from 'rxjs';
+import { BehaviorSubject, first, Subscription } from 'rxjs';
 import { AssemblySymmetryData, AssemblySymmetryDataProvider, AssemblySymmetryProvider } from '../../extensions/assembly-symmetry/prop';
 import { getAssemblySymmetryConfig, tryCreateAssemblySymmetry } from '../../extensions/assembly-symmetry/behavior';
 import { Sphere3D } from '../../mol-math/geometry/primitives/sphere3d';
@@ -353,8 +353,48 @@ export class VirusOnTheRockApp {
         // loaded or played while the structure loads finds that sync
         this.viewer.plugin.managers.audioReactive.setParams(DefaultAudioSync);
         this.applyBootRouting();
-        if (await this.openShared()) return;
-        // the model first: play() can stay pending when autoplay is blocked, and the structure must not wait on it
+        // the loop stands still, every part home, until the music is heard (Ludo, 2026-12-03)
+        this.holdLoopUntilHeard();
+        if (await this.openShared()) {
+            // a shared link opens its own model: Random would replace it at the next song
+            this.patchState({ randomPerSong: false });
+            return;
+        }
+        // the effect scales and beat threshold are the user's knobs, kept across presets: set once here. The preset
+        // (Virus pump, with its own routes, Ludo 2026-12-03) before the model: applied after it, it replaced a preset
+        // picked while a mesoscale model was loading.
+        this.viewer.plugin.managers.audioReactive.setParams(DefaultEffectKnobs);
+        await this.applyAudioPreset(DefaultPresetName);
+        // the model first: play() can stay pending when autoplay is blocked, and the structure must not wait on it.
+        // A random model, as the Random button picks it (Ludo, 2026-12-03); Machinery of Life if that fails, then 2TBV
+        try {
+            await this.loadRandomModel();
+            if (this.getAllStructures().length === 0) throw new Error('no model loaded');
+        } catch (error) {
+            this.viewer.plugin.log.error(`Failed to load a random model: ${error}`);
+            // an error after a model was shown keeps that model
+            if (this.getAllStructures().length === 0) await this.loadFallbackModel();
+        }
+        await this.syncSelectedStructure();
+        try {
+            await this.loadDefaultAudio();
+        } catch (error) {
+            this.viewer.plugin.log.error(`Failed to load default audio ${DefaultAudioLabel}: ${error}`);
+        }
+        // Random is on at startup (Ludo, 2026-12-03): the stream's titles tell the next song
+        if (this.state.value.randomPerSong) await this.startTitleReader();
+    }
+
+    /** holds the motion loop at phase 0 (every part home) until the music is first heard */
+    private holdLoopUntilHeard() {
+        const audio = this.viewer.plugin.managers.audioReactive;
+        audio.loopClock.hold = 0;
+        const sub = audio.state.status.pipe(first(status => status.heardPlaying)).subscribe(() => { audio.loopClock.hold = null; });
+        this.subscriptions.add(sub);
+    }
+
+    /** Machinery of Life, or 2TBV if that download fails */
+    private async loadFallbackModel() {
         const machinery = MesoscaleExamples.find(example => example.id === DefaultMesoscaleId);
         try {
             if (!machinery) throw new Error('missing machineryoflife');
@@ -366,18 +406,6 @@ export class VirusOnTheRockApp {
             } catch (fallback) {
                 this.viewer.plugin.log.error(`Failed to load default structure ${DefaultPdbId.toUpperCase()}: ${fallback}`);
             }
-        }
-        // the effect scales and beat threshold are the user's knobs, kept across presets: set once here.
-        // Burst's motions stay (the symmetry axes need instance tumble); its routes are put back to pump2 just after.
-        // Audio last: a play() that never settles must not block the model or these routes.
-        this.viewer.plugin.managers.audioReactive.setParams(DefaultEffectKnobs);
-        await this.applyAudioPreset(DefaultPresetName);
-        this.applyBootRouting();
-        await this.syncSelectedStructure();
-        try {
-            await this.loadDefaultAudio();
-        } catch (error) {
-            this.viewer.plugin.log.error(`Failed to load default audio ${DefaultAudioLabel}: ${error}`);
         }
     }
 
