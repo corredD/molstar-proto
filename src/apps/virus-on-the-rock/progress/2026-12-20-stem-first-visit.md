@@ -215,3 +215,10 @@ download is kept and processed once the runner exists. The wait is max(25 s, dow
   audio heard before it gets no stems; features.md and core-changes.md say so).
 - nits: message wording on error fixed; stale features.md probe status fixed; dispose in the wait tested; the button flash is cosmetic.
 - Not verified live: that a context suspended for a long pause keeps the tap's time continuous (no 0.25 s gap reset).
+
+**Skeptic** (on the fixes): 0 must-fix; the backlog survives the paused context, the run starts at `ready`, `delay` cannot wipe it, no
+double pause or stuck pause: refuted/held. One should-fix confirmed and LEFT OPEN for Ludo: a load retry (or a seek) while the guard
+holds restarts the worker's window, the suspended context sends it no audio, so no run starts and the guard resumes only after
+its 15 s warm timer, with no stems for the buffered line (the pause bought nothing, rare: a failure after ~23 s). A fix needs a
+core status flag for "the fill was lost" so the guard resumes at once. Nits left: warm timer not cleared if the model changes while held;
+late timer stale after a seek or buffering; a model reaching `warming` within ~3 s of the music is heard does not pause (by design).

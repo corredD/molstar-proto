@@ -8,7 +8,7 @@
  * it is given before the model arrives), so a first visit waits max(25 s, download), not their sum. The guard keeps that
  * promise on a slow connection: if the model still loads when the buffer is nearly drained and the music has not been
  * heard yet, it pauses the song (a pause freezes the delay line, the buffered audio is kept) and resumes it once the model
- * separates (its first run lands on the audio kept while paused), failed, or at the cap. Only `loading` counts as waiting: the separator turns `running` only once audio plays.
+ * separates (its first run lands on the audio kept while paused), failed, or at the cap. Only `loading` counts as still coming before the pause; after it the guard waits for `running`, which the worker reaches on the kept backlog even while paused.
  */
 
 import { type Observable, Subscription } from 'rxjs';
