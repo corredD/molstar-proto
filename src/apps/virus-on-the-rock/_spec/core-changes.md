@@ -426,3 +426,13 @@ Each its own commit, no app hunks; see [progress/2026-12-02-shape-loop.md](../pr
 - Tests: `stem-model-cache.spec.ts` (each model's size against its description), `stem-worker-core.spec.ts` (the
   download's progress, 5), `stem-separator.spec.ts` (progress in the status and its reset; emitted on change only).
   *votr only*.
+
+## stem-first-visit: the load retries (2026-12-20)
+
+- **`mol-plugin-state/manager/audio-stems/stem-separator.ts`** (own commit, no app hunks): a load that fails before any runner
+  was made (the worker's `error` status, or the worker's own error) is tried again by itself, twice, after about 2 s then 5 s
+  (`StemRetryDelaysMs`, option `retryDelaysMs`). Meanwhile the status stays `loading` and its message says "retrying (1 of 2)";
+  after the second retry (or for a failure after a runner was made: a run's) it is `error` as before, and `retry()` (the
+  Retry badge) starts with a fresh count. One timer, cleared by any new request (Off, another model or provider, dispose),
+  so a retry never runs twice or over a changed request. Why: on a first visit one "TypeError: Failed to fetch" cost the
+  stems for the whole visit; a manual Retry always worked. Tests: `stem-separator.spec.ts` (retry, 9 cases). *votr only*.
