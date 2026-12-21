@@ -203,3 +203,15 @@ download is kept and processed once the runner exists. The wait is max(25 s, dow
 
 **Size**: the rework adds about 70 production lines in `startup-guard.ts` net (it replaces `startup-hold.ts`'s 86), +45 in
 `stem-separator.ts`, about 30 in `app.tsx`.
+
+**Review gate (new commits, reviewer then skeptic)**: reviewer 1 must-fix, 3 should-fix, 4 nits. Fixed, tests first:
+- must-fix: the guard resumed at `warming`, but the worker started no run until more audio came and a paused song sends none,
+  so the stems lagged the music by the first run plus a catch-up (about 5 s at 1.7x real time; the reviewer said 15-30 s).
+  Now the worker starts a run at `ready` (core), and the guard resumes on `running` (15 s after `warming` at the latest, else
+  at the cap), `error`/`off` at once with its own wording.
+- should-fix: a hidden tab or a stalled frame sends no status, so the guard never fired: a timer set when the buffer starts to
+  fill pauses it for the lead; one failure could use both retries (a worker that posts `error` then dies): the failed worker
+  is let go when the retry is scheduled. Left as documented: a retry restarts the fill (the new worker's window is empty; the
+  audio heard before it gets no stems; features.md and core-changes.md say so).
+- nits: message wording on error fixed; stale features.md probe status fixed; dispose in the wait tested; the button flash is cosmetic.
+- Not verified live: that a context suspended for a long pause keeps the tap's time continuous (no 0.25 s gap reset).
