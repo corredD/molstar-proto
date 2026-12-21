@@ -8,7 +8,9 @@ queue ([TODO.md](../TODO.md)).
 
 Two lanes at a time (Ludo, 2026-12-02); a lane is cleared once merged.
 
-None. Next in the queue: a fast offline export (a song stretch rendered off-screen at a fixed fps with WebCodecs, audio analysis offline; Ludo chose live Rec first, 2026-12-03).
+- stem-first-visit ([progress](2026-12-20-stem-first-visit.md)): a first visit says it is downloading HTDemucs (126 MB) and counts the MB; the show waits for the model before the song starts; `unload` becomes `pagehide`. Building.
+
+Next in the queue: a fast offline export (a song stretch rendered off-screen at a fixed fps with WebCodecs, audio analysis offline; Ludo chose live Rec first, 2026-12-03).
 
 ## Waiting on Ludo
 
