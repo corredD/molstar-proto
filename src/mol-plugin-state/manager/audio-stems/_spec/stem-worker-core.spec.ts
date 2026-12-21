@@ -793,3 +793,31 @@ describe('stem worker core: the stream buffer', () => {
         expect(m.lostMs ?? 0).toBe(0);
     });
 });
+
+describe('the backlog gathered while the model downloaded (Ludo, 2026-12-20)', () => {
+    it('a run starts as soon as the runner is made, without more audio (a paused song sends none)', async () => {
+        const posted: StemWorkerResponse[] = [];
+        const f = fakeRunner();
+        let release!: () => void;
+        const gate = new Promise<void>(r => { release = r; });
+        const core = new StemWorkerCore({
+            post: m => posted.push(m),
+            prepare: (_, ep) => ep,
+            createRunner: async () => { await gate; return f.runner; },
+            now: () => 0,
+        });
+        core.handle({ type: 'load', model: 'htdemucs', baseUrls: ['local/'], executionProvider: 'wasm', wasmPath: '' });
+        core.handle({ type: 'delay', seconds: 25 });
+        let time = 0;
+        const block = 4096;
+        for (let i = 0; i < StemModels.htdemucs.chunkSamples * 2; i += block) {
+            core.handle({ type: 'audio', left: new Float32Array(block), right: new Float32Array(block), sampleRate: 44100, time });
+            time += block / 44100;
+        }
+        expect(f.runs.length).toBe(0);
+        release();
+        await new Promise(r => setTimeout(r, 10));
+        expect(posted.some(m => m.type === 'status' && m.state === 'ready')).toBe(true);
+        expect(f.runs.length).toBe(1);
+    });
+});

@@ -351,6 +351,25 @@ describe('stem separator', () => {
                 expect(loads()).toEqual([1, 1]);
             });
 
+            it('one failure counts once: the worker that posted the error and then died (onerror) does not use up the second retry', async () => {
+                const { sep } = await started();
+                fail(sep);
+                workers[0].onerror({ message: 'x' });
+                expect(sep.currentStatus.message).toMatch(/1 of 2/);
+                await wait(40);
+                expect(workers.length).toBe(2);
+                fail(sep);
+                expect(sep.currentStatus.message).toMatch(/2 of 2/);
+            });
+
+            it('dispose during the wait: nothing loads', async () => {
+                const { sep } = await started();
+                fail(sep);
+                sep.dispose();
+                await wait(40);
+                expect(workers.length).toBe(1);
+            });
+
             it('the Retry button after the retries ran out starts with a fresh count', async () => {
                 const { sep } = await started();
                 fail(sep);

@@ -5,7 +5,7 @@
  */
 
 import { BehaviorSubject } from 'rxjs';
-import { guardStemFill, StartupGuardCapMs, StartupGuardLeadMs, type StartupGuardStatus } from '../startup-guard';
+import { guardStemFill, StartupGuardCapMs, StartupGuardLeadMs, StartupGuardWarmMs, type StartupGuardStatus } from '../startup-guard';
 
 type Over = Partial<Omit<StartupGuardStatus, 'stemStatus'>> & { state?: StartupGuardStatus['stemStatus']['state'] };
 const st = (o: Over = {}): StartupGuardStatus => ({ stemStatus: { state: o.state ?? 'loading' }, playing: o.playing ?? true, heardInMs: o.heardInMs ?? 24000, sourceLabel: o.sourceLabel ?? 'song' });
@@ -38,6 +38,7 @@ describe('the late guard (Ludo, 2026-12-20: the delay line fills during the down
     it('the lead is 1.5 s and the cap the lane\'s 10 minutes', () => {
         expect(StartupGuardLeadMs).toBe(1500);
         expect(StartupGuardCapMs).toBe(10 * 60 * 1000);
+        expect(StartupGuardWarmMs).toBe(15000);
     });
 
     it('does nothing while the buffer has time left: the song plays on, no timer', async () => {
@@ -45,7 +46,25 @@ describe('the late guard (Ludo, 2026-12-20: the delay line fills during the down
         for (const ms of [24000, 12000, 3000, 1500]) status.next(st({ heardInMs: ms }));
         await flush();
         expect(calls).toEqual([]);
-        expect(timers).toEqual([]);
+        // one timer, for a tab that gets no frames: it is set when the buffer starts to fill, for the lead before the music
+        expect(timers.map(t => t.ms)).toEqual([24000 - StartupGuardLeadMs]);
+    });
+
+    it('a frame stall or a hidden tab (no status for a while): the timer pauses it when the model is still loading', async () => {
+        const { status, calls, timers } = setup();
+        status.next(st({ heardInMs: 24000 }));
+        expect(calls).toEqual([]);
+        timers[0].fire();
+        expect(calls).toEqual(['pause', 'held']);
+    });
+
+    it('the timer does nothing once the model is in or the guard ended', async () => {
+        const { status, calls, timers } = setup();
+        status.next(st({ heardInMs: 24000 }));
+        status.next(st({ heardInMs: 20000, state: 'warming' }));
+        expect(timers[0].cancelled).toBe(true);
+        timers[0].fire();
+        expect(calls).toEqual([]);
     });
 
     it('the buffer nearly drained (under 1.5 s) while the model still loads: pauses, says so, holds the cap', async () => {
@@ -55,7 +74,8 @@ describe('the late guard (Ludo, 2026-12-20: the delay line fills during the down
         expect(said).toHaveLength(1);
         expect(said[0]).toMatch(/paused/);
         expect(said[0]).toMatch(/HTDemucs/);
-        expect(timers.map(t => t.ms)).toEqual([StartupGuardCapMs]);
+        expect(timers.map(t => t.ms)).toEqual([24000 - StartupGuardLeadMs, StartupGuardCapMs]);
+        expect(timers[0].cancelled).toBe(true);
     });
 
     it('the model in (warming) before that: ends, never pauses', async () => {
@@ -106,7 +126,8 @@ describe('the late guard (Ludo, 2026-12-20: the delay line fills during the down
             h.status.next(st({ heardInMs: 1400 }));
             h.status.next(st({ heardInMs: 0, playing: false }));
             h.calls.length = 0;
-            return h;
+            h.said.length = 0;
+            return Object.assign(h, { cap: () => h.timers.find(t => t.ms === StartupGuardCapMs)! });
         }
 
         it('stays paused while the model loads', async () => {
@@ -116,27 +137,49 @@ describe('the late guard (Ludo, 2026-12-20: the delay line fills during the down
             expect(calls).toEqual([]);
         });
 
-        it('resumes once the model is in, and says so', async () => {
-            const { status, calls, said, timers, flush, ended } = paused();
+        it('the model made (warming) is not enough: the first run has to land with the audio kept, or the stems still start late', async () => {
+            const { status, calls, flush } = paused();
             status.next(st({ heardInMs: 0, playing: false, state: 'warming' }));
+            await flush();
+            expect(calls).toEqual([]);
+        });
+
+        it('resumes once the model separates (running), and says so', async () => {
+            const { status, calls, said, cap, flush, ended } = paused();
+            status.next(st({ heardInMs: 0, playing: false, state: 'warming' }));
+            status.next(st({ heardInMs: 0, playing: false, state: 'running' }));
             await flush();
             expect(calls).toEqual(['resume', 'released']);
             expect(ended()).toBe('resumed');
-            expect(said).toHaveLength(2);
-            expect(timers[0].cancelled).toBe(true);
+            expect(said).toEqual(['The HTDemucs model is separating: the song resumes with its stems.']);
+            expect(cap().cancelled).toBe(true);
         });
 
-        it('resumes on an error too (the stems come from the bands, the music goes on)', async () => {
-            const { status, calls, flush } = paused();
-            status.next(st({ heardInMs: 0, playing: false, state: 'error' }));
+        it('warming for more than 15 s (no run lands): resumes anyway, saying so', async () => {
+            const { status, calls, said, timers, flush } = paused();
+            status.next(st({ heardInMs: 0, playing: false, state: 'warming' }));
+            const warm = timers.find(t => t.ms === StartupGuardWarmMs)!;
+            expect(warm).toBeDefined();
+            warm.fire();
             await flush();
             expect(calls).toEqual(['resume', 'released']);
+            expect(said[0]).toMatch(/15 s/);
+        });
+
+        it('resumes at once on an error or Off (the stems come from the bands, the music goes on), saying it failed', async () => {
+            for (const state of ['error', 'off'] as const) {
+                const { status, calls, said, flush } = paused();
+                status.next(st({ heardInMs: 0, playing: false, state }));
+                await flush();
+                expect(calls).toEqual(['resume', 'released']);
+                expect(said).toEqual(['The HTDemucs model did not load: the song resumes without it.']);
+            }
         });
 
         it('resumes at the cap, and says how long', async () => {
-            const { timers, said, calls, flush, ended, setLabel } = paused();
+            const { cap, said, calls, flush, ended, setLabel } = paused();
             setLabel('Other');
-            timers[0].fire();
+            cap().fire();
             await flush();
             expect(calls).toEqual(['resume', 'released']);
             expect(ended()).toBe('cap');
@@ -144,19 +187,19 @@ describe('the late guard (Ludo, 2026-12-20: the delay line fills during the down
         });
 
         it('Play pressed by the user: the guard lets go (no second resume), cap cancelled', async () => {
-            const { status, calls, timers, flush, ended } = paused();
+            const { status, calls, cap, flush, ended } = paused();
             status.next(st({ heardInMs: 24000, playing: true }));
             await flush();
             expect(calls).toEqual(['released']);
             expect(ended()).toBe('user');
-            expect(timers[0].cancelled).toBe(true);
+            expect(cap().cancelled).toBe(true);
             status.next(st({ heardInMs: 800, playing: true }));
             expect(calls).toEqual(['released']);
         });
 
         it('at most once: after the resume a low buffer with the model loading does not pause again', async () => {
             const { status, calls, flush } = paused();
-            status.next(st({ heardInMs: 0, playing: false, state: 'warming' }));
+            status.next(st({ heardInMs: 0, playing: false, state: 'running' }));
             await flush();
             calls.length = 0;
             status.next(st({ heardInMs: 800, state: 'loading' }));
@@ -170,7 +213,7 @@ describe('the late guard (Ludo, 2026-12-20: the delay line fills during the down
             h.status.next(st({ heardInMs: 0, playing: false }));
             h.calls.length = 0;
             up = true;
-            h.status.next(st({ heardInMs: 0, playing: false, state: 'warming' }));
+            h.status.next(st({ heardInMs: 0, playing: false, state: 'running' }));
             await h.flush();
             expect(h.calls).toEqual(['released']);
             expect(h.ended()).toBe('user');
@@ -180,7 +223,7 @@ describe('the late guard (Ludo, 2026-12-20: the delay line fills during the down
             const h = setup(st(), { resumeRejects: true });
             h.status.next(st({ heardInMs: 1400 }));
             h.status.next(st({ heardInMs: 0, playing: false }));
-            h.status.next(st({ heardInMs: 0, playing: false, state: 'warming' }));
+            h.status.next(st({ heardInMs: 0, playing: false, state: 'running' }));
             await h.flush();
             expect(h.calls).toEqual(['pause', 'held', 'resume', 'released', 'blocked']);
         });
@@ -229,7 +272,7 @@ describe('the late guard (Ludo, 2026-12-20: the delay line fills during the down
         await h.flush();
         expect(h.ended()).toBe('cancelled');
         expect(h.status.observed).toBe(false);
-        expect(h.timers[0].cancelled).toBe(true);
+        expect(h.timers.every(t => t.cancelled)).toBe(true);
         expect(h.calls).toEqual(['released']);
     });
 });
