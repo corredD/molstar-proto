@@ -1,0 +1,98 @@
+/**
+ * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ *
+ * @author Ludovic Autin <autin@scripps.edu>
+ */
+
+import { BehaviorSubject } from 'rxjs';
+import { holdForStemModel, StartupHoldCapMs, type StartupHoldStatus } from '../startup-hold';
+
+/** the status port and a timer port the test fires by hand */
+function setup(initial: StartupHoldStatus) {
+    const status = new BehaviorSubject<StartupHoldStatus>(initial);
+    const timers: { ms: number, fire: () => void, cancelled: boolean }[] = [];
+    const hold = holdForStemModel({
+        status,
+        setTimer: (ms, fire) => {
+            const t = { ms, fire, cancelled: false };
+            timers.push(t);
+            return () => { t.cancelled = true; };
+        },
+    });
+    let ended: string | undefined;
+    void hold.result.then(r => { ended = r; });
+    const flush = () => new Promise(r => setTimeout(r, 0));
+    return { status, timers, hold, flush, ended: () => ended };
+}
+
+const loading: StartupHoldStatus = { stemStatus: { state: 'loading' }, playing: false };
+
+describe('the startup hold (Ludo, 2026-12-20: the song waits for the stem model on a first visit)', () => {
+    it('holds while the model loads, and ends once it is in (warming), ready to play', async () => {
+        const { status, flush, ended } = setup(loading);
+        await flush();
+        expect(ended()).toBeUndefined();
+        status.next({ ...loading });
+        await flush();
+        expect(ended()).toBeUndefined();
+        status.next({ stemStatus: { state: 'warming' }, playing: false });
+        await flush();
+        expect(ended()).toBe('ready');
+    });
+
+    for (const stemState of ['running', 'error', 'off'] as const) {
+        it(`does not hold for a model that is ${stemState}: the song plays at once`, async () => {
+            const { flush, ended } = setup({ stemStatus: { state: stemState }, playing: false });
+            await flush();
+            expect(ended()).toBe('ready');
+        });
+    }
+
+    it('a download that fails ends the hold at once (the Retry badge stays)', async () => {
+        const { status, flush, ended } = setup(loading);
+        status.next({ stemStatus: { state: 'error' }, playing: false });
+        await flush();
+        expect(ended()).toBe('ready');
+    });
+
+    it('ends by itself at the cap (10 minutes)', async () => {
+        const { timers, flush, ended } = setup(loading);
+        expect(timers.map(t => t.ms)).toEqual([StartupHoldCapMs]);
+        expect(StartupHoldCapMs).toBe(10 * 60 * 1000);
+        timers[0].fire();
+        await flush();
+        expect(ended()).toBe('cap');
+    });
+
+    it('Play pressed during the hold: the song plays at once and the hold ends without playing it again', async () => {
+        const { status, flush, ended } = setup(loading);
+        status.next({ stemStatus: { state: 'loading' }, playing: true });
+        await flush();
+        expect(ended()).toBe('played');
+        // Play then Pause during the hold: the model coming in later does not start the song over the pause
+        status.next({ stemStatus: { state: 'loading' }, playing: false });
+        status.next({ stemStatus: { state: 'warming' }, playing: false });
+        await flush();
+        expect(ended()).toBe('played');
+    });
+
+    it('ends once: the timer is cancelled and the status no longer read', async () => {
+        const { status, timers, flush, ended } = setup(loading);
+        status.next({ stemStatus: { state: 'warming' }, playing: false });
+        await flush();
+        expect(timers[0].cancelled).toBe(true);
+        expect(status.observed).toBe(false);
+        timers[0].fire();
+        await flush();
+        expect(ended()).toBe('ready');
+    });
+
+    it('cancel (the app disposed) ends it without playing, and lets go of the status and the timer', async () => {
+        const { status, timers, hold, flush, ended } = setup(loading);
+        hold.cancel();
+        await flush();
+        expect(ended()).toBe('cancelled');
+        expect(status.observed).toBe(false);
+        expect(timers[0].cancelled).toBe(true);
+    });
+});

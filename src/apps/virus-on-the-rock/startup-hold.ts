@@ -1,0 +1,52 @@
+/**
+ * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ *
+ * @author Ludovic Autin <autin@scripps.edu>
+ *
+ * The startup's hold before the song plays (Ludo, 2026-12-20): on a first visit the stem model downloads (HTDemucs,
+ * 126 MB) and a song started at once is heard long before the stems are ready, so the startup waits while the model
+ * loads. Only `loading`: the separator turns `running` only once audio plays, so waiting for it would never end.
+ */
+
+import { type Observable, Subscription } from 'rxjs';
+import type { StemSeparatorStatus } from '../../mol-plugin-state/manager/audio-stems/stem-separator';
+
+/** the hold ends by itself after this, whatever the download */
+export const StartupHoldCapMs = 10 * 60 * 1000;
+
+/** the audio manager's status as the hold reads it (passed as it is: nothing made per emission) */
+export type StartupHoldStatus = { stemStatus: Pick<StemSeparatorStatus, 'state'>, playing: boolean };
+
+export type StartupHoldPorts = {
+    /** the separator's state and whether the song plays (Play pressed during the hold), the current value first */
+    status: Observable<StartupHoldStatus>,
+    /** calls `fire` after `ms`; returns its cancel */
+    setTimer(ms: number, fire: () => void): () => void,
+};
+
+/**
+ * How the hold ended: `ready` (the model is in, failed or off: play the song), `cap` (too long: play it), `played`
+ * (the song was started meanwhile: do not start it again), `cancelled` (the app went away: nothing to play)
+ */
+export type StartupHoldEnd = 'ready' | 'cap' | 'played' | 'cancelled';
+
+export function holdForStemModel(ports: StartupHoldPorts): { result: Promise<StartupHoldEnd>, cancel(): void } {
+    let resolve!: (end: StartupHoldEnd) => void;
+    const result = new Promise<StartupHoldEnd>(r => { resolve = r; });
+    // closed at the end: a subscription added after (the hold ended on the current value) is let go at once
+    const sub = new Subscription();
+    let ended = false;
+    const end = (how: StartupHoldEnd) => {
+        if (ended) return;
+        ended = true;
+        cancelTimer();
+        sub.unsubscribe();
+        resolve(how);
+    };
+    const cancelTimer = ports.setTimer(StartupHoldCapMs, () => end('cap'));
+    sub.add(ports.status.subscribe(s => {
+        if (s.playing) end('played');
+        else if (s.stemStatus.state !== 'loading') end('ready');
+    }));
+    return { result, cancel: () => end('cancelled') };
+}
