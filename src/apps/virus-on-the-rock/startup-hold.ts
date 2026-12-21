@@ -20,6 +20,10 @@ export type StartupHoldStatus = { stemStatus: Pick<StemSeparatorStatus, 'state'>
 export type StartupHoldPorts = {
     /** the separator's state and whether the song plays (Play pressed during the hold), the current value first */
     status: Observable<StartupHoldStatus>,
+    /** the stem model's label now (the cap's message reads it when it fires) */
+    label(): string,
+    /** a line for the log: the app puts it in the plugin log and the console (this app hides the log panel) */
+    say(message: string): void,
     /** calls `fire` after `ms`; returns its cancel */
     setTimer(ms: number, fire: () => void): () => void,
 };
@@ -43,11 +47,16 @@ export function holdForStemModel(ports: StartupHoldPorts): { result: Promise<Sta
         sub.unsubscribe();
         resolve(how);
     };
-    const cancelTimer = ports.setTimer(StartupHoldCapMs, () => end('cap'));
+    const cancelTimer = ports.setTimer(StartupHoldCapMs, () => {
+        if (ended) return;
+        ports.say(`The ${ports.label()} model is still loading after ${StartupHoldCapMs / 60000} minutes: the song starts without it.`);
+        end('cap');
+    });
     sub.add(ports.status.subscribe(s => {
         if (s.playing) end('played');
         else if (s.stemStatus.state !== 'loading') end('ready');
     }));
+    if (!ended) ports.say(`The song waits for the ${ports.label()} model to load (a download on a first visit). Play starts it now.`);
     return { result, cancel: () => end('cancelled') };
 }
 

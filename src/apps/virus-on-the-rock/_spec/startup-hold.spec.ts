@@ -9,10 +9,14 @@ import { holdForStemModel, playAfterHold, StartupHoldCapMs, type StartupHoldStat
 
 /** the status port and a timer port the test fires by hand */
 function setup(initial: StartupHoldStatus) {
+    let label = 'HTDemucs';
+    const said: string[] = [];
     const status = new BehaviorSubject<StartupHoldStatus>(initial);
     const timers: { ms: number, fire: () => void, cancelled: boolean }[] = [];
     const hold = holdForStemModel({
         status,
+        label: () => label,
+        say: m => said.push(m),
         setTimer: (ms, fire) => {
             const t = { ms, fire, cancelled: false };
             timers.push(t);
@@ -22,7 +26,7 @@ function setup(initial: StartupHoldStatus) {
     let ended: string | undefined;
     void hold.result.then(r => { ended = r; });
     const flush = () => new Promise(r => setTimeout(r, 0));
-    return { status, timers, hold, flush, ended: () => ended };
+    return { status, timers, hold, flush, said, setLabel: (l: string) => { label = l; }, ended: () => ended };
 }
 
 const loading: StartupHoldStatus = { stemStatus: { state: 'loading' }, playing: false };
@@ -94,6 +98,29 @@ describe('the startup hold (Ludo, 2026-12-20: the song waits for the stem model 
         expect(ended()).toBe('cancelled');
         expect(status.observed).toBe(false);
         expect(timers[0].cancelled).toBe(true);
+    });
+});
+
+describe('what the hold says (the plugin log and the console: the log panel is hidden in this app)', () => {
+    it('says at the start that the song waits for the model', async () => {
+        const { said } = setup(loading);
+        expect(said).toEqual(['The song waits for the HTDemucs model to load (a download on a first visit). Play starts it now.']);
+    });
+
+    it('says nothing more when the model comes in', async () => {
+        const { status, flush, said } = setup(loading);
+        status.next({ stemStatus: { state: 'warming' }, playing: false });
+        await flush();
+        expect(said).toHaveLength(1);
+    });
+
+    it('at the cap says how long, with the model label read when it fires (the model may have changed since the start)', async () => {
+        const { timers, flush, said, setLabel } = setup(loading);
+        setLabel('Other');
+        timers[0].fire();
+        await flush();
+        expect(said).toHaveLength(2);
+        expect(said[1]).toBe('The Other model is still loading after 10 minutes: the song starts without it.');
     });
 });
 
