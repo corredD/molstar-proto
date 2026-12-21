@@ -8,7 +8,7 @@
  * it is given before the model arrives), so a first visit waits max(25 s, download), not their sum. The guard keeps that
  * promise on a slow connection: if the model still loads when the buffer is nearly drained and the music has not been
  * heard yet, it pauses the song (a pause freezes the delay line, the buffered audio is kept) and resumes it once the model
- * is in or failed, or at the cap. Only `loading` counts as waiting: the separator turns `running` only once audio plays.
+ * separates (its first run lands on the audio kept while paused), failed, or at the cap. Only `loading` counts as waiting: the separator turns `running` only once audio plays.
  */
 
 import { type Observable, Subscription } from 'rxjs';
@@ -16,6 +16,9 @@ import type { StemSeparatorStatus } from '../../mol-plugin-state/manager/audio-s
 
 /** the pause ends by itself after this, whatever the download */
 export const StartupGuardCapMs = 10 * 60 * 1000;
+
+/** once the model is made (`warming`), the guard waits this long for its first run to land, then resumes anyway */
+export const StartupGuardWarmMs = 15000;
 
 /** the buffer is nearly drained when the music is heard in less than this */
 export const StartupGuardLeadMs = 1500;
@@ -55,32 +58,48 @@ export function guardStemFill(ports: StartupGuardPorts): { ended: Promise<Startu
     const ended = new Promise<StartupGuardEnd>(r => { resolve = r; });
     // closed at the end: a subscription added after (the guard ended on the current value) is let go at once
     const sub = new Subscription();
-    let over = false, held = false, cancelTimer: (() => void) | undefined;
+    let over = false, held = false;
+    const cancels: (() => void)[] = [];
     /** the song was seen playing, the buffer still filling (a 0 before is the first status, not the music heard) */
-    let playedBefore = false, priming = false;
+    let playedBefore = false, priming = false, lateTimerSet = false, warmTimerSet = false;
+    let cancelLate: (() => void) | undefined;
     let label: string | undefined, labelSet = false;
     /** the status after our pause was seen (the one right at the pause may still read playing) */
     let pausedSeen = false;
+    /** the last state read: a timer acts on it */
+    let state: StemSeparatorStatus['state'] = 'loading';
     const end = (how: StartupGuardEnd) => {
         if (over) return;
         over = true;
-        cancelTimer?.();
+        for (const c of cancels) c();
         sub.unsubscribe();
         if (held) { held = false; ports.held(false); }
         resolve(how);
     };
-    const resume = (how: 'resumed' | 'cap') => {
+    const resume = (how: 'resumed' | 'cap' | 'warm', message?: string) => {
         if (over) return;
         // the user paused while we held: theirs
         if (ports.userPaused()) { end('user'); return; }
+        if (message) ports.say(message);
         // resumed before the hold is let go: the play button does not pulse in between
-        if (how === 'resumed') ports.say(`The ${ports.label()} model is done loading: the song resumes.`);
         const resumed = ports.resume();
-        end(how);
+        end(how === 'cap' || how === 'warm' ? 'cap' : 'resumed');
         resumed.catch(() => ports.blocked());
+    };
+    const pause = () => {
+        if (ports.userPaused()) { end('user'); return; }
+        held = true;
+        cancelLate?.();
+        ports.pause();
+        ports.held(true);
+        ports.say(`The ${ports.label()} model is still loading and the music is about to be heard: the song is paused until it is in, so the stems start with the music.`);
+        cancels.push(ports.setTimer(StartupGuardCapMs, () => {
+            resume('cap', `The ${ports.label()} model is still loading after ${StartupGuardCapMs / 60000} minutes: the song resumes without it.`);
+        }));
     };
     sub.add(ports.status.subscribe(s => {
         if (over) return;
+        state = s.stemStatus.state;
         if (!labelSet) {
             label = s.sourceLabel;
             labelSet = true;
@@ -88,10 +107,19 @@ export function guardStemFill(ports: StartupGuardPorts): { ended: Promise<Startu
             end('source');
             return;
         }
-        const loading = s.stemStatus.state === 'loading';
+        const loading = state === 'loading';
         if (held) {
-            if (!loading) resume('resumed');
-            else if (!s.playing) pausedSeen = true;
+            if (state === 'running') resume('resumed', `The ${ports.label()} model is separating: the song resumes with its stems.`);
+            else if (state === 'error' || state === 'off') resume('resumed', `The ${ports.label()} model did not load: the song resumes without it.`);
+            else if (state === 'warming') {
+                // the model is made; its first run lands on the audio kept while paused
+                if (!warmTimerSet) {
+                    warmTimerSet = true;
+                    cancels.push(ports.setTimer(StartupGuardWarmMs, () => resume('warm', `The ${ports.label()} model is ready but its first run took over ${StartupGuardWarmMs / 1000} s: the song resumes.`)));
+                }
+            }
+            if (over) return;
+            if (!s.playing) pausedSeen = true;
             else if (pausedSeen) end('user');
             return;
         }
@@ -104,18 +132,16 @@ export function guardStemFill(ports: StartupGuardPorts): { ended: Promise<Startu
         playedBefore = true;
         if (s.heardInMs > 0) priming = true;
         else if (priming) { end('heard'); return; }
-        if (s.heardInMs > 0 && s.heardInMs < StartupGuardLeadMs) {
-            if (ports.userPaused()) { end('user'); return; }
-            held = true;
-            ports.pause();
-            ports.held(true);
-            ports.say(`The ${ports.label()} model is still loading and the music is about to be heard: the song is paused until it is in, so the stems start with the music.`);
-            cancelTimer = ports.setTimer(StartupGuardCapMs, () => {
-                if (over) return;
-                ports.say(`The ${ports.label()} model is still loading after ${StartupGuardCapMs / 60000} minutes: the song resumes without it.`);
-                resume('cap');
+        // a hidden tab or a stalled frame sends no status for a while, and the music goes on: a timer for the moment the
+        // buffer will be nearly drained
+        if (s.heardInMs > 0 && !lateTimerSet) {
+            lateTimerSet = true;
+            cancelLate = ports.setTimer(Math.max(0, s.heardInMs - StartupGuardLeadMs), () => {
+                if (!over && !held && state === 'loading') pause();
             });
+            cancels.push(cancelLate);
         }
+        if (s.heardInMs > 0 && s.heardInMs < StartupGuardLeadMs) pause();
     }));
     return { ended, cancel: () => end('cancelled') };
 }
