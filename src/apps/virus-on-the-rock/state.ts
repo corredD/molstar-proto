@@ -47,9 +47,9 @@ export type VirusOnTheRockState = {
     audioPlaying: boolean,
     /** the user paused the song (Pause): no play nudge then */
     userPaused: boolean,
-    /** the startup holds the song while the stem model loads (startup-hold.ts): Play starts it at once */
+    /** the late guard paused the startup song until the stem model is in (startup-guard.ts): Play starts it at once */
     stemHold: boolean,
-    /** while the stem model loads: its files so far (the separator's status), what the play button's title reads in the hold */
+    /** while the stem model loads: its files so far (the separator's status), what the play button's title reads while the guard holds the song */
     stemDownload?: StemModelDownload,
     hasAssemblyAxes: boolean,
     axisCycleEnabled: boolean,
@@ -98,13 +98,13 @@ export function getAxisOptions(symmetry: AssemblySymmetryValue | undefined): Axi
 /**
  * Whether the play button asks to be clicked (Ludo, 2026-12-03): a song is loaded and not playing, and the user did
  * not pause it: autoplay was blocked (play() rejected or never settled), or the song ended. Not while the startup
- * holds the song for the stem model (it waits on purpose).
+ * has paused the song for the stem model (it waits on purpose).
  */
 export function playNudge(s: Pick<VirusOnTheRockState, 'audioLoaded' | 'audioPlaying' | 'userPaused' | 'stemHold'>) {
     return s.audioLoaded && !s.audioPlaying && !s.userPaused && !s.stemHold;
 }
 
-/** the play button's title: during the startup hold it stays live and says why the song waits */
+/** the play button's title: while the late guard holds the song it stays live and says why the song waits */
 export function playButtonTitle(s: Pick<VirusOnTheRockState, 'audioLoaded' | 'audioPlaying' | 'userPaused' | 'stemHold' | 'stemDownload'>) {
     if (s.audioPlaying) return 'Pause Current';
     if (s.stemHold) {
