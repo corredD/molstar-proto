@@ -322,6 +322,9 @@ export class StemSeparator {
         if (id && !this.runnerMade && this.loadFailures < this.retryDelays.length) {
             const delay = this.retryDelays[this.loadFailures], n = ++this.loadFailures, request = this.request;
             this.setStatus({ state: 'loading', message: `${StemModels[id].label} failed to load (${message}): retrying in ${Math.max(1, Math.round(delay / 1000))} s (${n} of ${this.retryDelays.length})`, download: undefined });
+            // the failed worker is let go now: its own error that follows (a dead worker) is not a second failure
+            this.worker?.terminate();
+            this.worker = undefined;
             clearTimeout(this.retryTimer);
             this.retryTimer = setTimeout(() => {
                 this.retryTimer = undefined;

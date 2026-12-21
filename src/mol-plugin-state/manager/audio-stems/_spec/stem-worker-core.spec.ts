@@ -806,8 +806,10 @@ describe('the backlog gathered while the model downloaded (Ludo, 2026-12-20)', (
             createRunner: async () => { await gate; return f.runner; },
             now: () => 0,
         });
-        core.handle({ type: 'load', model: 'htdemucs', baseUrls: ['local/'], executionProvider: 'wasm', wasmPath: '' });
         core.handle({ type: 'delay', seconds: 25 });
+        core.handle({ type: 'load', model: 'htdemucs', baseUrls: ['local/'], executionProvider: 'wasm', wasmPath: '' });
+        // the load has begun (the model is set); the download is under way
+        await new Promise(r => setTimeout(r, 0));
         let time = 0;
         const block = 4096;
         for (let i = 0; i < StemModels.htdemucs.chunkSamples * 2; i += block) {

@@ -234,6 +234,8 @@ export class StemWorkerCore {
                 }
                 this.runner = r;
                 this.ports.post({ type: 'status', state: 'ready', model: id, message: `${StemModels[id].label} on ${ep}`, executionProvider: ep });
+                // the audio gathered during the download (and a paused song sends no more): its first run starts now
+                void this.maybeRun();
                 return;
             } catch (e) {
                 lastError = e;

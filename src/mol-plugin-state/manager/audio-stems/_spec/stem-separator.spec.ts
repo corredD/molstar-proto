@@ -360,11 +360,15 @@ describe('stem separator', () => {
                 expect(workers.length).toBe(2);
                 fail(sep);
                 expect(sep.currentStatus.message).toMatch(/2 of 2/);
+                // the second retry's timer must not run into the next test
+                await wait(40);
             });
 
             it('dispose during the wait: nothing loads', async () => {
                 const { sep } = await started();
                 fail(sep);
+                (sep as any).tap = undefined;
+                (sep as any).tapSink = undefined;
                 sep.dispose();
                 await wait(40);
                 expect(workers.length).toBe(1);

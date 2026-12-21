@@ -436,3 +436,8 @@ Each its own commit, no app hunks; see [progress/2026-12-02-shape-loop.md](../pr
   Retry badge) starts with a fresh count. One timer, cleared by any new request (Off, another model or provider, dispose),
   so a retry never runs twice or over a changed request. Why: on a first visit one "TypeError: Failed to fetch" cost the
   stems for the whole visit; a manual Retry always worked. Tests: `stem-separator.spec.ts` (retry, 9 cases). *votr only*.
+- Same commit as the review fixes: **`stem-worker-core.ts`** starts a run as soon as the runner is made (`ready`), so the
+  audio gathered during the download is separated without waiting for more (a song paused by the startup guard sends none);
+  **`stem-separator.ts`** lets the failed worker go when it schedules a retry, so the error of a worker that then dies counts
+  once. A retry restarts the fill (the new worker's window starts empty): the audio heard before it gets no stems. Tests:
+  `stem-worker-core.spec.ts` (run at ready), `stem-separator.spec.ts` (one failure counts once, dispose in the wait).
