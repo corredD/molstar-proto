@@ -407,3 +407,22 @@ Each its own commit, no app hunks; see [progress/2026-12-02-shape-loop.md](../pr
 ## version-label (2026-12-03)
 
 - **`scripts/build.mjs`** (the fork's build script, outside the app folder): `__VOTR_COMMIT__`, the short commit of the build (`git rev-parse --short=10 HEAD`, '' without git), defined beside `__MOLSTAR_BUILD_TIMESTAMP__` for the apps; read by VotR's `version-label.ts`. *votr only*.
+
+## stem-first-visit (2026-12-20)
+
+- **`mol-plugin-state/manager/audio-stems/`** (8ca940bbb2, 8f07a06e2b, own commits, no app hunks):
+  - `stem-models.ts`: `StemModelInfo.downloadBytes`, the bytes of the model's `files` at its pinned commit (HEAD
+    Content-Length, 2026-12-20): HTDemucs 125,886,563 (21 pieces 125,881,245 and the manifest 5,318), Spleeter
+    78,856,560, SCNet 12,900,277.
+  - `stem-worker-protocol.ts`: `StemModelDownload` (files and bytes so far, of the model's files and `downloadBytes`;
+    `cached` while every file came from the browser's cache) on the worker's `loading` status.
+  - `stem-worker-core.ts`: the `createRunner` port takes `onFile`, called as each file lands; the core posts a
+    `loading` status with the progress per file, counting from 0 for each base URL tried, nothing once the load was
+    replaced. The loading message no longer names a base URL: "Loading HTDemucs" before the first file, then the
+    files so far and where they came from. `stem-worker.ts` feeds `onFile` from `loadModelBytes`, a refetch of refused
+    bytes (`fresh`) not counted again.
+  - `stem-separator.ts`: `StemSeparatorStatus.download`, copied from the worker's status, cleared by a new load, Off,
+    ready or an error; `setStatus` (its one write path) emits only when a field changes.
+- Tests: `stem-model-cache.spec.ts` (each model's size against its description), `stem-worker-core.spec.ts` (the
+  download's progress, 5), `stem-separator.spec.ts` (progress in the status and its reset; emitted on change only).
+  *votr only*.
