@@ -129,3 +129,24 @@ is still downloading (`playButtonTitle`). `plugin.log.message` when the hold sta
   viewer's and the mesoscale explorer's `index.html` still have theirs (not VotR's pages).
 - A cached visit still holds through the WebGPU warm-up (about 5–7 s, stem-cache progress): quick, not instant.
 - Not unit-tested: the `fresh` filter in `stem-worker.ts` (worker wiring; only the probe covers it).
+
+## Probe, review, size (lane owner)
+
+**Probe** (headless Metal Chromium, port 1355, fresh context = first visit): the status went `loading` ("Loading
+HTDemucs", nothing playing) and, 2 s later, `error` ("Failed to fetch"): this machine's headless browser cannot reach
+huggingface.co (a page-side `fetch` of the manifest fails; curl from the shell gets 200). The hold ended at once on
+`error` and the song played and was heard (~28 s with the 25 s delay), as designed; the worklet `addModule` resolved on
+the suspended context (the load started before play). Not covered: the MB counting up, the hold lasting through a real
+download, the song and stems starting after it, the cached path, the stream after minutes paused, the console's
+`unload` warning (covered by code only: the listener is now `pagehide`). Ludo checks those on autinlab.org.
+
+**Review gate**: reviewer 1 must-fix (the live probe; run above, partly covered), 4 should-fix, 6 nits. Skeptic:
+0 refuted. Fixed, each with a failing test first, one commit: S1 `playAfterHold` skips play if the source changed
+(3616baa7a6); S2 console.info line too (e57b960c70, with M1 the cap label read when it fires); S3 Random off before a
+shared link's audio loads (a82228f4f6); S4 play-button title from the real download state (7992bbedca). Left open to
+the queue: nits N1 ("first visit only" for a site copy or no Cache Storage), N2 ("From cache" while a partly cached
+model downloads its first uncached file), N3 stale "one write path" comment (`sample()` writes headroom in place),
+N5 title reader after a dispose, N6 pagehide registered after the hold (tab closed during a hold is not disposed).
+
+**Size**: ~239 production lines added over 11 files (brief ~200): the sizes, the status plumbing and the review fixes
+(`playAfterHold`, share `opened()` port, `stemDownload` state) took the extra.
