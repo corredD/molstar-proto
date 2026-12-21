@@ -376,6 +376,24 @@ describe('share link: opening one at boot', () => {
         expect(calls[calls.length - 1]).toEqual(['audio', undefined]);
     });
 
+    it('a link opened: the app is told before any audio loads (Random off during the startup hold, so a song pick cannot replace the shared model)', async () => {
+        for (const doc of [{ v: 1, preset: 'lpump' }, { v: 1, preset: 'lpump', audio: { url: 'https://example.org/a.mp3' } }]) {
+            const { calls, ports } = fakePorts();
+            ports.opened = () => { calls.push(['opened', 0]); };
+            await openShareLink(await encodeShareDocument(doc as never), ports);
+            const names = calls.map(c => c[0]);
+            expect(names.indexOf('opened')).toBeGreaterThanOrEqual(0);
+            expect(names.indexOf('opened')).toBeLessThan(names.indexOf('audio'));
+        }
+    });
+
+    it('no link in the hash: the app is not told', async () => {
+        const { calls, ports } = fakePorts();
+        ports.opened = () => { calls.push(['opened', 0]); };
+        expect(await openShareLink('', ports)).toBe(false);
+        expect(calls).toEqual([]);
+    });
+
     it('a local file of the sender: the receiver is told, and opens on the defaults', async () => {
         const state = baselineState('lpump');
         state.source = { structure: 'local', audio: 'local' };

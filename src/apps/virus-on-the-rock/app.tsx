@@ -422,6 +422,8 @@ export class VirusOnTheRockApp {
             loadAudio: async a => { if (!a) return this.loadDefaultAudio(); await audio.loadUrl(await resolveAudioUrl(a.url), a.label); this.shareSource = { ...this.shareSource, audio: a }; },
             play: () => audio.play(),
             notify: (message, error) => PluginCommands.Toast.Show(plugin, { title: error ? 'Shared link failed' : 'Shared link', message, timeoutMs: 8000 }),
+            // before the audio loads: a link without its own audio holds for the stem model, and a song pick then must not replace the link's model
+            opened: () => this.patchState({ randomPerSong: false }),
         });
     }
 
