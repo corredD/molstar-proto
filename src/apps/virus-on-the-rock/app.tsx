@@ -215,6 +215,8 @@ export class VirusOnTheRockApp {
                     audioPlaying: status.playing,
                 });
             }
+            // the startup hold's play button title reads the model's files (a new object per file landed)
+            if (current.stemHold && current.stemDownload !== status.stemStatus.download) this.patchState({ stemDownload: status.stemStatus.download });
             // a paused scene draws nothing, so the theme route learns of a stop here
             this.themeCycle.update();
         }));
@@ -499,13 +501,13 @@ export class VirusOnTheRockApp {
         // a dispose during the hold ends it
         const cancel = () => hold.cancel();
         this.subscriptions.add(cancel);
-        this.patchState({ stemHold: true });
+        this.patchState({ stemHold: true, stemDownload: stem.download });
         const label = stem.model ? StemModels[stem.model].label : 'stem';
         plugin.log.message(`The song waits for the ${label} model to load (a download on a first visit). Play starts it now.`);
         const end = await hold.result;
         this.subscriptions.remove(cancel);
         if (end === 'cancelled') return false;
-        this.patchState({ stemHold: false });
+        this.patchState({ stemHold: false, stemDownload: void 0 });
         if (end === 'cap') plugin.log.message(`The ${label} model is still loading after ${StartupHoldCapMs / 60000} minutes: the song starts without it.`);
         return end !== 'played';
     }

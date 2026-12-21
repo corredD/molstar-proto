@@ -38,11 +38,21 @@ describe('the play nudge (Ludo, 2026-12-03: when autoplay is blocked, show that 
 
 describe('the play button\'s title', () => {
     const base = { audioLoaded: true, audioPlaying: false, userPaused: false, stemHold: false };
-    it('says the model is still downloading during the startup hold, and that Play starts the song now', () => {
-        expect(playButtonTitle({ ...base, stemHold: true })).toBe('Play now: the stem model is still downloading (the song waits for it, the stems join once it is in)');
+    const hold = { ...base, stemHold: true };
+    it('says the download, with its MB, while the model downloads', () => {
+        const t = playButtonTitle({ ...hold, stemDownload: { files: 1, filesTotal: 3, bytes: 40e6, bytesTotal: 126e6, cached: false } });
+        expect(t).toBe('Play now: the stem model is downloading, 40 of 126 MB (the song waits for it, the stems join once it is in)');
+    });
+    it('never says downloading when nothing downloads: before the first file, from the cache, or with every file in', () => {
+        const starting = 'Play now: the stem model is starting (the song waits for it, the stems join once it is in)';
+        expect(playButtonTitle(hold)).toBe(starting);
+        expect(playButtonTitle({ ...hold, stemDownload: { files: 0, filesTotal: 3, bytes: 0, bytesTotal: 126e6, cached: false } })).toBe(starting);
+        expect(playButtonTitle({ ...hold, stemDownload: { files: 1, filesTotal: 3, bytes: 40e6, bytesTotal: 126e6, cached: true } })).toBe(starting);
+        expect(playButtonTitle({ ...hold, stemDownload: { files: 3, filesTotal: 3, bytes: 126e6, bytesTotal: 126e6, cached: false } })).toBe(starting);
     });
     it('as before otherwise', () => {
         expect(playButtonTitle({ ...base, audioPlaying: true, stemHold: true })).toBe('Pause Current');
+        expect(playButtonTitle({ ...base, stemDownload: { files: 1, filesTotal: 3, bytes: 4e6, bytesTotal: 126e6, cached: false } })).toBe('Click to play: the browser did not start the music');
         expect(playButtonTitle(base)).toBe('Click to play: the browser did not start the music');
         expect(playButtonTitle({ ...base, userPaused: true })).toBe('Play Current');
     });

@@ -10,6 +10,7 @@ import { AudioReactivePresetDefinitions, AudioReactivePresetName } from '../../m
 import { AudioReactiveAnimationManagerValues } from '../../mol-plugin-state/manager/audio-reactive-animation';
 import { AudioReactiveAssemblyAxisOrder } from '../../mol-plugin-state/helpers/assembly-symmetry-axis';
 import { type AnimationProps, type ObjectTransformModeName, type TumbleAxisName, type TumbleAxisSourceName } from '../../mol-geo/geometry/animation';
+import type { StemModelDownload } from '../../mol-plugin-state/manager/audio-stems/stem-worker-protocol';
 import { DefaultPresetName, DefaultRepresentationMode, RepresentationMode } from './catalog';
 import { DefaultClipPlane, type ClipPlane } from './clip-plane';
 import { DefaultThemeRoute, type ThemeRouteSettings } from './theme-cycle';
@@ -48,6 +49,8 @@ export type VirusOnTheRockState = {
     userPaused: boolean,
     /** the startup holds the song while the stem model loads (startup-hold.ts): Play starts it at once */
     stemHold: boolean,
+    /** while the stem model loads: its files so far (the separator's status), what the play button's title reads in the hold */
+    stemDownload?: StemModelDownload,
     hasAssemblyAxes: boolean,
     axisCycleEnabled: boolean,
     axisCycleEvery: number,
@@ -102,9 +105,15 @@ export function playNudge(s: Pick<VirusOnTheRockState, 'audioLoaded' | 'audioPla
 }
 
 /** the play button's title: during the startup hold it stays live and says why the song waits */
-export function playButtonTitle(s: Pick<VirusOnTheRockState, 'audioLoaded' | 'audioPlaying' | 'userPaused' | 'stemHold'>) {
+export function playButtonTitle(s: Pick<VirusOnTheRockState, 'audioLoaded' | 'audioPlaying' | 'userPaused' | 'stemHold' | 'stemDownload'>) {
     if (s.audioPlaying) return 'Pause Current';
-    if (s.stemHold) return 'Play now: the stem model is still downloading (the song waits for it, the stems join once it is in)';
+    if (s.stemHold) {
+        const d = s.stemDownload;
+        // downloading only while files come in; before the first, from the cache, or with every file in, the model starts
+        const note = '(the song waits for it, the stems join once it is in)';
+        if (d && !d.cached && d.files > 0 && d.files < d.filesTotal) return `Play now: the stem model is downloading, ${Math.round(d.bytes / 1e6)} of ${Math.round(d.bytesTotal / 1e6)} MB ${note}`;
+        return `Play now: the stem model is starting ${note}`;
+    }
     return playNudge(s) ? 'Click to play: the browser did not start the music' : 'Play Current';
 }
 
