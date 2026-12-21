@@ -55,6 +55,8 @@ import { createStructureColorThemeParams } from '../../mol-plugin-state/helpers/
 import { getClipPlaneProps, sameClip, type ClipPlane } from './clip-plane';
 import { AxisCycleTarget, LoadedEntry, VirusOnTheRockState, createInitialState, getAssemblyOrderFromCycleTarget, getAxisAnimationPatch, getAxisOptions, getDefaultCycleTargets, getEnabledCycleOptions, getLocalAxisFromCycleTarget, getMotionTargetState, getPresetAnimationPatch, isLocalCycleTarget, sanitizeCycleTargets } from './state';
 import { createRouteMotionsFollower } from './route-motions';
+import { holdForStemModel, StartupHoldCapMs } from './startup-hold';
+import { StemModels } from '../../mol-plugin-state/manager/audio-stems/stem-models';
 import { applyShareFragment, createShareLink, escapeHtml, openShareLink, shareStructureAfterPdb, type ShareSettingsPorts, type ShareSource } from './share-link';
 import { VirusOnTheRockControls } from './ui/controls';
 
@@ -471,11 +473,39 @@ export class VirusOnTheRockApp {
         } catch {
             await this.viewer.plugin.managers.audioReactive.loadUrl(DefaultAudioFallbackUrl, DefaultAudioFallbackLabel);
         }
+        if (!await this.holdForStemModel()) return;
         try {
             await this.viewer.plugin.managers.audioReactive.play();
         } catch {
             this.viewer.plugin.log.message(`Default audio loaded, but autoplay was blocked. Use Play to start ${DefaultAudioLabel}.`);
         }
+    }
+
+    /**
+     * Holds the song while the stem model loads (Ludo, 2026-12-20: on a first visit the song waits for the model, so the
+     * stems work from the first bar); the scene is up and still, Play starts the song at once. The load set the
+     * separator going (loadUrl creates it): its status is already 'loading' if the model is not in. True: play it now
+     */
+    private async holdForStemModel() {
+        const plugin = this.viewer.plugin, audio = plugin.managers.audioReactive;
+        const stem = audio.state.status.value.stemStatus;
+        if (stem.state !== 'loading') return true;
+        const hold = holdForStemModel({
+            status: audio.state.status,
+            setTimer: (ms, fire) => { const t = setTimeout(fire, ms); return () => clearTimeout(t); },
+        });
+        // a dispose during the hold ends it
+        const cancel = () => hold.cancel();
+        this.subscriptions.add(cancel);
+        this.patchState({ stemHold: true });
+        const label = stem.model ? StemModels[stem.model].label : 'stem';
+        plugin.log.message(`The song waits for the ${label} model to load (a download on a first visit). Play starts it now.`);
+        const end = await hold.result;
+        this.subscriptions.remove(cancel);
+        if (end === 'cancelled') return false;
+        this.patchState({ stemHold: false });
+        if (end === 'cap') plugin.log.message(`The ${label} model is still loading after ${StartupHoldCapMs / 60000} minutes: the song starts without it.`);
+        return end !== 'played';
     }
 
     private async resetCamera(keepDirection = false) {

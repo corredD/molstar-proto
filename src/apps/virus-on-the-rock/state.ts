@@ -46,6 +46,8 @@ export type VirusOnTheRockState = {
     audioPlaying: boolean,
     /** the user paused the song (Pause): no play nudge then */
     userPaused: boolean,
+    /** the startup holds the song while the stem model loads (startup-hold.ts): Play starts it at once */
+    stemHold: boolean,
     hasAssemblyAxes: boolean,
     axisCycleEnabled: boolean,
     axisCycleEvery: number,
@@ -92,10 +94,18 @@ export function getAxisOptions(symmetry: AssemblySymmetryValue | undefined): Axi
 
 /**
  * Whether the play button asks to be clicked (Ludo, 2026-12-03): a song is loaded and not playing, and the user did
- * not pause it: autoplay was blocked (play() rejected or never settled), or the song ended.
+ * not pause it: autoplay was blocked (play() rejected or never settled), or the song ended. Not while the startup
+ * holds the song for the stem model (it waits on purpose).
  */
-export function playNudge(s: Pick<VirusOnTheRockState, 'audioLoaded' | 'audioPlaying' | 'userPaused'>) {
-    return s.audioLoaded && !s.audioPlaying && !s.userPaused;
+export function playNudge(s: Pick<VirusOnTheRockState, 'audioLoaded' | 'audioPlaying' | 'userPaused' | 'stemHold'>) {
+    return s.audioLoaded && !s.audioPlaying && !s.userPaused && !s.stemHold;
+}
+
+/** the play button's title: during the startup hold it stays live and says why the song waits */
+export function playButtonTitle(s: Pick<VirusOnTheRockState, 'audioLoaded' | 'audioPlaying' | 'userPaused' | 'stemHold'>) {
+    if (s.audioPlaying) return 'Pause Current';
+    if (s.stemHold) return 'Play now: the stem model is still downloading (the song waits for it, the stems join once it is in)';
+    return playNudge(s) ? 'Click to play: the browser did not start the music' : 'Play Current';
 }
 
 export function formatPresetLabel(name: AudioReactivePresetName) {
@@ -238,6 +248,7 @@ export function createInitialState(params: AudioReactiveAnimationManagerValues, 
         beatThreshold: 0.05,
         audioPlaying: false,
         userPaused: false,
+        stemHold: false,
         hasAssemblyAxes: false,
         axisCycleEnabled: true,
         axisCycleEvery: 1,

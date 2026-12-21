@@ -5,7 +5,7 @@
  */
 
 import { versionLabel } from '../version-label';
-import { playNudge } from '../state';
+import { playButtonTitle, playNudge } from '../state';
 
 describe('the version label (bottom right, Ludo 2026-12-03)', () => {
     it('reads the build date and the commit, the Mol* version and build time in the title', () => {
@@ -25,9 +25,25 @@ describe('the version label (bottom right, Ludo 2026-12-03)', () => {
 
 describe('the play nudge (Ludo, 2026-12-03: when autoplay is blocked, show that Play is needed)', () => {
     it('is on while a song is loaded and not playing, unless the user paused it', () => {
-        expect(playNudge({ audioLoaded: true, audioPlaying: false, userPaused: false })).toBe(true);
-        expect(playNudge({ audioLoaded: true, audioPlaying: true, userPaused: false })).toBe(false);
-        expect(playNudge({ audioLoaded: true, audioPlaying: false, userPaused: true })).toBe(false);
-        expect(playNudge({ audioLoaded: false, audioPlaying: false, userPaused: false })).toBe(false);
+        expect(playNudge({ audioLoaded: true, audioPlaying: false, userPaused: false, stemHold: false })).toBe(true);
+        expect(playNudge({ audioLoaded: true, audioPlaying: true, userPaused: false, stemHold: false })).toBe(false);
+        expect(playNudge({ audioLoaded: true, audioPlaying: false, userPaused: true, stemHold: false })).toBe(false);
+        expect(playNudge({ audioLoaded: false, audioPlaying: false, userPaused: false, stemHold: false })).toBe(false);
+    });
+
+    it('is off while the startup holds the song for the stem model (Ludo, 2026-12-20): the song waits on purpose', () => {
+        expect(playNudge({ audioLoaded: true, audioPlaying: false, userPaused: false, stemHold: true })).toBe(false);
+    });
+});
+
+describe('the play button\'s title', () => {
+    const base = { audioLoaded: true, audioPlaying: false, userPaused: false, stemHold: false };
+    it('says the model is still downloading during the startup hold, and that Play starts the song now', () => {
+        expect(playButtonTitle({ ...base, stemHold: true })).toBe('Play now: the stem model is still downloading (the song waits for it, the stems join once it is in)');
+    });
+    it('as before otherwise', () => {
+        expect(playButtonTitle({ ...base, audioPlaying: true, stemHold: true })).toBe('Pause Current');
+        expect(playButtonTitle(base)).toBe('Click to play: the browser did not start the music');
+        expect(playButtonTitle({ ...base, userPaused: true })).toBe('Play Current');
     });
 });
