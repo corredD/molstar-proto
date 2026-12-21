@@ -144,4 +144,14 @@ describe('stem model cache', () => {
     it('the remote URLs are pinned to a commit, not a branch', () => {
         for (const m of Object.values(StemModels)) expect(m.remoteBaseUrl).toMatch(/\/resolve\/[0-9a-f]{40}\/$/);
     });
+
+    it('each model states its download size, the size its description gives within 1% (a share of it is the download\'s progress)', () => {
+        for (const m of Object.values(StemModels)) {
+            // "4 x 19.7 MB" or "126 MB"
+            const [, n, mb] = /(?:(\d+) x )?([\d.]+) MB/.exec(m.description)!;
+            const stated = (n ? +n : 1) * +mb * 1e6;
+            expect(Number.isInteger(m.downloadBytes)).toBe(true);
+            expect(Math.abs(m.downloadBytes - stated) / stated).toBeLessThan(0.01);
+        }
+    });
 });

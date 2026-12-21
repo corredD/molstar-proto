@@ -13,7 +13,7 @@ import type { StemEventValues } from '../audio-routing';
 import { EventHoldBackS, StemEventKinds } from './stem-events';
 import { StemModelId, StemModels, StemName, StemNames } from './stem-models';
 import type { StemPlayer } from './stem-player';
-import type { StemWorkerRequest, StemWorkerResponse } from './stem-worker-protocol';
+import type { StemModelDownload, StemWorkerRequest, StemWorkerResponse } from './stem-worker-protocol';
 
 export type StemLevels = Record<StemName, number>;
 
@@ -30,6 +30,8 @@ export type StemSeparatorStatus = {
     lostMs?: number,
     /** how long after its first audio was heard the last run arrived (a run slower than the delay allows): 0 on time */
     lateMs?: number,
+    /** while loading: the model's files so far (none before the first lands; cleared by a new load, Off, ready or an error) */
+    download?: StemModelDownload,
 };
 
 export type StemSeparatorOptions = {
@@ -37,7 +39,12 @@ export type StemSeparatorOptions = {
     wasmPath: string,
     /** base URLs to try, in order, before the model's remote one; each gets `<model id>/` appended */
     localBaseUrls: string[],
+    /** the waits before each automatic retry of a load that failed before any runner was made (default `StemRetryDelaysMs`) */
+    retryDelaysMs?: number[],
 };
+
+/** a load that fails before any runner is made (a hiccup in the fetch) is tried again twice: after about 2 s, then 5 s (Ludo, 2026-12-20) */
+export const StemRetryDelaysMs = [2000, 5000];
 
 const TapProcessorSource = `
 class StemTap extends AudioWorkletProcessor {
@@ -188,6 +195,12 @@ export class StemSeparator {
     private request = 0;
     private requestedExecutionProvider?: 'webgpu' | 'wasm';
     private status: StemSeparatorStatus = { state: 'off' };
+    private readonly retryDelays: number[];
+    /** the automatic retries made for the current load */
+    private loadFailures = 0;
+    /** whether this load made a runner (a later failure is a run's, not the fetch's: not retried by itself) */
+    private runnerMade = false;
+    private retryTimer?: ReturnType<typeof setTimeout>;
 
     // the timeline: frame times (audio-context seconds) and each stem's energy, in time order
     private times: number[] = [];
@@ -222,13 +235,17 @@ export class StemSeparator {
     private delayS = 0;
 
     /** `player`: plays the stems the worker returns while listening; reset with the timeline */
-    constructor(private context: AudioContext, private source: AudioNode, private options: StemSeparatorOptions, private onStatus: (s: StemSeparatorStatus) => void, private player?: Pick<StemPlayer, 'schedule' | 'reset'>) { }
+    constructor(private context: AudioContext, private source: AudioNode, private options: StemSeparatorOptions, private onStatus: (s: StemSeparatorStatus) => void, private player?: Pick<StemPlayer, 'schedule' | 'reset'>) {
+        this.retryDelays = options.retryDelaysMs ?? StemRetryDelaysMs;
+    }
 
     get currentStatus() {
         return this.status;
     }
 
+    /** the status's one write path: emitted only when a field changes */
     private setStatus(status: Partial<StemSeparatorStatus>) {
+        if ((Object.keys(status) as (keyof StemSeparatorStatus)[]).every(k => status[k] === this.status[k])) return;
         this.status = { ...this.status, ...status };
         this.onStatus(this.status);
     }
@@ -241,7 +258,7 @@ export class StemSeparator {
         if (this.worker) return this.worker;
         const worker = new Worker(this.options.workerUrl, { type: 'module' });
         worker.onmessage = (e: MessageEvent<StemWorkerResponse>) => this.onWorkerMessage(e.data);
-        worker.onerror = (e) => this.setStatus({ state: 'error', message: `Stem worker failed: ${e.message}` });
+        worker.onerror = (e) => { if (this.worker === worker) this.fail(`Stem worker failed: ${e.message}`); };
         this.worker = worker;
         return worker;
     }
@@ -281,30 +298,62 @@ export class StemSeparator {
      * unless the last load failed
      */
     async retry() {
+        if (this.status.state !== 'error') return;
+        await this.reload(0);
+    }
+
+    /** the current model loaded again on a fresh worker (a worker that failed may be dead), `failures` automatic retries already made */
+    private async reload(failures: number) {
         const id = this.model, executionProvider = this.requestedExecutionProvider;
-        if (this.status.state !== 'error' || !id || !executionProvider) return;
-        // a worker that failed may be dead: the load goes to a new one
+        if (!id || !executionProvider) return;
         this.worker?.terminate();
         this.worker = undefined;
         this.model = undefined;
-        await this.setModel(id, executionProvider);
+        await this.setModel(id, executionProvider, failures);
     }
 
-    async setModel(id: StemModelId | undefined, executionProvider: 'webgpu' | 'wasm') {
+    /**
+     * A load failed (the worker's error before any runner, or the worker itself): tried again after a short wait, up to
+     * `retryDelays.length` times, the status staying `loading` and saying so; then (or after a runner was made: a run's
+     * failure) `error`, and the app's Retry badge. The wait is one timer, cleared by any new request, so a retry never runs twice
+     */
+    private fail(message: string) {
+        const id = this.model;
+        if (id && !this.runnerMade && this.loadFailures < this.retryDelays.length) {
+            const delay = this.retryDelays[this.loadFailures], n = ++this.loadFailures, request = this.request;
+            this.setStatus({ state: 'loading', message: `${StemModels[id].label} failed to load (${message}): retrying in ${Math.max(1, Math.round(delay / 1000))} s (${n} of ${this.retryDelays.length})`, download: undefined });
+            // the failed worker is let go now: its own error that follows (a dead worker) is not a second failure
+            this.worker?.terminate();
+            this.worker = undefined;
+            clearTimeout(this.retryTimer);
+            this.retryTimer = setTimeout(() => {
+                this.retryTimer = undefined;
+                if (request === this.request) void this.reload(n);
+            }, delay);
+            return;
+        }
+        this.setStatus({ state: 'error', message, download: undefined });
+    }
+
+    async setModel(id: StemModelId | undefined, executionProvider: 'webgpu' | 'wasm', failures = 0) {
         // the same request again (any params change calls this): no reload, and no retry of a failed one either; picking
         // the model again after Off retries it
         if (id === this.model && executionProvider === this.requestedExecutionProvider) return;
         const request = ++this.request;
+        clearTimeout(this.retryTimer);
+        this.retryTimer = undefined;
+        this.loadFailures = failures;
+        this.runnerMade = false;
         this.model = id;
         this.requestedExecutionProvider = executionProvider;
         this.clearTimeline();
         if (!id) {
             this.tap?.port.postMessage({ on: false });
             this.post({ type: 'unload' });
-            this.setStatus({ model: undefined, state: 'off', message: undefined, loadFactor: undefined, headroom: undefined });
+            this.setStatus({ model: undefined, state: 'off', message: undefined, loadFactor: undefined, headroom: undefined, download: undefined });
             return;
         }
-        this.setStatus({ model: id, state: 'loading', message: `Loading ${StemModels[id].label}`, loadFactor: undefined, headroom: undefined });
+        this.setStatus({ model: id, state: 'loading', message: `Loading ${StemModels[id].label}`, loadFactor: undefined, headroom: undefined, download: undefined });
         try {
             this.ensureWorker();
             await this.ensureTap();
@@ -368,8 +417,11 @@ export class StemSeparator {
     private onWorkerMessage(msg: StemWorkerResponse) {
         if (msg.model !== this.model) return;
         if (msg.type === 'status') {
-            if (msg.state === 'ready') this.setStatus({ state: 'warming', message: msg.message, executionProvider: msg.executionProvider });
-            else this.setStatus({ state: msg.state, message: msg.message });
+            if (msg.state === 'ready') {
+                this.runnerMade = true;
+                this.setStatus({ state: 'warming', message: msg.message, executionProvider: msg.executionProvider, download: undefined });
+            } else if (msg.state === 'error') this.fail(msg.message ?? 'unknown error');
+            else this.setStatus({ state: msg.state, message: msg.message, download: msg.download });
             return;
         }
         // a run posted before the last reset or model change (in transit when it came): its audio was flushed
@@ -524,6 +576,7 @@ export class StemSeparator {
 
     dispose() {
         this.request++;
+        clearTimeout(this.retryTimer);
         this.tap?.port.postMessage({ on: false });
         this.tap?.disconnect();
         this.tapSink?.disconnect();

@@ -35,6 +35,8 @@ export type StemModelInfo = {
     timelineLeadSeconds: number,
     /** the weights' files, relative to the model's base URL */
     files: string[],
+    /** the bytes of `files` together (measured at the pinned commit): the total a download's progress is a share of */
+    downloadBytes: number,
     /** where the weights are served from when they are not next to the app (CORS-enabled), pinned to a commit */
     remoteBaseUrl: string,
     description: string,
@@ -49,6 +51,7 @@ export const StemModels: Record<StemModelId, StemModelInfo> = {
         delaySeconds: 6,
         timelineLeadSeconds: 0.030, // not measured: the framing stub's value (lane lookahead-sync)
         files: ['drums.fp16.onnx', 'bass.fp16.onnx', 'other.fp16.onnx', 'vocals.fp16.onnx'],
+        downloadBytes: 78856560,
         remoteBaseUrl: 'https://huggingface.co/Best-Practice/spleeter-4stems-onnx/resolve/486643021f18a4d057d282fff1d11b89a30e9887/',
         description: 'Deezer Spleeter 4 stems (fp16 ONNX, 4 x 19.7 MB): fastest; magnitudes only, up to 11 kHz.',
     },
@@ -60,6 +63,7 @@ export const StemModels: Record<StemModelId, StemModelInfo> = {
         delaySeconds: 10,
         timelineLeadSeconds: 0.030,
         files: [...Array.from({ length: 21 }, (_, i) => `htdemucs_p${`${i}`.padStart(2, '0')}.onnx`), 'htdemucs_split_manifest.json'],
+        downloadBytes: 125886563, // the 21 pieces 125,881,245 and the manifest 5,318
         remoteBaseUrl: 'https://huggingface.co/monteslu/htdemucs-web-onnx/resolve/a4a57cc0cf707e5b9a3e6ad3c2c4b21fcbe608c1/',
         description: 'Meta HTDemucs v4 (21 fp16 pieces, 126 MB): the best separation, paced between pieces.',
     },
@@ -71,6 +75,7 @@ export const StemModels: Record<StemModelId, StemModelInfo> = {
         delaySeconds: 11,
         timelineLeadSeconds: 0.030, // not measured: the framing stub's value (lane lookahead-sync)
         files: ['scnet.int8.onnx'],
+        downloadBytes: 12900277,
         remoteBaseUrl: 'https://huggingface.co/audiojs/scnet/resolve/e71bcdb42bce1d62b7fae25ba90fcbcf90f73f46/',
         description: 'SCNet (int8 ONNX, 12.9 MB): the smallest download, the heaviest to run.',
     },

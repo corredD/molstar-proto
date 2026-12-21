@@ -5,7 +5,7 @@
  */
 
 import { StemEventValues } from '../../audio-routing';
-import { StemSeparator } from '../stem-separator';
+import { StemRetryDelaysMs, StemSeparator } from '../stem-separator';
 
 const Names = ['drums', 'bass', 'other', 'vocals'];
 
@@ -45,6 +45,9 @@ describe('stem separator', () => {
                 messages: any[] = [];
                 constructor() { workers.push(this); }
                 postMessage(m: any) { this.messages.push(m); }
+                terminated = false;
+                terminate() { this.terminated = true; }
+                onerror: any = null;
             };
             (globalThis as any).AudioWorkletNode = class {
                 messages: any[] = [];
@@ -62,7 +65,7 @@ describe('stem separator', () => {
             URL.revokeObjectURL = saved.revokeObjectURL;
         });
 
-        function make() {
+        function make(retryDelaysMs: number[] = []) {
             const modules: { resolve: () => void, reject: (e: any) => void }[] = [];
             const context: any = {
                 audioWorklet: { addModule: () => new Promise<void>((resolve, reject) => modules.push({ resolve, reject })) },
@@ -71,7 +74,7 @@ describe('stem separator', () => {
             };
             const source: any = { connect() { } };
             const statuses: string[] = [];
-            const sep = new StemSeparator(context, source, { workerUrl: 'w.js', wasmPath: '', localBaseUrls: [] }, s => statuses.push(s.state));
+            const sep = new StemSeparator(context, source, { workerUrl: 'w.js', wasmPath: '', localBaseUrls: [], retryDelaysMs }, s => statuses.push(s.state));
             return { sep, modules, statuses };
         }
         const types = () => workers[0].messages.map(m => m.type);
@@ -216,6 +219,183 @@ describe('stem separator', () => {
             expect(t.filter(x => x === 'load').length).toBe(1);
             expect(t.lastIndexOf('load')).toBeGreaterThan(t.lastIndexOf('unload'));
             expect(taps[0].messages.filter(m => m.on === true).length).toBe(1);
+        });
+
+        it('the download\'s progress comes into the status, and a new load (a retry) starts without it', async () => {
+            const { sep, modules } = make();
+            const p1 = sep.setModel('htdemucs', 'wasm');
+            await flush();
+            modules[0].resolve();
+            await p1;
+            const download = { files: 3, filesTotal: 22, bytes: 18e6, bytesTotal: 125886563, cached: false };
+            (sep as any).onWorkerMessage({ type: 'status', state: 'loading', model: 'htdemucs', message: 'HTDemucs: 3 of 22 files', download });
+            expect(sep.currentStatus.download).toEqual(download);
+            (sep as any).onWorkerMessage({ type: 'status', state: 'error', model: 'htdemucs', message: 'HTTP 503' });
+            expect(sep.currentStatus.download).toBeUndefined();
+            (sep as any).onWorkerMessage({ type: 'status', state: 'loading', model: 'htdemucs', download });
+            (workers[0] as any).terminate = () => { };
+            (sep as any).status.state = 'error';
+            const p2 = sep.retry();
+            expect(sep.currentStatus.state).toBe('loading');
+            expect(sep.currentStatus.download).toBeUndefined();
+            modules[1]?.resolve();
+            await p2;
+            // Off clears it too
+            (sep as any).onWorkerMessage({ type: 'status', state: 'loading', model: 'htdemucs', download });
+            await sep.setModel(undefined, 'wasm');
+            expect(sep.currentStatus.download).toBeUndefined();
+        });
+
+        it('the status is emitted only when it changes: the same worker status twice emits once', async () => {
+            const emitted: any[] = [];
+            const context: any = { audioWorklet: { addModule: async () => { } }, createGain: () => ({ gain: { value: 1 }, connect() { } }), destination: {} };
+            const sep = new StemSeparator(context, { connect() { } } as any, { workerUrl: 'w.js', wasmPath: '', localBaseUrls: [] }, s => emitted.push(s));
+            await sep.setModel('htdemucs', 'wasm');
+            const n = emitted.length;
+            const msg = { type: 'status', state: 'loading', model: 'htdemucs', message: 'Loading HTDemucs' };
+            (sep as any).onWorkerMessage(msg);
+            (sep as any).onWorkerMessage(msg);
+            expect(emitted.length - n).toBe(0);
+            const download = { files: 1, filesTotal: 22, bytes: 6e6, bytesTotal: 125886563, cached: false };
+            (sep as any).onWorkerMessage({ ...msg, download });
+            (sep as any).onWorkerMessage({ ...msg, download: { ...download, files: 2, bytes: 12e6 } });
+            expect(emitted.length - n).toBe(2);
+        });
+
+        describe('the model load retries by itself (Ludo, 2026-12-20: one "Failed to fetch" cost the stems for the visit)', () => {
+            const fail = (sep: StemSeparator, message = 'TypeError: Failed to fetch') => (sep as any).onWorkerMessage({ type: 'status', state: 'error', model: 'htdemucs', message });
+            const wait = (ms: number) => new Promise(r => setTimeout(r, ms));
+            const loads = () => workers.map(w => w.messages.filter(m => m.type === 'load').length);
+
+            async function started(delays = [5, 10]) {
+                const h = make(delays);
+                const p = h.sep.setModel('htdemucs', 'wasm');
+                await flush();
+                h.modules[0].resolve();
+                await p;
+                return h;
+            }
+
+            it('a failure before any runner: says it retries (still loading), loads again on a fresh worker after the delay', async () => {
+                const { sep, statuses } = await started();
+                fail(sep);
+                expect(sep.currentStatus.state).toBe('loading');
+                expect(sep.currentStatus.message).toMatch(/retrying/);
+                expect(sep.currentStatus.message).toMatch(/Failed to fetch/);
+                expect(statuses).not.toContain('error');
+                expect(workers.length).toBe(1);
+                await wait(40);
+                expect(workers.length).toBe(2);
+                expect(workers[0].terminated).toBe(true);
+                expect(loads()).toEqual([1, 1]);
+                expect(sep.currentStatus.state).toBe('loading');
+            });
+
+            it('twice at most, then the error stays (the Retry badge)', async () => {
+                const { sep, statuses } = await started();
+                fail(sep);
+                await wait(40);
+                fail(sep);
+                await wait(60);
+                expect(workers.length).toBe(3);
+                fail(sep);
+                expect(sep.currentStatus.state).toBe('error');
+                expect(sep.currentStatus.message).not.toMatch(/retrying/);
+                await wait(60);
+                expect(workers.length).toBe(3);
+                expect(statuses.filter(s => s === 'error').length).toBe(1);
+            });
+
+            it('a failure after the runner was made (a run failed) is not retried', async () => {
+                const { sep } = await started();
+                (sep as any).onWorkerMessage({ type: 'status', state: 'ready', model: 'htdemucs', message: 'HTDemucs on wasm' });
+                fail(sep, 'run failed');
+                expect(sep.currentStatus.state).toBe('error');
+                await wait(40);
+                expect(workers.length).toBe(1);
+            });
+
+            it('a dead worker (onerror) before any runner is retried too', async () => {
+                const { sep } = await started();
+                workers[0].onerror({ message: 'boom' });
+                expect(sep.currentStatus.state).toBe('loading');
+                expect(sep.currentStatus.message).toMatch(/retrying/);
+                await wait(40);
+                expect(workers.length).toBe(2);
+            });
+
+            it('Off during the wait: nothing loads', async () => {
+                const { sep } = await started();
+                fail(sep);
+                await sep.setModel(undefined, 'wasm');
+                await wait(40);
+                expect(workers.length).toBe(1);
+                expect(sep.currentStatus.state).toBe('off');
+            });
+
+            it('another provider during the wait: the new request loads once, the old retry never fires', async () => {
+                const { sep } = await started();
+                fail(sep);
+                await sep.setModel('htdemucs', 'webgpu');
+                await wait(40);
+                const all = workers.flatMap(w => w.messages.filter(m => m.type === 'load').map(m => m.executionProvider));
+                expect(all).toEqual(['wasm', 'webgpu']);
+            });
+
+            it('the Retry button during the wait does nothing (it is loading): one reload, not two', async () => {
+                const { sep } = await started();
+                fail(sep);
+                await sep.retry();
+                await wait(40);
+                expect(workers.length).toBe(2);
+                expect(loads()).toEqual([1, 1]);
+            });
+
+            it('one failure counts once: the worker that posted the error and then died (onerror) does not use up the second retry', async () => {
+                const { sep } = await started();
+                fail(sep);
+                workers[0].onerror({ message: 'x' });
+                expect(sep.currentStatus.message).toMatch(/1 of 2/);
+                await wait(40);
+                expect(workers.length).toBe(2);
+                fail(sep);
+                expect(sep.currentStatus.message).toMatch(/2 of 2/);
+                // the second retry's timer must not run into the next test
+                await wait(40);
+            });
+
+            it('dispose during the wait: nothing loads', async () => {
+                const { sep } = await started();
+                fail(sep);
+                (sep as any).tap = undefined;
+                (sep as any).tapSink = undefined;
+                sep.dispose();
+                await wait(40);
+                expect(workers.length).toBe(1);
+            });
+
+            it('the Retry button after the retries ran out starts with a fresh count', async () => {
+                const { sep } = await started();
+                fail(sep);
+                await wait(40);
+                fail(sep);
+                await wait(60);
+                fail(sep);
+                expect(sep.currentStatus.state).toBe('error');
+                const p = sep.retry();
+                await flush();
+                fail(sep);
+                expect(sep.currentStatus.message).toMatch(/retrying/);
+                await p;
+                await wait(40);
+                expect(workers.length).toBe(5);
+            });
+
+            it('the default is two retries, about 2 s then 5 s', async () => {
+                const sep = new StemSeparator({} as any, {} as any, { workerUrl: 'w.js', wasmPath: '', localBaseUrls: [] }, () => { });
+                expect(StemRetryDelaysMs).toEqual([2000, 5000]);
+                expect((sep as any).retryDelays).toEqual(StemRetryDelaysMs);
+            });
         });
 
         it('null control: the success path calls addModule once', async () => {

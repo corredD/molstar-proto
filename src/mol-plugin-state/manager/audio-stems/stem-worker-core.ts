@@ -13,7 +13,7 @@
 import { LinearResampler, StemSampleRate } from './dsp';
 import { EventContextS, EventHoldBackS, StemEventDetector } from './stem-events';
 import { StemModelId, StemModels, StemNames, StemRunner, StemRunResult } from './stem-models';
-import type { StemWorkerEvents, StemWorkerListen, StemWorkerRequest, StemWorkerResponse } from './stem-worker-protocol';
+import type { StemModelDownload, StemWorkerEvents, StemWorkerListen, StemWorkerRequest, StemWorkerResponse } from './stem-worker-protocol';
 
 /**
  * a run is counted to deliver this much sooner than its measured compute (a frame stall, a slower run than the last ones):
@@ -26,11 +26,21 @@ const ComputeRuns = 5;
 
 export type StemExecutionProvider = 'webgpu' | 'wasm';
 
+const megabytes = (bytes: number) => Math.round(bytes / 1e6);
+
+/** the loading message once files have landed: the model, how many of its files, and where they came from */
+function downloadMessage(label: string, d: StemModelDownload) {
+    const files = `${d.files} of ${d.filesTotal} files`;
+    return d.cached ? `${label}: ${files} read from this browser's cache`
+        : `${label}: ${files} downloaded, ${megabytes(d.bytes)} of ${megabytes(d.bytesTotal)} MB`;
+}
+
 export type StemWorkerPorts = {
     post(message: StemWorkerResponse, transfer?: Transferable[]): void,
     /** sets the runtime up for a load; the provider it can run (wasm when WebGPU was asked for and there is no GPU) */
     prepare(wasmPath: string, executionProvider: StemExecutionProvider): StemExecutionProvider,
-    createRunner(id: StemModelId, baseUrl: string, executionProvider: StemExecutionProvider): Promise<StemRunner>,
+    /** `onFile`: called as each of the model's files lands (once per file: not again for a refetch of refused bytes) */
+    createRunner(id: StemModelId, baseUrl: string, executionProvider: StemExecutionProvider, onFile: (file: { bytes: number, cached: boolean }) => void): Promise<StemRunner>,
     /** milliseconds, for the compute time of a run */
     now(): number,
 };
@@ -203,16 +213,29 @@ export class StemWorkerCore {
         this.resetWindow();
         const ep = this.ports.prepare(wasmPath, executionProvider);
         let lastError: unknown;
+        const info = StemModels[id];
         for (const baseUrl of baseUrls) {
-            this.ports.post({ type: 'status', state: 'loading', model: id, message: `Loading ${StemModels[id].label} from ${baseUrl}` });
+            // where the bytes come from is known once the first file lands: until then the model alone
+            this.ports.post({ type: 'status', state: 'loading', model: id, message: `Loading ${info.label}` });
+            // each base URL counts from 0: a failed one leaves no progress behind
+            const download: StemModelDownload = { files: 0, filesTotal: info.files.length, bytes: 0, bytesTotal: info.downloadBytes, cached: true };
+            const onFile = (file: { bytes: number, cached: boolean }) => {
+                if (gen !== this.generation) return;
+                download.files++;
+                download.bytes += file.bytes;
+                download.cached = download.cached && file.cached;
+                this.ports.post({ type: 'status', state: 'loading', model: id, message: downloadMessage(info.label, download), download: { ...download } });
+            };
             try {
-                const r = await this.ports.createRunner(id, baseUrl, ep);
+                const r = await this.ports.createRunner(id, baseUrl, ep, onFile);
                 if (gen !== this.generation) {
                     await r.dispose();
                     return;
                 }
                 this.runner = r;
                 this.ports.post({ type: 'status', state: 'ready', model: id, message: `${StemModels[id].label} on ${ep}`, executionProvider: ep });
+                // the audio gathered during the download (and a paused song sends no more): its first run starts now
+                void this.maybeRun();
                 return;
             } catch (e) {
                 lastError = e;

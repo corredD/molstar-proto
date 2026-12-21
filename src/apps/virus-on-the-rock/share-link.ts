@@ -397,6 +397,8 @@ export type ShareApplyPorts = {
     play(): Promise<unknown>,
     /** the message is HTML-escaped already (a toast renders markup) */
     notify(message: string, error: boolean): void,
+    /** a good link is being opened: called once, before anything loads (the app turns Random off: the link's model stays) */
+    opened?(): void,
 };
 
 const HtmlEscapes: Record<string, string> = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', '\'': '&#39;' };
@@ -465,6 +467,7 @@ export async function openShareLink(hash: string, rawPorts: ShareApplyPorts): Pr
         ports.notify(decoded.error, true);
         return false;
     }
+    ports.opened?.();
     const shared = resolveShareDocument(decoded.doc);
     const notes = [...decoded.notes];
     await loadSharedStructure(ports, shared.structure ?? { meso: DefaultMesoscaleId }, notes);

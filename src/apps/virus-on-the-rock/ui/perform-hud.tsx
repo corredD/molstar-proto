@@ -14,7 +14,7 @@ import { AudioScopeSlotCount, narrowedRouteCount } from '../../../mol-plugin-sta
 import type { VirusOnTheRockApp } from '../app';
 import { AudioUrlPresets, DefaultAudioUrlPreset, DefaultPdbId, FeaturedPresetNames, IsLocalHost, MesoscaleExamples } from '../catalog';
 import { CapsidNames, RandomStructurePdbIds } from '../random-structures';
-import { formatPresetLabel, playNudge, type VirusOnTheRockState } from '../state';
+import { formatPresetLabel, playButtonTitle, playNudge, type VirusOnTheRockState } from '../state';
 import { AxisModeCard } from './cards/axis-mode';
 import { EntriesCard } from './cards/entries';
 import { EntryCardSlot } from './cards/entry-card';
@@ -40,6 +40,7 @@ const selectPerform = (s: VirusOnTheRockState) => ({
     audioLoaded: s.audioLoaded,
     audioPlaying: s.audioPlaying,
     playNudge: playNudge(s),
+    playTitle: playButtonTitle(s),
     activePreset: s.activePreset,
     representationMode: s.representationMode,
     randomPerSong: s.randomPerSong,
@@ -361,7 +362,7 @@ export function PerformHud({ app }: { app: VirusOnTheRockApp }) {
                         type='button'
                         className={`votr-alt-btn is-primary ${state.playNudge ? 'votr-play-nudge' : ''}`}
                         disabled={!state.audioLoaded}
-                        title={state.audioPlaying ? 'Pause Current' : state.playNudge ? 'Click to play: the browser did not start the music' : 'Play Current'}
+                        title={state.playTitle}
                         onClick={() => state.audioPlaying ? app.pauseAudio() : void app.playAudio()}
                     >
                         {state.audioPlaying ? '⏸' : '▶'}

@@ -55,6 +55,8 @@ import { createStructureColorThemeParams } from '../../mol-plugin-state/helpers/
 import { getClipPlaneProps, sameClip, type ClipPlane } from './clip-plane';
 import { AxisCycleTarget, LoadedEntry, VirusOnTheRockState, createInitialState, getAssemblyOrderFromCycleTarget, getAxisAnimationPatch, getAxisOptions, getDefaultCycleTargets, getEnabledCycleOptions, getLocalAxisFromCycleTarget, getMotionTargetState, getPresetAnimationPatch, isLocalCycleTarget, sanitizeCycleTargets } from './state';
 import { createRouteMotionsFollower } from './route-motions';
+import { guardStemFill } from './startup-guard';
+import { StemModels } from '../../mol-plugin-state/manager/audio-stems/stem-models';
 import { applyShareFragment, createShareLink, escapeHtml, openShareLink, shareStructureAfterPdb, type ShareSettingsPorts, type ShareSource } from './share-link';
 import { VirusOnTheRockControls } from './ui/controls';
 
@@ -213,6 +215,8 @@ export class VirusOnTheRockApp {
                     audioPlaying: status.playing,
                 });
             }
+            // the guard's play button title reads the model's files (a new object per file landed)
+            if (current.stemHold && current.stemDownload !== status.stemStatus.download) this.patchState({ stemDownload: status.stemStatus.download });
             // a paused scene draws nothing, so the theme route learns of a stop here
             this.themeCycle.update();
         }));
@@ -377,7 +381,7 @@ export class VirusOnTheRockApp {
         }
         await this.syncSelectedStructure();
         try {
-            await this.loadDefaultAudio();
+            await this.loadDefaultAudio(true);
         } catch (error) {
             this.viewer.plugin.log.error(`Failed to load default audio ${DefaultAudioLabel}: ${error}`);
         }
@@ -417,9 +421,11 @@ export class VirusOnTheRockApp {
             loadStructure: async s => {
                 if ('pdb' in s) { if (!await this.loadPdb(s.pdb, true)) throw new Error('no such entry'); } else await this.loadMesoscaleExample(MesoscaleExamples.find(e => e.id === s.meso)!);
             },
-            loadAudio: async a => { if (!a) return this.loadDefaultAudio(); await audio.loadUrl(await resolveAudioUrl(a.url), a.label); this.shareSource = { ...this.shareSource, audio: a }; },
+            loadAudio: async a => { if (!a) return this.loadDefaultAudio(false); await audio.loadUrl(await resolveAudioUrl(a.url), a.label); this.shareSource = { ...this.shareSource, audio: a }; },
             play: () => audio.play(),
             notify: (message, error) => PluginCommands.Toast.Show(plugin, { title: error ? 'Shared link failed' : 'Shared link', message, timeoutMs: 8000 }),
+            // before the audio loads: a song pick (Random) must not replace the link's model
+            opened: () => this.patchState({ randomPerSong: false }),
         });
     }
 
@@ -465,17 +471,55 @@ export class VirusOnTheRockApp {
         this.viewer.plugin.managers.audioReactive.setRoutes(routesFromDrafts(drafts));
     }
 
-    private async loadDefaultAudio() {
+    /**
+     * The default song, played at once (Ludo, 2026-12-20: the 25 s delay line fills while the stem model downloads, so the
+     * wait is the longer of the two, not their sum). `guarded` (the boot, not a shared link): the late guard pauses the
+     * song if the model is still loading when the buffer is nearly drained
+     */
+    private async loadDefaultAudio(guarded: boolean) {
         try {
             await this.viewer.plugin.managers.audioReactive.loadUrl(DefaultAudioUrl, DefaultAudioLabel);
         } catch {
             await this.viewer.plugin.managers.audioReactive.loadUrl(DefaultAudioFallbackUrl, DefaultAudioFallbackLabel);
         }
+        // before play(): the guard reads the status from the first one
+        if (guarded) this.guardStemFill();
         try {
             await this.viewer.plugin.managers.audioReactive.play();
         } catch {
             this.viewer.plugin.log.message(`Default audio loaded, but autoplay was blocked. Use Play to start ${DefaultAudioLabel}.`);
         }
+    }
+
+    /**
+     * The late guard (startup-guard.ts): while it holds the song the play button stays live and its title says why the
+     * song waits (`stemHold`); Play starts it at once. The separator turned `loading` when loadUrl made it: nothing to
+     * guard if the model is in, failed or off
+     */
+    private guardStemFill() {
+        const plugin = this.viewer.plugin, audio = plugin.managers.audioReactive;
+        if (audio.state.status.value.stemStatus.state !== 'loading') return;
+        const guard = guardStemFill({
+            status: audio.state.status,
+            // read when the line is said: the model may have changed since the start
+            label: () => { const m = audio.state.status.value.stemStatus.model; return m ? StemModels[m].label : 'stem'; },
+            // the log panel is hidden in this app: the console shows it too
+            say: message => { plugin.log.message(message); console.info(`[VotR] ${message}`); },
+            setTimer: (ms, fire) => { const t = setTimeout(fire, ms); return () => clearTimeout(t); },
+            userPaused: () => this.state.value.userPaused,
+            // not pauseAudio(): this pause is not the user's
+            pause: () => audio.pause(),
+            resume: () => audio.play(),
+            held: on => {
+                this.patchState(on ? { stemHold: true, stemDownload: audio.state.status.value.stemStatus.download } : { stemHold: false, stemDownload: void 0 });
+                if (on) PluginCommands.Toast.Show(plugin, { title: 'Stem model', message: 'The stem model is still downloading: the music waits for it (first visit only). Play starts it now.', timeoutMs: 8000 });
+            },
+            blocked: () => plugin.log.message(`Autoplay was blocked after the stem model loaded. Use Play to start ${DefaultAudioLabel}.`),
+        });
+        // a dispose ends it
+        const cancel = () => guard.cancel();
+        this.subscriptions.add(cancel);
+        void guard.ended.then(() => this.subscriptions.remove(cancel));
     }
 
     private async resetCamera(keepDirection = false) {
@@ -1547,6 +1591,13 @@ export async function mountVirusOnTheRockApp() {
     const app = await VirusOnTheRockApp.create(pluginTarget, uiTarget);
     (globalThis as typeof globalThis & { virusOnTheRock?: VirusOnTheRockApp }).virusOnTheRock = app;
 
-    window.addEventListener('unload', () => app.dispose(), { once: true });
+    // pagehide, not unload: the page's Permissions-Policy does not allow unload (a console warning). A page kept in the
+    // back/forward cache (persisted) comes back as it was: not disposed
+    const onPageHide = (e: PageTransitionEvent) => {
+        if (e.persisted) return;
+        window.removeEventListener('pagehide', onPageHide);
+        app.dispose();
+    };
+    window.addEventListener('pagehide', onPageHide);
     return app;
 }
