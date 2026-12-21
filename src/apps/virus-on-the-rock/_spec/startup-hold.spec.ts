@@ -5,7 +5,7 @@
  */
 
 import { BehaviorSubject } from 'rxjs';
-import { holdForStemModel, StartupHoldCapMs, type StartupHoldStatus } from '../startup-hold';
+import { holdForStemModel, playAfterHold, StartupHoldCapMs, type StartupHoldStatus } from '../startup-hold';
 
 /** the status port and a timer port the test fires by hand */
 function setup(initial: StartupHoldStatus) {
@@ -94,5 +94,35 @@ describe('the startup hold (Ludo, 2026-12-20: the song waits for the stem model 
         expect(ended()).toBe('cancelled');
         expect(status.observed).toBe(false);
         expect(timers[0].cancelled).toBe(true);
+    });
+});
+
+describe('playing the loaded song after the hold', () => {
+    function run(opts: { before: string, after: string, held: boolean, playRejects?: boolean }) {
+        let label = opts.before;
+        const calls: string[] = [];
+        const done = playAfterHold({
+            source: () => label,
+            hold: async () => { label = opts.after; return opts.held; },
+            play: async () => { calls.push('play'); if (opts.playRejects) throw new Error('NotAllowedError'); },
+            blocked: () => calls.push('blocked'),
+        }).then(() => calls);
+        return done;
+    }
+
+    it('plays the song that was loaded before the hold', async () => {
+        expect(await run({ before: 'a', after: 'a', held: true })).toEqual(['play']);
+    });
+
+    it('a different source loaded during the hold (a shared link, a song pick): it is not played over it', async () => {
+        expect(await run({ before: 'a', after: 'b', held: true })).toEqual([]);
+    });
+
+    it('the hold said not to play (played already, or cancelled): not played', async () => {
+        expect(await run({ before: 'a', after: 'a', held: false })).toEqual([]);
+    });
+
+    it('autoplay blocked: told, not thrown', async () => {
+        expect(await run({ before: 'a', after: 'a', held: true, playRejects: true })).toEqual(['play', 'blocked']);
     });
 });

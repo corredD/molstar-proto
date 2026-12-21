@@ -50,3 +50,28 @@ export function holdForStemModel(ports: StartupHoldPorts): { result: Promise<Sta
     }));
     return { result, cancel: () => end('cancelled') };
 }
+
+export type PlayAfterHoldPorts = {
+    /** the loaded source's label now (undefined: none) */
+    source(): string | undefined,
+    /** the hold; true: play the song now */
+    hold(): Promise<boolean>,
+    play(): Promise<unknown>,
+    /** play() was refused (the browser's autoplay rule) */
+    blocked(): void,
+};
+
+/**
+ * Holds, then plays the song that was loaded before the hold. Another source loaded meanwhile (a shared link, a song
+ * pick) is not played over: the hold's end means nothing for it
+ */
+export async function playAfterHold(ports: PlayAfterHoldPorts): Promise<void> {
+    const before = ports.source();
+    if (!await ports.hold()) return;
+    if (ports.source() !== before) return;
+    try {
+        await ports.play();
+    } catch {
+        ports.blocked();
+    }
+}

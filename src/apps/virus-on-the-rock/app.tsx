@@ -55,7 +55,7 @@ import { createStructureColorThemeParams } from '../../mol-plugin-state/helpers/
 import { getClipPlaneProps, sameClip, type ClipPlane } from './clip-plane';
 import { AxisCycleTarget, LoadedEntry, VirusOnTheRockState, createInitialState, getAssemblyOrderFromCycleTarget, getAxisAnimationPatch, getAxisOptions, getDefaultCycleTargets, getEnabledCycleOptions, getLocalAxisFromCycleTarget, getMotionTargetState, getPresetAnimationPatch, isLocalCycleTarget, sanitizeCycleTargets } from './state';
 import { createRouteMotionsFollower } from './route-motions';
-import { holdForStemModel, StartupHoldCapMs } from './startup-hold';
+import { holdForStemModel, playAfterHold, StartupHoldCapMs } from './startup-hold';
 import { StemModels } from '../../mol-plugin-state/manager/audio-stems/stem-models';
 import { applyShareFragment, createShareLink, escapeHtml, openShareLink, shareStructureAfterPdb, type ShareSettingsPorts, type ShareSource } from './share-link';
 import { VirusOnTheRockControls } from './ui/controls';
@@ -477,12 +477,13 @@ export class VirusOnTheRockApp {
         } catch {
             await this.viewer.plugin.managers.audioReactive.loadUrl(DefaultAudioFallbackUrl, DefaultAudioFallbackLabel);
         }
-        if (!await this.holdForStemModel()) return;
-        try {
-            await this.viewer.plugin.managers.audioReactive.play();
-        } catch {
-            this.viewer.plugin.log.message(`Default audio loaded, but autoplay was blocked. Use Play to start ${DefaultAudioLabel}.`);
-        }
+        const audio = this.viewer.plugin.managers.audioReactive;
+        await playAfterHold({
+            source: () => audio.state.status.value.sourceLabel,
+            hold: () => this.holdForStemModel(),
+            play: () => audio.play(),
+            blocked: () => this.viewer.plugin.log.message(`Default audio loaded, but autoplay was blocked. Use Play to start ${DefaultAudioLabel}.`),
+        });
     }
 
     /**
