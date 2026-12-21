@@ -150,3 +150,56 @@ N5 title reader after a dispose, N6 pagehide registered after the hold (tab clos
 
 **Size**: ~239 production lines added over 11 files (brief ~200): the sizes, the status plumbing and the review fixes
 (`playAfterHold`, share `opened()` port, `stemDownload` state) took the extra.
+
+## Rework: no hold, the fill runs during the download (Ludo, 2026-12-20)
+
+Ludo: "can we do the 25 sec caching while downloading the model?" The first build held `play()` while the model
+downloaded, so a first visit waited download + 25 s before any sound. Measured by the lane owner in a real browser (empty
+cache, music started by hand at t=0): countdown 24.6 s; model 17 MB at t=3, 46 at t=6, 119 at t=8, 126 at t=10; warming
+t=12, running t=14; at t=25 countdown 0.8 s; **t=28 stemsSeparated true with headroom 21 s**. The separator already
+supports it: `setModel` turns the tap on right after posting `load`, the worker accepts audio once `this.model` is set,
+`resetWindow()` runs before the download and the ring is sized to the heard delay, so the audio captured during the
+download is kept and processed once the runner exists. The wait is max(25 s, download).
+
+**Built** (new commits, none amended; tests first, each failing in its own commit):
+1. `c5e1fc2aab` test (failing), `13e65b7014` core: `stem-separator.ts` retries a load that fails before any runner
+   (the worker's `error`, or the worker's own error) twice, after about 2 s then 5 s (`StemRetryDelaysMs`, option
+   `retryDelaysMs`). The status stays `loading` and its message says "HTDemucs failed to load (TypeError: Failed to
+   fetch): retrying in 2 s (1 of 2)"; then `error` and the Retry badge, whose `retry()` starts with a fresh count. One
+   timer, cleared by any new request (Off, another model or provider, dispose), so a retry cannot run twice or over a
+   changed request; a failure after a runner was made (a run's) is not retried. Listed in `_spec/core-changes.md`. Why in
+   core and `loading`, not `error` + an app timer: the guard below reads `loading` as "still coming", so a retry wait must
+   not look like a failure. (Ludo saw "Failed to fetch" on 2 of 4 fresh loads on this machine; a manual Retry always worked.)
+2. failing test commit, then `startup-hold.ts` becomes `startup-guard.ts` and the hold is gone: `loadDefaultAudio(guarded)`
+   plays at once as it did before the lane. The late guard (pure, ports; `_spec/startup-guard.spec.ts`, 21 cases):
+   when the model is still `loading` and the music, never heard yet, is heard in under 1.5 s (`heardInMs`), it pauses the
+   song (`audio.pause()`, not `pauseAudio()`: not the user's pause), a toast and the log say so, `stemHold` makes the play
+   button's title say why; it resumes when the state leaves `loading` (ready or error), at the 10 minute cap or if the
+   user presses Play (the guard then lets go). At most once per source; never if `userPaused` (checked at the trigger and at
+   the resume) or the user paused earlier (playing went false on its own); never on a shared link (`loadDefaultAudio(false)`);
+   it ends on another source, on the music being heard, and on dispose.
+3. Kept from the lane: the download message and MB counter, the badge, "first visit only", the cached wording,
+   `pagehide`, `plugin.log` + console lines, `playButtonTitle`/`playNudge` with `stemHold`. Removed with the hold: the
+   `playAfterHold` source-changed check (nothing waits now) and `VirusOnTheRockApp.create` no longer stays pending.
+4. Specs: `features.md` (the boot row, the status row, Retry), `ui.md` (the play button title, the retry line).
+
+**Probe** (headless Metal Chromium, port 1355, one browser at a time, server stopped after):
+- The song starts at once: playing with `heardInMs` 24.6 s at t=3.5 and 24.9 at t=6.3, `stemHold` false.
+- The retry in the real worker: the first load failed with "TypeError: Failed to fetch", the status read "retrying in 2 s
+  (1 of 2)" and stayed `loading`, the second try downloaded all 22 files (126 MB, counting up), warming at t=17, running
+  at t=21, **stemsSeparated true at t=31 with 14 s headroom while the music became audible (heardInMs 0 at t=31)**. So
+  in this headless run the download did work (the earlier probe's all-fail was this same intermittent failure).
+- The guard: Hugging Face requests held open by the browser context (a download that never finishes): the song played at
+  once (24.6 s buffer), at t~27 the buffer reached 1.5 s and the song paused (`playing` false, `stemHold` true, log line
+  said so); after 6 s the model was set Off (the stand-in for it arriving or failing): the song resumed with its buffer
+  intact (heardInMs 1.0 s, 0.4 s, 0, then heard), the log said it resumed. The pause froze the delay line as designed.
+- Not covered: the guard with a model that really arrives late (only Off stood in), the guard's toast (not looked at),
+  Chrome headed, autoplay with a real user gesture. Observed, not caused by this change and not chased: in the retry run the
+  separator's headroom fell 1:1 with the playback after t=31 (14 s at t=31, negative at t=46, `stemsSeparated` false): the
+  headless GPU did not keep the model ahead of real time for more than ~15 s. Ludo's run kept 21 s at t=28; to be checked on his machine
+  (the same separator code ran before this lane).
+
+**Checks**: lint (0 errors), tsc, jest over src/mol-plugin-state and src/apps/virus-on-the-rock, the production build.
+
+**Size**: the rework adds about 70 production lines in `startup-guard.ts` net (it replaces `startup-hold.ts`'s 86), +45 in
+`stem-separator.ts`, about 30 in `app.tsx`.
