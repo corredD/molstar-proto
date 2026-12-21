@@ -1577,6 +1577,13 @@ export async function mountVirusOnTheRockApp() {
     const app = await VirusOnTheRockApp.create(pluginTarget, uiTarget);
     (globalThis as typeof globalThis & { virusOnTheRock?: VirusOnTheRockApp }).virusOnTheRock = app;
 
-    window.addEventListener('unload', () => app.dispose(), { once: true });
+    // pagehide, not unload: the page's Permissions-Policy does not allow unload (a console warning). A page kept in the
+    // back/forward cache (persisted) comes back as it was: not disposed
+    const onPageHide = (e: PageTransitionEvent) => {
+        if (e.persisted) return;
+        window.removeEventListener('pagehide', onPageHide);
+        app.dispose();
+    };
+    window.addEventListener('pagehide', onPageHide);
     return app;
 }
