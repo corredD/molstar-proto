@@ -120,3 +120,12 @@ is still downloading (`playButtonTitle`). `plugin.log.message` when the hold sta
   but paused; whether autoplay is still allowed after the hold (no user gesture either way; a refusal leaves the
   pulse as before); that the worklet's `addModule` resolves on a suspended context (the load starts before play);
   that the message counts up and the console has no `unload` warning; the probe's sizes and timings.
+- `VirusOnTheRockApp.create` (and `mountVirusOnTheRockApp`) now stays pending through the hold: `window.virusOnTheRock`
+  and the `pagehide` listener are set only after it (as `unload` was), so a tab closed during a first visit's hold is
+  not disposed by the app (the page goes away anyway). `__vorProbe` is set before `initializeDefaults`; no script in
+  `scripts/` waits on `window.virusOnTheRock`. On a shared link without audio, `randomPerSong: false` is patched after
+  the hold; meanwhile no song change can fire (`feedSongDetector` reads nothing until `heardPlaying`).
+- No other `unload` listener in VotR's sources or its build (`onunload` in `molstar.js` is React's attribute map); the
+  viewer's and the mesoscale explorer's `index.html` still have theirs (not VotR's pages).
+- A cached visit still holds through the WebGPU warm-up (about 5–7 s, stem-cache progress): quick, not instant.
+- Not unit-tested: the `fresh` filter in `stem-worker.ts` (worker wiring; only the probe covers it).
