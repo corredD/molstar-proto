@@ -13,7 +13,7 @@ import type { StemEventValues } from '../audio-routing';
 import { EventHoldBackS, StemEventKinds } from './stem-events';
 import { StemModelId, StemModels, StemName, StemNames } from './stem-models';
 import type { StemPlayer } from './stem-player';
-import type { StemWorkerRequest, StemWorkerResponse } from './stem-worker-protocol';
+import type { StemModelDownload, StemWorkerRequest, StemWorkerResponse } from './stem-worker-protocol';
 
 export type StemLevels = Record<StemName, number>;
 
@@ -30,6 +30,8 @@ export type StemSeparatorStatus = {
     lostMs?: number,
     /** how long after its first audio was heard the last run arrived (a run slower than the delay allows): 0 on time */
     lateMs?: number,
+    /** while loading: the model's files so far (none before the first lands; cleared by a new load, Off, ready or an error) */
+    download?: StemModelDownload,
 };
 
 export type StemSeparatorOptions = {
@@ -228,7 +230,9 @@ export class StemSeparator {
         return this.status;
     }
 
+    /** the status's one write path: emitted only when a field changes */
     private setStatus(status: Partial<StemSeparatorStatus>) {
+        if ((Object.keys(status) as (keyof StemSeparatorStatus)[]).every(k => status[k] === this.status[k])) return;
         this.status = { ...this.status, ...status };
         this.onStatus(this.status);
     }
@@ -301,10 +305,10 @@ export class StemSeparator {
         if (!id) {
             this.tap?.port.postMessage({ on: false });
             this.post({ type: 'unload' });
-            this.setStatus({ model: undefined, state: 'off', message: undefined, loadFactor: undefined, headroom: undefined });
+            this.setStatus({ model: undefined, state: 'off', message: undefined, loadFactor: undefined, headroom: undefined, download: undefined });
             return;
         }
-        this.setStatus({ model: id, state: 'loading', message: `Loading ${StemModels[id].label}`, loadFactor: undefined, headroom: undefined });
+        this.setStatus({ model: id, state: 'loading', message: `Loading ${StemModels[id].label}`, loadFactor: undefined, headroom: undefined, download: undefined });
         try {
             this.ensureWorker();
             await this.ensureTap();
@@ -368,8 +372,8 @@ export class StemSeparator {
     private onWorkerMessage(msg: StemWorkerResponse) {
         if (msg.model !== this.model) return;
         if (msg.type === 'status') {
-            if (msg.state === 'ready') this.setStatus({ state: 'warming', message: msg.message, executionProvider: msg.executionProvider });
-            else this.setStatus({ state: msg.state, message: msg.message });
+            if (msg.state === 'ready') this.setStatus({ state: 'warming', message: msg.message, executionProvider: msg.executionProvider, download: undefined });
+            else this.setStatus({ state: msg.state, message: msg.message, download: msg.download });
             return;
         }
         // a run posted before the last reset or model change (in transit when it came): its audio was flushed

@@ -44,7 +44,15 @@ const core = new StemWorkerCore({
         ort.env.logLevel = 'error';
         return executionProvider === 'webgpu' && !(navigator as { gpu?: unknown }).gpu ? 'wasm' : executionProvider;
     },
-    createRunner: (id, baseUrl, executionProvider) => createWarmStemRunner(id, { ort, baseUrl, loadBytes, executionProvider, yieldToRenderer }),
+    createRunner: (id, baseUrl, executionProvider, onFile) => createWarmStemRunner(id, {
+        ort, baseUrl, executionProvider, yieldToRenderer,
+        // a refetch of bytes the runtime refused (fresh) is a file already counted
+        loadBytes: async (url, fresh) => {
+            const r = await loadBytes(url, fresh);
+            if (!fresh) onFile({ bytes: r.bytes.byteLength, cached: r.cached });
+            return r;
+        },
+    }),
     now: () => performance.now(),
 });
 

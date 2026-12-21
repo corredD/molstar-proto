@@ -150,6 +150,98 @@ describe('stem worker core', () => {
     });
 });
 
+describe('stem worker core: the download\'s progress', () => {
+    type File = { bytes: number, cached: boolean };
+    /** a core whose runner, per base URL, lands `files` (through onFile) and then loads, or fails */
+    function setupFiles(perBase: Record<string, { files: File[], fail?: boolean }>) {
+        const posted: StemWorkerResponse[] = [];
+        let landing: (() => void) | undefined;
+        const core = new StemWorkerCore({
+            post: m => posted.push(m),
+            prepare: (_, ep) => ep,
+            createRunner: async (_id, baseUrl, _ep, onFile) => {
+                const plan = perBase[baseUrl];
+                for (const f of plan.files) {
+                    // a test can hold the load between two files
+                    await new Promise<void>(r => { landing = r; if (!holding) r(); });
+                    onFile(f);
+                }
+                if (plan.fail) throw new Error(`${baseUrl}: not here`);
+                return fakeRunner().runner;
+            },
+            now: () => 0,
+        });
+        let holding = false;
+        const hold = (on: boolean) => { holding = on; if (!on) landing?.(); };
+        const loading = () => posted.filter(m => m.type === 'status' && m.state === 'loading') as Extract<StemWorkerResponse, { type: 'status' }>[];
+        return { core, posted, loading, hold };
+    }
+    const load = (baseUrls: string[]): StemWorkerRequest => ({ type: 'load', model: 'htdemucs', baseUrls, executionProvider: 'wasm', wasmPath: '' });
+    const info = StemModels.htdemucs;
+
+    it('reports each file as it lands: the files and bytes so far, of the model\'s files and stated size', async () => {
+        const { core, loading } = setupFiles({ 'remote/': { files: [{ bytes: 6e6, cached: false }, { bytes: 5e6, cached: false }] } });
+        core.handle(load(['remote/']));
+        await flush();
+        const ls = loading();
+        // before any file: no progress, nothing said of where the bytes come from
+        expect(ls[0].download).toBeUndefined();
+        expect(ls.slice(1).map(m => m.download)).toEqual([
+            { files: 1, filesTotal: info.files.length, bytes: 6e6, bytesTotal: info.downloadBytes, cached: false },
+            { files: 2, filesTotal: info.files.length, bytes: 11e6, bytesTotal: info.downloadBytes, cached: false },
+        ]);
+    });
+
+    it('says the bytes came from the cache only while every file did', async () => {
+        const { core, loading } = setupFiles({ 'remote/': { files: [{ bytes: 1, cached: true }, { bytes: 1, cached: false }, { bytes: 1, cached: true }] } });
+        core.handle(load(['remote/']));
+        await flush();
+        expect(loading().slice(1).map(m => m.download!.cached)).toEqual([true, false, false]);
+    });
+
+    it('the message names the model and where the bytes come from, never a base URL', async () => {
+        const { core, loading } = setupFiles({
+            'https://site.example/models/stems/htdemucs/': { files: [], fail: true },
+            'remote/': { files: [{ bytes: 1, cached: true }] },
+        });
+        core.handle(load(['https://site.example/models/stems/htdemucs/', 'remote/']));
+        await flush();
+        const messages = loading().map(m => m.message!);
+        for (const m of messages) {
+            expect(m).toContain(info.label);
+            expect(m).not.toMatch(/https?:|remote\//);
+        }
+        expect(messages[messages.length - 1]).toMatch(/cache/);
+    });
+
+    it('a base URL that fails after a file landed leaves no progress behind: the next one counts from 0', async () => {
+        const { core, loading } = setupFiles({
+            'local/': { files: [{ bytes: 900, cached: false }], fail: true },
+            'remote/': { files: [{ bytes: 5e6, cached: false }] },
+        });
+        core.handle(load(['local/', 'remote/']));
+        await flush();
+        const downloads = loading().map(m => m.download);
+        // local: none, then its file; remote: none, then its own file counted from 0
+        expect(downloads.map(d => d?.files)).toEqual([undefined, 1, undefined, 1]);
+        expect(downloads[3]!.bytes).toBe(5e6);
+    });
+
+    it('a load that was unloaded posts no progress for the files that land after', async () => {
+        const { core, posted, hold } = setupFiles({ 'remote/': { files: [{ bytes: 1, cached: false }, { bytes: 1, cached: false }] } });
+        hold(true);
+        core.handle(load(['remote/']));
+        await flush();
+        core.handle({ type: 'unload' });
+        const before = posted.length;
+        hold(false);
+        await flush();
+        hold(false);
+        await flush();
+        expect(posted.slice(before).filter(m => m.type === 'status' && m.download)).toEqual([]);
+    });
+});
+
 /**
  * drums on the left, bass on the right (an identity separation reads them back): kicks every 0.5 s and hats between,
  * bass notes every second, their loudness drawn at random

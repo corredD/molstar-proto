@@ -20,8 +20,15 @@ export type StemWorkerRequest =
     /** captured audio at the context's rate; `time`: the audio-context time of its first sample */
     | { type: 'audio', left: Float32Array, right: Float32Array, sampleRate: number, time: number };
 
+/**
+ * A model load's files so far, from the base URL being tried: how many landed of the model's files, their bytes of its
+ * stated size (StemModelInfo.downloadBytes), and whether every one came from the browser's cache
+ */
+export type StemModelDownload = { files: number, filesTotal: number, bytes: number, bytesTotal: number, cached: boolean };
+
 export type StemWorkerResponse =
-    | { type: 'status', state: 'loading' | 'ready' | 'error', model: StemModelId, message?: string, executionProvider?: 'webgpu' | 'wasm' }
+    /** `download`: while loading, after each of the model's files lands (none before the first) */
+    | { type: 'status', state: 'loading' | 'ready' | 'error', model: StemModelId, message?: string, executionProvider?: 'webgpu' | 'wasm', download?: StemModelDownload }
     /**
      * one run's frames: the audio-context time of each frame's centre and each stem's energy there; with `events`, the
      * stem events of [from, until) (audio-context seconds; `kinds` indexes StemEventKinds, each kind in time order);

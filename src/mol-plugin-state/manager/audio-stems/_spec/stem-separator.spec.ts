@@ -218,6 +218,47 @@ describe('stem separator', () => {
             expect(taps[0].messages.filter(m => m.on === true).length).toBe(1);
         });
 
+        it('the download\'s progress comes into the status, and a new load (a retry) starts without it', async () => {
+            const { sep, modules } = make();
+            const p1 = sep.setModel('htdemucs', 'wasm');
+            await flush();
+            modules[0].resolve();
+            await p1;
+            const download = { files: 3, filesTotal: 22, bytes: 18e6, bytesTotal: 125886563, cached: false };
+            (sep as any).onWorkerMessage({ type: 'status', state: 'loading', model: 'htdemucs', message: 'HTDemucs: 3 of 22 files', download });
+            expect(sep.currentStatus.download).toEqual(download);
+            (sep as any).onWorkerMessage({ type: 'status', state: 'error', model: 'htdemucs', message: 'HTTP 503' });
+            expect(sep.currentStatus.download).toBeUndefined();
+            (sep as any).onWorkerMessage({ type: 'status', state: 'loading', model: 'htdemucs', download });
+            (workers[0] as any).terminate = () => { };
+            (sep as any).status.state = 'error';
+            const p2 = sep.retry();
+            expect(sep.currentStatus.state).toBe('loading');
+            expect(sep.currentStatus.download).toBeUndefined();
+            modules[1]?.resolve();
+            await p2;
+            // Off clears it too
+            (sep as any).onWorkerMessage({ type: 'status', state: 'loading', model: 'htdemucs', download });
+            await sep.setModel(undefined, 'wasm');
+            expect(sep.currentStatus.download).toBeUndefined();
+        });
+
+        it('the status is emitted only when it changes: the same worker status twice emits once', async () => {
+            const emitted: any[] = [];
+            const context: any = { audioWorklet: { addModule: async () => { } }, createGain: () => ({ gain: { value: 1 }, connect() { } }), destination: {} };
+            const sep = new StemSeparator(context, { connect() { } } as any, { workerUrl: 'w.js', wasmPath: '', localBaseUrls: [] }, s => emitted.push(s));
+            await sep.setModel('htdemucs', 'wasm');
+            const n = emitted.length;
+            const msg = { type: 'status', state: 'loading', model: 'htdemucs', message: 'Loading HTDemucs' };
+            (sep as any).onWorkerMessage(msg);
+            (sep as any).onWorkerMessage(msg);
+            expect(emitted.length - n).toBe(0);
+            const download = { files: 1, filesTotal: 22, bytes: 6e6, bytesTotal: 125886563, cached: false };
+            (sep as any).onWorkerMessage({ ...msg, download });
+            (sep as any).onWorkerMessage({ ...msg, download: { ...download, files: 2, bytes: 12e6 } });
+            expect(emitted.length - n).toBe(2);
+        });
+
         it('null control: the success path calls addModule once', async () => {
             const { sep, modules } = make();
             const p = sep.setModel('htdemucs', 'wasm');
