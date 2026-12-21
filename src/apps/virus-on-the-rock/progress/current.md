@@ -8,14 +8,19 @@ queue ([TODO.md](../TODO.md)).
 
 Two lanes at a time (Ludo, 2026-12-02); a lane is cleared once merged.
 
-- stem-first-visit ([progress](2026-12-20-stem-first-visit.md)): a first visit says it is downloading HTDemucs (126 MB) and counts the MB; the show waits for the model before the song starts; `unload` becomes `pagehide`. Building.
-
-Next in the queue: a fast offline export (a song stretch rendered off-screen at a fixed fps with WebCodecs, audio analysis offline; Ludo chose live Rec first, 2026-12-03).
+None. Next in the queue: a fast offline export (a song stretch rendered off-screen at a fixed fps with WebCodecs, audio analysis offline; Ludo chose live Rec first, 2026-12-03).
 
 ## Waiting on Ludo
 
 - **Rec: a "Leave page?" prompt while recording** (a reload loses the take; [rec-live](2026-12-03-rec-live.md)).
 - **P1, approximate spheres** ([perf review](2026-11-30-perf-review.md)): HIV 53 → 19 ms with ring artifacts; a look call. Screenshots in `~/molstar-votr-lanes/_notes/perf-overnight-2026-11-30/scratch/hiv-*.png`.
+
+## Merged 2026-12-20
+
+Published to autinlab.org/playground/virus-on-the-rock/ at 6d753aff33 (site 5d192f5).
+
+- #109 stem-first-visit ([progress](2026-12-20-stem-first-visit.md)): a first visit says "Downloading HTDemucs - N of 126 MB (first visit only)" and counts the MB; the song starts at once, so the 25 s delay line fills during the download and the stems are separated from the first bar heard (measured: audible at 30 s, separated the same second, 18-22 s of headroom held over a minute); a model load that fails before any runner retries itself twice (2 s, 5 s); a late guard pauses the song only if the buffer drains before the model is in; `unload` is now `pagehide`. Open: a retry or seek while the guard holds the song leaves the worker with no audio (needs a core "fill lost" flag); nits in the progress file.
+- Relay (Cloudflare, not this repo): the radio proxy now allows `Icy-MetaData` and exposes `icy-metaint`, so Random reads real song titles on Le Son Parisien and Plus FM (FIP sends none).
 
 ## Merged 2026-12-03
 
