@@ -69,3 +69,54 @@ the song starts after it, and the console has no `unload` warning.
 **Rules:** VotR AGENTS.md How we work; the memory rule (jest `-w 1` with `--max-old-space-size=2048`, one build and
 one browser at a time); never serve on 1338 or build in ~/molstar-votr; probe port 1355; PR to corredD/molstar-proto
 base virus-on-the-rock; no merge.
+
+## Built (Opus subagent, 2026-12-20)
+
+Commits, in order: `8ca940bbb2` (sizes), `8f07a06e2b` (core progress), `59f8e52386` (core-changes), `0e28719745`
+(badge and status text), `bc14e75284` (the hold), `20a781dca6` (wiring), `89d42a1aba` (pagehide), `5b9fa97e43` (spec).
+Production lines: +182 / −19 over 10 files (brief: ~200).
+
+**Status shape.** `StemSeparatorStatus.download?: StemModelDownload = { files, filesTotal, bytes, bytesTotal, cached }`
+(`stem-worker-protocol.ts`), on the worker's `loading` status. The worker posts one per file landed (22 for HTDemucs,
+4 Spleeter, 1 SCNet), counting from 0 for each base URL tried (the site's copy first, which the lab site does not have,
+then the pinned remote); none before the first file (the source is not known yet); none once the load was replaced.
+`cached` is true while every file so far came from Cache Storage. `stem-worker.ts` feeds the `onFile` port from a
+wrapped `loadBytes`; a `fresh` refetch of refused bytes is not counted again (that file keeps its `cached: true`). The
+separator copies it through `setStatus`, clears it on a new load, Off, ready and error, and `setStatus` now emits only
+when a field changes (a shallow check of the patch's keys).
+
+**Messages.** Worker: "Loading HTDemucs" before the first file, then "HTDemucs: 7 of 22 files downloaded, 42 of 126 MB"
+or "HTDemucs: 7 of 22 files read from this browser's cache". App (`ui/cards/stem-status.ts`, extended rather than a new
+file: the badge, its title and the Stems card already read it): "Downloading HTDemucs — 42 of 126 MB (first visit
+only)." / badge "HTDemucs 33%"; "HTDemucs from this browser's cache." / "From cache"; every file in (the WebGPU warm-up
+still `loading`): "HTDemucs downloaded: starting the model..." / "Starting". SCNet is one file: its share goes 0 → all.
+
+**Sizes.** Measured with HEAD Content-Length at the pinned commits: HTDemucs 125,886,563 (the brief's 125,881,245 is
+the 21 pieces; the manifest adds 5,318: `downloadBytes` is the sum over `files`, so the share can reach 100 %),
+Spleeter 78,856,560, SCNet 12,900,277. The test checks each against its description's MB within 1 % (offline).
+
+**The state machine, verified in code.** `loadUrl` → `loadSource` → `ensureAnalyser` (creates the context and the
+source node) → `syncStems` → `new StemSeparator` → `setModel`, which sets `loading` synchronously before its first
+await; all before `waitForLoad`. So after `loadUrl` the status is `loading` unless the model is in, failed or off: no
+"off but about to load" case to wait on. `warming` = the worker's `ready` (after the WebGPU warm-up run, inside
+`createWarmStemRunner`); `running` is set only on a `stems` message, which needs audio through the tap, i.e. playing.
+The hold waits out `loading` alone.
+
+**The hold** (`startup-hold.ts`, ports: the manager's status observable as it is, a timer): ends `ready` on any state
+but `loading`, `cap` at 10 minutes, `played` when `status.playing` turns true (Play, or a new source picked, during
+the hold: the startup then does not play again, so Play then Pause stays paused), `cancelled` on dispose (the cancel
+is in the app's subscriptions). In `loadDefaultAudio` between `loadUrl` and `play()`, so it covers the boot and a
+shared link without its own audio; a shared link with its own audio plays at once as before. `state.stemHold`
+(through `patchState`): the play button stays enabled, does not pulse (`playNudge` is off), its title says the model
+is still downloading (`playButtonTitle`). `plugin.log.message` when the hold starts and if it hits the cap.
+
+**pagehide.** Dispose on `pagehide` unless `persisted` (a page kept in the back/forward cache would come back dead).
+
+**Open, for the lane owner:**
+- "(first visit only)" is a fact for the pinned remote copy (kept in Cache Storage); a site copy next to the app is
+  the HTTP cache's.
+- "The log": I read it as a `plugin.log` line (the log panel is hidden in VotR); a console line is not added.
+- Only a live probe can say: the stream (Le Son Parisien) still plays after a hold of minutes with the element loaded
+  but paused; whether autoplay is still allowed after the hold (no user gesture either way; a refusal leaves the
+  pulse as before); that the worklet's `addModule` resolves on a suspended context (the load starts before play);
+  that the message counts up and the console has no `unload` warning; the probe's sizes and timings.
