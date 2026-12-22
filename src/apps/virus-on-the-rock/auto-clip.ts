@@ -14,8 +14,8 @@ import type { ClipPlane } from './clip-plane';
 
 /** a plane moves this far per unit of drive (cpu-channels.ts) */
 const PlaneStepA = 50;
-/** the full bass moves the plane by this share of the scene radius */
-const Travel = 0.5;
+/** the full bass moves the plane by this share of the scene radius: from the middle to the edge, the slice closed (at half, the usual bass moved it 23 A on 2TBV) */
+const Travel = 1;
 /** the route editor's gain slider */
 const MaxGain = 20;
 
