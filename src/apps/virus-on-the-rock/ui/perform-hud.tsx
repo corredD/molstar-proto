@@ -233,7 +233,7 @@ export function PerformHud({ app }: { app: VirusOnTheRockApp }) {
 
     const zenButton = <button type='button' className='votr-alt-btn' title={zen ? 'Show the HUD' : 'Hide the HUD'} onClick={() => { setDrawerOpen(false); setZen(v => !v); }}>Zen</button>;
 
-    return <div className='vor-perform'>
+    return <div className={`vor-perform ${zen ? 'is-zen' : ''}`}>
         <HeardInBar app={app} />
         {zen ? <div className='votr-c-bottom-right'>
             <div className='votr-alt-pill'>{zenButton}</div>

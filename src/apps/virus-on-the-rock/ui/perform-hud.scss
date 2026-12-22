@@ -176,6 +176,13 @@
     }
 }
 
+/* Zen hides every control over the canvas, so Mol*'s own viewport toolbar goes too (Ludo, 2026-12-21). It sits in
+   Mol*'s #plugin, outside the HUD, hence the reach from the body; hiding the container takes its buttons and any
+   panel they opened (settings, screenshot) with it, so none is left open with no way to close it. */
+body:has(.vor-perform.is-zen) .msp-viewport-controls {
+    display: none;
+}
+
 .votr-c-info {
     font-style: italic;
     font-family: Georgia, 'Times New Roman', serif;
