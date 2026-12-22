@@ -48,7 +48,7 @@ import { createOrderTowerPorts } from './order-tower-ports';
 import { rasterizeTextInCanvas, ShapeSources } from './shape-sources';
 import { createCanvas3DChannelTarget } from './canvas3d-channel-target';
 import { patchIfChanged } from './state-patch';
-import { AudioUrlPresets, BootMotionLoop, DefaultAudioFallbackLabel, DefaultAudioFallbackUrl, DefaultAudioLabel, DefaultAudioSync, DefaultAudioUrl, DefaultEffectKnobs, DefaultMesoscaleId, DefaultPdbId, DefaultPresetName, DefaultRoutingDrafts, DefaultRoutingName, FrameRadiusPadding, LargeStructureElementThreshold, LargeStructureLodLevels, MesoscaleExample, MesoscaleExamples, NearClipAfterCameraReset, RepresentationMode, getBlobSurfaceTypeParams, getDefaultMultiScaleOcclusionProps, getPetworldGroups, getSpacefillTypeParams } from './catalog';
+import { AudioUrlPresets, BootMotionLoop, DefaultAudioFallbackLabel, DefaultAudioFallbackUrl, DefaultAudioLabel, DefaultAudioSync, DefaultAudioUrl, DefaultEffectKnobs, DefaultMesoscaleId, DefaultPdbId, DefaultPresetName, DefaultRoutingDrafts, DefaultRoutingName, FrameRadiusPadding, LargeStructureElementThreshold, LargeStructureLodLevels, MesoscaleExample, MesoscaleExamples, NearClipAfterCameraReset, RepresentationMode, getBlobSurfaceTypeParams, getDefaultPostprocessingProps, getPetworldGroups, getSpacefillTypeParams } from './catalog';
 import { ThemeCycle, type ThemeRouteSettings } from './theme-cycle';
 import { commitInChunks, StructureSyncGate, ThemeSwapChunk } from './theme-commit';
 import { createStructureColorThemeParams } from '../../mol-plugin-state/helpers/structure-representation-params';
@@ -283,7 +283,7 @@ export class VirusOnTheRockApp {
 
         viewer.plugin.canvas3d?.setProps({
             illumination: { enabled: false },
-            postprocessing: getDefaultMultiScaleOcclusionProps(),
+            postprocessing: getDefaultPostprocessingProps(),
         });
 
         viewer.plugin.config.set(

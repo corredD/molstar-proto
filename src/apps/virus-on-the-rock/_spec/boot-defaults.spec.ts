@@ -7,7 +7,7 @@
 import { ParamDefinition as PD } from '../../../mol-util/param-definition';
 import { AudioReactiveAnimationManagerParams, getAudioDelaySeconds } from '../../../mol-plugin-state/manager/audio-reactive-animation';
 import { draftsFromRoutes, routesFromDrafts } from '../../../mol-plugin-state/manager/audio-routing';
-import { DefaultAudioSync, DefaultPresetName, DefaultRepresentationMode, DefaultRoutingDrafts, DefaultRoutingName, MesoscaleExamples } from '../catalog';
+import { DefaultAudioSync, DefaultPresetName, DefaultRepresentationMode, DefaultRoutingDrafts, DefaultRoutingName, getDefaultPostprocessingProps, MesoscaleExamples } from '../catalog';
 import { createInitialState } from '../state';
 import { getAnimationParam } from '../../../mol-geo/geometry/animation';
 
@@ -40,5 +40,14 @@ describe('boot show, Ludo 2026-12-03', () => {
         expect(state.activePreset).toBe('viruspump');
         expect(state.representationMode).toBe('spacefill');
         expect(state.randomPerSong).toBe(true);
+    });
+});
+
+describe('boot lighting (Ludo, 2026-12-21)', () => {
+    it('has shadows of 36 steps over 256 A, with the multi-scale occlusion kept', () => {
+        const p = getDefaultPostprocessingProps();
+        expect(p.shadow.name).toBe('on');
+        expect(p.shadow.params).toMatchObject({ steps: 36, maxDistance: 256 });
+        expect(p.occlusion.params.multiScale.name).toBe('on');
     });
 });
