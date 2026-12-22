@@ -4,12 +4,15 @@
  * @author Ludovic Autin <autin@scripps.edu>
  */
 
+import { Sphere3D } from '../../../mol-math/geometry/primitives/sphere3d';
 import { Vec3 } from '../../../mol-math/linear-algebra/3d/vec3';
+import { Clip } from '../../../mol-util/clip';
 import { Color } from '../../../mol-util/color';
 import { ValueCell } from '../../../mol-util/value-cell';
 import { getAudioReactivePreset, getPresetRoutes } from '../../../mol-plugin-state/helpers/audio-reactive-presets';
 import { kickTrack, runAudioPipeline } from '../../../mol-plugin-state/manager/_spec/audio-pipeline-helper';
 import { createAudioRoute } from '../../../mol-plugin-state/manager/audio-routing';
+import { getClipPlaneProps } from '../clip-plane';
 import { CpuChannelDrives, CpuChannelRenderObject, CpuChannels, CpuChannelTarget } from '../cpu-channels';
 
 /**
@@ -343,6 +346,29 @@ describe('cpu channels', () => {
             expect(Array.from(ro.values.uClipObjectPosition.ref.value)).toEqual([1, 2, 3, 0, 0, 0]);
             expect(Array.from(ro.values.uClipObjectScale.ref.value)).toEqual([1, 1, 1, 4, 4, 4]);
         });
+
+        // the bass pushed the plane the wrong way across X and Z and the whole virus was cut away (2026-12-21)
+        for (const [axis, normal] of [['x', [1, 0, 0]], ['y', [0, 1, 0]], ['z', [0, 0, 1]]] as const) for (const invert of [false, true]) {
+            it(`moves the Clipping card's ${axis} plane${invert ? ', flipped,' : ''} toward the side it cuts: the cut closes`, () => {
+                const { target, drives, clip, frames } = setup();
+                const plane = Clip.getClip(getClipPlaneProps({ axis, offset: 0, invert }, Sphere3D.create(Vec3.create(0, 0, 0), 100))).objects;
+                const ro = clipObject();
+                ro.values.dClipObjectCount.ref.value = 1;
+                Object.assign(ro.values, {
+                    uClipObjectType: ValueCell.create(new Int32Array(plane.type)),
+                    uClipObjectInvert: ValueCell.create(plane.invert),
+                    uClipObjectRotation: ValueCell.create(new Float32Array(plane.rotation)),
+                    uClipObjectPosition: ValueCell.create(new Float32Array(plane.position)),
+                });
+                target.objects = [ro];
+                clip.enabled = true;
+                drives.clipPosition = 1;
+                frames(1);
+                // the shader cuts the + side of the normal, the - side when inverted
+                const p = ro.values.uClipObjectPosition.ref.value, side = invert ? -1 : 1;
+                for (let i = 0; i < 3; i++) expect(p[i]).toBeCloseTo(side * normal[i] * 50, 3);
+            });
+        }
 
         it('puts the clip objects back once when its drives stop, then rests', () => {
             const { target, drives, clip, frames } = setup();
