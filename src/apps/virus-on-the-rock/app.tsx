@@ -362,6 +362,7 @@ export class VirusOnTheRockApp {
         if (await this.openShared()) {
             // a shared link opens its own model: Random would replace it at the next song
             this.patchState({ randomPerSong: false });
+            await this.startTitleReader();
             return;
         }
         // the effect scales and beat threshold are the user's knobs, kept across presets: set once here. The preset
@@ -385,8 +386,8 @@ export class VirusOnTheRockApp {
         } catch (error) {
             this.viewer.plugin.log.error(`Failed to load default audio ${DefaultAudioLabel}: ${error}`);
         }
-        // Random is on at startup (Ludo, 2026-12-03): the stream's titles tell the next song
-        if (this.state.value.randomPerSong) await this.startTitleReader();
+        // the stream's titles: the song shown under the bar, and the next song for Random
+        await this.startTitleReader();
     }
 
     /** holds the motion loop at phase 0 (every part home) until the music is first heard */
@@ -1095,11 +1096,9 @@ export class VirusOnTheRockApp {
     async setRandomPerSong(on: boolean) {
         this.patchState({ randomPerSong: on, songChangeNote: on ? 'Next model at the next song.' : void 0 });
         this.songDetector.reset();
-        if (!on) {
-            this.titleReader.stop();
-            return;
-        }
-        await this.startTitleReader();
+        // the titles go on: they name the song shown under the bar too
+        if (!on) return;
+        if (!this.titleReaderActive) await this.startTitleReader();
         // a Clear scene (or Random off) during the stream's header fetch must not get a model after it
         if (!this.state.value.randomPerSong) return;
         await this.loadRandomModel();
@@ -1108,15 +1107,29 @@ export class VirusOnTheRockApp {
     /** the stream's titles where the server allows reading them; the estimate from the sound otherwise */
     private async startTitleReader() {
         this.titleReader.stop();
+        this.titleReaderActive = false;
+        this.patchState({ songTitle: void 0 });
+        const start = ++this.titleReaderStart;
         const audio = this.viewer.plugin.managers.audioReactive.state.audioPlayer.value;
         const src = audio?.src;
-        if (!src || !/^https?:/.test(src) || !this.state.value.randomPerSong) return;
+        if (!src || !/^https?:/.test(src)) return;
         const audioReactive = this.viewer.plugin.managers.audioReactive;
-        const reading = await this.titleReader.start(src, title => void this.onSongChange('title', title),
-            () => getAudioDelaySeconds(audioReactive.state.params.value) * 1000);
-        this.titleReaderActive = reading;
+        const reading = await this.titleReader.start(src, title => {
+            this.patchState({ songTitle: title });
+            void this.onSongChange('title', title);
+        }, () => getAudioDelaySeconds(audioReactive.state.params.value) * 1000, {
+            current: title => this.patchState({ songTitle: title }),
+            // the connection dropped: no stale title, and the estimate from the sound takes over
+            ended: () => {
+                this.titleReaderActive = false;
+                this.patchState({ songTitle: void 0 });
+            },
+        });
+        // a newer source started its own reader meanwhile
+        if (start === this.titleReaderStart) this.titleReaderActive = reading;
     }
     private titleReaderActive = false;
+    private titleReaderStart = 0;
 
     private async onSongChange(reason: SongChangeReason, title?: string) {
         if (!this.state.value.randomPerSong || this.songChangeBusy) return;
@@ -1208,7 +1221,6 @@ export class VirusOnTheRockApp {
 
     /** a new song by definition: a new model where Random is on, and the titles of the new stream */
     private async onNewAudioSource() {
-        if (!this.state.value.randomPerSong) return;
         await this.startTitleReader();
         await this.onSongChange('source');
     }

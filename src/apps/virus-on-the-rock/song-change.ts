@@ -139,18 +139,19 @@ function median(values: number[]) {
  * Reads a stream's titles (ICY metadata) on a connection of its own, for as long as it runs. Resolves false at once
  * where the server does not let the page read them (CORS), so the caller can fall back on the estimate.
  * The connection is live, ahead of what is heard by the audio delay (up to 25 s with a stem model): each new title is
- * reported `heardDelayMs()` after it arrives, when its song is heard
+ * reported `heardDelayMs()` after it arrives, when its song is heard. `now` hears of the song already playing at the start,
+ * at once (it is what the page's own connection plays first), and of the end of the stream, when it is heard
  */
 export class IcyTitleReader {
     private controller?: AbortController;
     private readonly pending = new Set<ReturnType<typeof setTimeout>>();
 
-    async start(url: string, onTitle: (title: string) => void, heardDelayMs: () => number): Promise<boolean> {
+    async start(url: string, onTitle: (title: string) => void, heardDelayMs: () => number, now?: { current?: (title: string) => void, ended?: () => void }): Promise<boolean> {
         this.stop();
-        const whenHeard = (title: string) => {
+        const whenHeard = (report: () => void) => {
             const timer = setTimeout(() => {
                 this.pending.delete(timer);
-                onTitle(title);
+                report();
             }, Math.max(0, heardDelayMs()));
             this.pending.add(timer);
         };
@@ -166,11 +167,16 @@ export class IcyTitleReader {
             controller.abort();
             return false;
         }
-        void this.read(res.body.getReader(), metaint, whenHeard, controller);
+        void this.read(res.body.getReader(), metaint, {
+            current: title => now?.current?.(title),
+            next: title => whenHeard(() => onTitle(title)),
+        }, controller).then(() => {
+            if (!controller.signal.aborted && now?.ended) whenHeard(now.ended);
+        });
         return true;
     }
 
-    private async read(reader: ReadableStreamDefaultReader<Uint8Array>, metaint: number, onTitle: (title: string) => void, controller: AbortController) {
+    private async read(reader: ReadableStreamDefaultReader<Uint8Array>, metaint: number, on: { current: (title: string) => void, next: (title: string) => void }, controller: AbortController) {
         let pos = 0, metaLeft = -1;
         let meta: number[] = [];
         let last: string | undefined;
@@ -201,10 +207,11 @@ export class IcyTitleReader {
                         if (metaLeft === 0) {
                             metaLeft = -1;
                             const text = new TextDecoder().decode(new Uint8Array(meta)).replace(/\0+$/, '');
-                            const title = /StreamTitle='([^']*)'/.exec(text)?.[1];
+                            const title = /StreamTitle='(.*?)'(?:;|$)/s.exec(text)?.[1];
                             if (title && title !== last) {
                                 // the first title is the song already playing
-                                if (last !== undefined) onTitle(title);
+                                if (last !== undefined) on.next(title);
+                                else on.current(title);
                                 last = title;
                             }
                         }

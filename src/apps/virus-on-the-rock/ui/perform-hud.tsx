@@ -44,6 +44,7 @@ const selectPerform = (s: VirusOnTheRockState) => ({
     activePreset: s.activePreset,
     representationMode: s.representationMode,
     randomPerSong: s.randomPerSong,
+    songTitle: s.songTitle,
     songChangeNote: s.songChangeNote,
     loadingModel: s.loadingModel,
     showHistogramBars: s.showHistogramBars,
@@ -217,6 +218,7 @@ export function PerformHud({ app }: { app: VirusOnTheRockApp }) {
     const [fold, setFold] = React.useState({ motions: false, stems: false, clip: false, prominence: false, axis: false, entries: false, session: false });
     const [virusOpen, setVirusOpen] = React.useState(false);
     const [cardShown, setCardShown] = React.useState(readEntryCardShown);
+    const showCard = (shown: boolean) => { writeEntryCardShown(shown); setCardShown(shown); };
     const [audioOpen, setAudioOpen] = React.useState(false);
     const [shared, setShared] = React.useState<ShareResult>();
     const [presetsOpen, setPresetsOpen] = React.useState(false);
@@ -283,7 +285,7 @@ export function PerformHud({ app }: { app: VirusOnTheRockApp }) {
                         aria-label='Entry card'
                         aria-pressed={cardShown}
                         title={cardShown ? 'Hide the card of the loaded entry (summary and provenance)' : 'Show the card of the loaded entry (summary and provenance)'}
-                        onClick={() => { writeEntryCardShown(!cardShown); setCardShown(!cardShown); }}
+                        onClick={() => showCard(!cardShown)}
                     >
                         i
                     </button>
@@ -353,7 +355,7 @@ export function PerformHud({ app }: { app: VirusOnTheRockApp }) {
             </div>
 
             {cardShown && <div className='votr-c-top-right'>
-                <EntryCardSlot app={app} />
+                <EntryCardSlot app={app} onClose={() => showCard(false)} />
             </div>}
 
             <div className='votr-c-top-center'>
@@ -406,6 +408,7 @@ export function PerformHud({ app }: { app: VirusOnTheRockApp }) {
                         Share
                     </button>
                 </div>
+                {state.songTitle && <div className='votr-c-song' title={`Now playing: ${state.songTitle}`}>♪ {state.songTitle}</div>}
                 {presetsOpen && <PresetModal onPick={card => app.applyPresetInPlace(card.fragment, card.label)} onClose={() => { setPresetsOpen(false); presetsChip.current?.focus(); }} />}
                 {shared && <SharePopover result={shared} onClose={() => setShared(undefined)} defaultName={formatPresetLabel(state.activePreset)} onSave={name => saveToGallery(galleryStorage(), shared.url, name, state.activePreset)} />}
                 {audioOpen && <div className='votr-c-pop' role='menu' aria-label='Audio source'>
