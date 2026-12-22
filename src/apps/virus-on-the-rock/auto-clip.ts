@@ -14,7 +14,7 @@ import type { ClipPlane } from './clip-plane';
 
 /** a plane moves this far per unit of drive (cpu-channels.ts) */
 const PlaneStepA = 50;
-/** the full bass moves the plane by this share of the scene radius: from the middle to the edge, the slice closed (at half, the usual bass moved it 23 A on 2TBV) */
+/** a full bass hit moves the plane by this share of the scene radius: from the middle to the edge, the slice closed (at half, the usual bass moved it 23 A on 2TBV) */
 const Travel = 1;
 /** the route editor's gain slider */
 const MaxGain = 20;
@@ -100,7 +100,8 @@ export class AutoClip {
         const routes = this.ports.routes();
         this.lastIds = routes.map(r => r.id);
         if (this.own || routes.some(r => r.enabled && r.target === 'clipPosition')) return;
-        const route = createAudioRoute({ enabled: true, source: 'stemBass', mode: 'level', target: 'clipPosition', gain: this.gain(), floor: 0, releaseMs: 300 });
+        // the hits, not the level: a steady bass line held the slice shut (angine.mp3 at 60 s: open 0 % of the time against 61 %)
+        const route = createAudioRoute({ enabled: true, source: 'stemBass', mode: 'onset', target: 'clipPosition', gain: this.gain(), floor: 0, releaseMs: 300 });
         this.own = { id: route.id, gain: route.gain };
         this.ports.setRoutes([...routes, route]);
     }

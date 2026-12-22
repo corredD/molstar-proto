@@ -32,7 +32,7 @@ describe('one-click Clip (Ludo, 2026-12-21)', () => {
         auto.enable();
         expect(s.plane).toEqual({ axis: 'z', offset: 0, invert: false });
         expect(clips()).toHaveLength(1);
-        expect(clips()[0]).toMatchObject({ enabled: true, source: 'stemBass', gain: 4 }); // 200 A, 50 A a unit
+        expect(clips()[0]).toMatchObject({ enabled: true, source: 'stemBass', mode: 'onset', gain: 4 }); // 200 A, 50 A a unit
         auto.disable();
         expect(s.plane.axis).toBe('off');
         expect(s.routes).toEqual(before);

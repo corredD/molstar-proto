@@ -482,7 +482,7 @@ export function PerformHud({ app }: { app: VirusOnTheRockApp }) {
                     <button type='button' className={`votr-alt-btn ${state.showHistogramBars ? 'is-active' : ''}`} onClick={() => app.setHistogramBarsVisible(!state.showHistogramBars)}>Bars</button>
                     <button type='button' className={`votr-alt-btn ${state.showWaveformLine ? 'is-active' : ''}`} onClick={() => app.setWaveformLineVisible(!state.showWaveformLine)}>Waves</button>
                     <button type='button' className={`votr-alt-btn ${state.showRadialVisualizer ? 'is-active' : ''}`} onClick={() => app.setRadialVisualizerVisible(!state.showRadialVisualizer)}>Ring</button>
-                    <button type='button' className={`votr-alt-btn ${state.audioClipEnabled ? 'is-active' : ''}`} title='Open the virus: a cutting plane that moves with the bass (the Clipping card in Edit Patch sets it)' onClick={() => app.setAudioClipEnabled(!state.audioClipEnabled)}>Clip</button>
+                    <button type='button' className={`votr-alt-btn ${state.audioClipEnabled ? 'is-active' : ''}`} title='Open the virus: a cutting plane that shuts on the bass hits (the Clipping card in Edit Patch sets it)' onClick={() => app.setAudioClipEnabled(!state.audioClipEnabled)}>Clip</button>
                     {zenButton}
                 </div>
                 <span className='votr-c-version' title={VotrVersion.title}>{VotrVersion.text}</span>
