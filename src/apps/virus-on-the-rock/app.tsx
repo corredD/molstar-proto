@@ -52,6 +52,7 @@ import { AudioUrlPresets, BootMotionLoop, DefaultAudioFallbackLabel, DefaultAudi
 import { ThemeCycle, type ThemeRouteSettings } from './theme-cycle';
 import { commitInChunks, StructureSyncGate, ThemeSwapChunk } from './theme-commit';
 import { createStructureColorThemeParams } from '../../mol-plugin-state/helpers/structure-representation-params';
+import { AutoClip } from './auto-clip';
 import { getClipPlaneProps, sameClip, type ClipPlane } from './clip-plane';
 import { AxisCycleTarget, LoadedEntry, VirusOnTheRockState, createInitialState, getAssemblyOrderFromCycleTarget, getAxisAnimationPatch, getAxisOptions, getDefaultCycleTargets, getEnabledCycleOptions, getLocalAxisFromCycleTarget, getMotionTargetState, getPresetAnimationPatch, isLocalCycleTarget, sanitizeCycleTargets } from './state';
 import { createRouteMotionsFollower } from './route-motions';
@@ -200,6 +201,8 @@ export class VirusOnTheRockApp {
         this.subscriptions.add(this.viewer.plugin.managers.structure.hierarchy.behaviors.selection.subscribe(() => {
             if (!this.syncSuspended) this.syncGate.request();
         }));
+        // a preset replaces the routes: Clip's own comes back
+        this.subscriptions.add(this.viewer.plugin.managers.audioReactive.state.routes.subscribe(() => this.autoClip.routesChanged()));
         this.subscriptions.add(this.viewer.plugin.managers.audioReactive.state.status.subscribe(status => {
             void this.updateAxisCycle(status);
             // without the stream's titles, new songs are estimated from the sound
@@ -1313,6 +1316,7 @@ export class VirusOnTheRockApp {
         if (cells.length === 0) return;
 
         const clip = getClipPlaneProps(this.state.value.clipPlane, this.getSceneSphere());
+        this.autoClip.fit();
         // the component manager writes its own clip on every representation it updates (updateReprParams): give it the
         // plane, or its next update puts the old one back; the loop below covers representations it does not manage
         const components = plugin.managers.structure.component;
@@ -1447,8 +1451,26 @@ export class VirusOnTheRockApp {
         return first && plugin.canvas3d ? Sphere3D.clone(plugin.canvas3d.boundingSphere) : out;
     }
 
-    /** the Clipping card's plane: every representation gets it (and every one loaded later, through the structure sync) */
-    async setClipPlane(patch: Partial<ClipPlane>) {
+    /** the plane set in the Clipping card */
+    setClipPlane(patch: Partial<ClipPlane>) {
+        this.autoClip.userPlane();
+        return this.applyClipPlane(patch);
+    }
+
+    private readonly autoClip = new AutoClip({
+        plane: () => this.state.value.clipPlane,
+        setPlane: patch => void this.applyClipPlane(patch),
+        routes: () => this.viewer.plugin.managers.audioReactive.state.routes.value,
+        setRoutes: routes => this.viewer.plugin.managers.audioReactive.setRoutes(routes),
+        radius: () => this.getSceneSphere().radius,
+        towardViewer: () => {
+            const camera = this.viewer.plugin.canvas3d?.camera.state;
+            return camera ? Vec3.sub(Vec3(), camera.position, camera.target) : Vec3.create(0, 0, 1);
+        },
+    });
+
+    /** every representation gets the plane (and every one loaded later, through the structure sync) */
+    private async applyClipPlane(patch: Partial<ClipPlane>) {
         this.patchState({ clipPlane: { ...this.state.value.clipPlane, ...patch } });
         // a slider drag sends many: one commit at a time, the last one reads the latest plane
         if (this.clipPlaneApplying) {
@@ -1503,6 +1525,8 @@ export class VirusOnTheRockApp {
     }
 
     setAudioClipEnabled(enabled: boolean) {
+        if (enabled) this.autoClip.enable();
+        else this.autoClip.disable();
         this.channels.setClipEnabled(enabled);
         this.patchState({ audioClipEnabled: enabled });
     }
