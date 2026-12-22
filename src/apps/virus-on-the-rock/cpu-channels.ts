@@ -266,6 +266,7 @@ export class CpuChannels {
 
             const types = v.uClipObjectType?.ref?.value as Int32Array | undefined;
             const rotations = v.uClipObjectRotation?.ref?.value as Float32Array | undefined;
+            const inverts = v.uClipObjectInvert?.ref?.value as ArrayLike<boolean> | undefined;
             if (!types) continue;
 
             const { basePosition, baseScale, workPosition, workScale } = base;
@@ -275,14 +276,14 @@ export class CpuChannels {
             for (let i = 0; i < count; i++) {
                 const type = types[i];
                 if (type === 1 && rotations) {
-                    // Plane: translate along its normal.
-                    // Normal = rotate Y-axis (0,1,0) by the clip object's quaternion [x,y,z,w].
+                    // Plane: toward the side it cuts (the shader cuts the normal's + side, the - side when inverted), so a
+                    // drive closes the cut. Normal = rotate Y-axis (0,1,0) by the clip object's quaternion [x,y,z,w].
                     const qx = rotations[i * 4], qy = rotations[i * 4 + 1];
                     const qz = rotations[i * 4 + 2], qw = rotations[i * 4 + 3];
-                    const nx = 2 * (qx * qy + qz * qw);
+                    const nx = 2 * (qx * qy - qz * qw);
                     const ny = 1 - 2 * (qx * qx + qz * qz);
-                    const nz = 2 * (qy * qz - qx * qw);
-                    const offset = positionDrive * 50; // 50 Å at drive=1, scale=1
+                    const nz = 2 * (qy * qz + qx * qw);
+                    const offset = positionDrive * (inverts?.[i] ? -50 : 50); // 50 Å at drive=1, scale=1
                     workPosition[i * 3 + 0] = basePosition[i * 3 + 0] + nx * offset;
                     workPosition[i * 3 + 1] = basePosition[i * 3 + 1] + ny * offset;
                     workPosition[i * 3 + 2] = basePosition[i * 3 + 2] + nz * offset;

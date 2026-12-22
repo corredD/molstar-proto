@@ -44,6 +44,7 @@ const selectPerform = (s: VirusOnTheRockState) => ({
     activePreset: s.activePreset,
     representationMode: s.representationMode,
     randomPerSong: s.randomPerSong,
+    songTitle: s.songTitle,
     songChangeNote: s.songChangeNote,
     loadingModel: s.loadingModel,
     showHistogramBars: s.showHistogramBars,
@@ -217,6 +218,7 @@ export function PerformHud({ app }: { app: VirusOnTheRockApp }) {
     const [fold, setFold] = React.useState({ motions: false, stems: false, clip: false, prominence: false, axis: false, entries: false, session: false });
     const [virusOpen, setVirusOpen] = React.useState(false);
     const [cardShown, setCardShown] = React.useState(readEntryCardShown);
+    const showCard = (shown: boolean) => { writeEntryCardShown(shown); setCardShown(shown); };
     const [audioOpen, setAudioOpen] = React.useState(false);
     const [shared, setShared] = React.useState<ShareResult>();
     const [presetsOpen, setPresetsOpen] = React.useState(false);
@@ -233,7 +235,7 @@ export function PerformHud({ app }: { app: VirusOnTheRockApp }) {
 
     const zenButton = <button type='button' className='votr-alt-btn' title={zen ? 'Show the HUD' : 'Hide the HUD'} onClick={() => { setDrawerOpen(false); setZen(v => !v); }}>Zen</button>;
 
-    return <div className='vor-perform'>
+    return <div className={`vor-perform ${zen ? 'is-zen' : ''}`}>
         <HeardInBar app={app} />
         {zen ? <div className='votr-c-bottom-right'>
             <div className='votr-alt-pill'>{zenButton}</div>
@@ -283,7 +285,7 @@ export function PerformHud({ app }: { app: VirusOnTheRockApp }) {
                         aria-label='Entry card'
                         aria-pressed={cardShown}
                         title={cardShown ? 'Hide the card of the loaded entry (summary and provenance)' : 'Show the card of the loaded entry (summary and provenance)'}
-                        onClick={() => { writeEntryCardShown(!cardShown); setCardShown(!cardShown); }}
+                        onClick={() => showCard(!cardShown)}
                     >
                         i
                     </button>
@@ -353,7 +355,7 @@ export function PerformHud({ app }: { app: VirusOnTheRockApp }) {
             </div>
 
             {cardShown && <div className='votr-c-top-right'>
-                <EntryCardSlot app={app} />
+                <EntryCardSlot app={app} onClose={() => showCard(false)} />
             </div>}
 
             <div className='votr-c-top-center'>
@@ -406,6 +408,7 @@ export function PerformHud({ app }: { app: VirusOnTheRockApp }) {
                         Share
                     </button>
                 </div>
+                {state.songTitle && <div className='votr-c-song' title={`Now playing: ${state.songTitle}`}>♪ {state.songTitle}</div>}
                 {presetsOpen && <PresetModal onPick={card => app.applyPresetInPlace(card.fragment, card.label)} onClose={() => { setPresetsOpen(false); presetsChip.current?.focus(); }} />}
                 {shared && <SharePopover result={shared} onClose={() => setShared(undefined)} defaultName={formatPresetLabel(state.activePreset)} onSave={name => saveToGallery(galleryStorage(), shared.url, name, state.activePreset)} />}
                 {audioOpen && <div className='votr-c-pop' role='menu' aria-label='Audio source'>
@@ -479,7 +482,7 @@ export function PerformHud({ app }: { app: VirusOnTheRockApp }) {
                     <button type='button' className={`votr-alt-btn ${state.showHistogramBars ? 'is-active' : ''}`} onClick={() => app.setHistogramBarsVisible(!state.showHistogramBars)}>Bars</button>
                     <button type='button' className={`votr-alt-btn ${state.showWaveformLine ? 'is-active' : ''}`} onClick={() => app.setWaveformLineVisible(!state.showWaveformLine)}>Waves</button>
                     <button type='button' className={`votr-alt-btn ${state.showRadialVisualizer ? 'is-active' : ''}`} onClick={() => app.setRadialVisualizerVisible(!state.showRadialVisualizer)}>Ring</button>
-                    <button type='button' className={`votr-alt-btn ${state.audioClipEnabled ? 'is-active' : ''}`} title='Clip objects in the scene react to audio' onClick={() => app.setAudioClipEnabled(!state.audioClipEnabled)}>Clip</button>
+                    <button type='button' className={`votr-alt-btn ${state.audioClipEnabled ? 'is-active' : ''}`} title='Open the virus: a cutting plane that shuts on the bass hits (the Clipping card in Edit Patch sets it)' onClick={() => app.setAudioClipEnabled(!state.audioClipEnabled)}>Clip</button>
                     {zenButton}
                 </div>
                 <span className='votr-c-version' title={VotrVersion.title}>{VotrVersion.text}</span>

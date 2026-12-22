@@ -176,6 +176,13 @@
     }
 }
 
+/* Zen hides every control over the canvas, so Mol*'s own viewport toolbar goes too (Ludo, 2026-12-21). It sits in
+   Mol*'s #plugin, outside the HUD, hence the reach from the body; hiding the container takes its buttons and any
+   panel they opened (settings, screenshot) with it, so none is left open with no way to close it. */
+body:has(.vor-perform.is-zen) .msp-viewport-controls {
+    display: none;
+}
+
 .votr-c-info {
     font-style: italic;
     font-family: Georgia, 'Times New Roman', serif;
@@ -196,6 +203,26 @@
     a {
         color: rgb(121, 184, 255);
     }
+}
+
+.votr-ec-close {
+    // in the corner while the card scrolls, out of the flex column's flow
+    position: sticky;
+    top: 0;
+    align-self: flex-end;
+    width: 24px;
+    height: 24px;
+    margin: -4px -6px -28px 0;
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
+    background: rgba(8, 17, 28, 0.9);
+    color: inherit;
+    cursor: pointer;
+
+    &:hover, &:focus-visible { background: rgba(255, 255, 255, 0.16); }
+
+    + * { padding-right: 24px; }
 }
 
 .votr-ec-which {
@@ -263,6 +290,18 @@
     }
 }
 
+/* the song heard now, under the bar (Ludo, 2026-12-21): one line, never under the entry card at the right */
+.votr-c-song {
+    max-width: min(440px, calc(100% - 300px));
+    padding: 2px 12px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    border-radius: 999px;
+    background: rgba(8, 17, 28, 0.6);
+    font-size: 0.78rem;
+}
+
 /* Below ~1620 px the centred bar (~630 px) reached over the top-left row and hid Clear scene and the (i) (Ludo,
    2026-12-03): it then sits to the right of that row, clear of Mol*'s viewport icons (56 px) */
 @media (max-width: 1620px) {
@@ -271,6 +310,9 @@
         right: 56px;
         transform: none;
         align-items: flex-end;
+    }
+    .votr-c-song {
+        align-self: flex-start;
     }
 }
 
@@ -287,9 +329,11 @@
             max-width: calc(100vw - 70px);
         }
     }
-    .votr-c-top-right,
-    .vor-perform .votr-c-load {
+    .votr-c-top-right {
         top: 118px;
+    }
+    .vor-perform .votr-c-load {
+        top: 150px;
     }
     .votr-c-top-right {
         max-height: calc(100vh - 118px - 72px);
@@ -298,9 +342,11 @@
 
 /* below ~860 px the bar wraps to two lines: the card and the "Music in" bar go one line lower */
 @media (max-width: 859px) {
-    .votr-c-top-right,
-    .vor-perform .votr-c-load {
+    .votr-c-top-right {
         top: 166px;
+    }
+    .vor-perform .votr-c-load {
+        top: 198px;
     }
     /* to the left, clear of the card */
     .vor-perform .votr-c-load {
@@ -471,7 +517,8 @@ button.votr-c-fold {
 
 .votr-c-load {
     position: absolute;
-    top: 70px;
+    // under the song line
+    top: 98px;
     left: 50%;
     z-index: 19;
     width: min(320px, calc(100% - 48px));

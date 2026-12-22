@@ -6,6 +6,7 @@
  */
 
 import { PostprocessingParams } from '../../mol-canvas3d/passes/postprocessing';
+import { ShadowParams } from '../../mol-canvas3d/passes/shadow';
 import { SsaoParams } from '../../mol-canvas3d/passes/ssao';
 import { ParamDefinition as PD } from '../../mol-util/param-definition';
 import { Task } from '../../mol-task';
@@ -202,12 +203,15 @@ export function getSpacefillTypeParams() {
     };
 }
 
-export function getDefaultMultiScaleOcclusionProps() {
+/** The page's lighting: SSAO at four scales, and shadows (Ludo, 2026-12-21: 36 steps, 256 A) */
+export function getDefaultPostprocessingProps() {
     const postprocessing = PD.getDefaultValues(PostprocessingParams);
     const occlusionDefaults = PD.getDefaultValues(SsaoParams);
+    const shadowDefaults = PD.getDefaultValues(ShadowParams);
 
     return {
         ...postprocessing,
+        shadow: { name: 'on' as const, params: { ...shadowDefaults, steps: 36, maxDistance: 256 } },
         occlusion: {
             name: 'on' as const,
             params: {

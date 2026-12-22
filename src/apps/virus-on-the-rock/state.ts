@@ -73,6 +73,8 @@ export type VirusOnTheRockState = {
     showRadialVisualizer: boolean,
     /** a random model at each new song */
     randomPerSong: boolean,
+    /** the song heard now, from the stream's titles (a station that sends none: undefined) */
+    songTitle?: string,
     /** how the last song change was found, shown under the Random button */
     songChangeNote?: string,
     /** the model loading for a song change or an example, shown as busy */

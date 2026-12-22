@@ -27,11 +27,13 @@ function Row({ label, children }: { label: string, children: React.ReactNode }) 
 }
 
 /** The card as a pure render of its model: a field the model does not have is not drawn */
-export function EntryCard({ model }: { model: EntryCardModel | undefined }) {
-    if (!model) return <div className='votr-entry-card' role='complementary' aria-label='Entry'><p className='votr-ec-empty'>No structure loaded.</p></div>;
+export function EntryCard({ model, onClose }: { model: EntryCardModel | undefined, onClose?: () => void }) {
+    const close = onClose && <button type='button' className='votr-ec-close' aria-label='Close the card' title='Close the card (the (i) button shows it again)' onClick={onClose}>✕</button>;
+    if (!model) return <div className='votr-entry-card' role='complementary' aria-label='Entry'>{close}<p className='votr-ec-empty'>No structure loaded.</p></div>;
     const { provenance: p, paper } = model;
     const method = [p.method, p.resolutionA ? `${p.resolutionA} Å` : void 0].filter(Boolean).join(', ');
     return <div className='votr-entry-card' role='complementary' aria-label='Entry'>
+        {close}
         {model.which && <span className='votr-ec-which'>{model.which}</span>}
         <h3 className='votr-ec-name'>{model.name}</h3>
         {model.summary && <p className='votr-ec-summary'>
@@ -55,10 +57,10 @@ export function EntryCard({ model }: { model: EntryCardModel | undefined }) {
 }
 
 /** The card for the app's current structure; read again when a sync has changed the loaded entries */
-export function EntryCardSlot({ app }: { app: VirusOnTheRockApp }) {
+export function EntryCardSlot({ app, onClose }: { app: VirusOnTheRockApp, onClose?: () => void }) {
     const state = useStateSlice(app, selectEntryCard);
     // a sync builds a new array each time (a Blob / Spacefill toggle, an axis change): read again only when the entries differ
     const key = state.loadedEntries.map(e => `${e.ref}|${e.group?.ref ?? ''}|${e.label}`).join('\n');
     const model = React.useMemo(() => readEntryCard(app.viewer.plugin, state.loadedEntries), [app, key]);
-    return <EntryCard model={model} />;
+    return <EntryCard model={model} onClose={onClose} />;
 }

@@ -48,10 +48,11 @@ import { createOrderTowerPorts } from './order-tower-ports';
 import { rasterizeTextInCanvas, ShapeSources } from './shape-sources';
 import { createCanvas3DChannelTarget } from './canvas3d-channel-target';
 import { patchIfChanged } from './state-patch';
-import { AudioUrlPresets, BootMotionLoop, DefaultAudioFallbackLabel, DefaultAudioFallbackUrl, DefaultAudioLabel, DefaultAudioSync, DefaultAudioUrl, DefaultEffectKnobs, DefaultMesoscaleId, DefaultPdbId, DefaultPresetName, DefaultRoutingDrafts, DefaultRoutingName, FrameRadiusPadding, LargeStructureElementThreshold, LargeStructureLodLevels, MesoscaleExample, MesoscaleExamples, NearClipAfterCameraReset, RepresentationMode, getBlobSurfaceTypeParams, getDefaultMultiScaleOcclusionProps, getPetworldGroups, getSpacefillTypeParams } from './catalog';
+import { AudioUrlPresets, BootMotionLoop, DefaultAudioFallbackLabel, DefaultAudioFallbackUrl, DefaultAudioLabel, DefaultAudioSync, DefaultAudioUrl, DefaultEffectKnobs, DefaultMesoscaleId, DefaultPdbId, DefaultPresetName, DefaultRoutingDrafts, DefaultRoutingName, FrameRadiusPadding, LargeStructureElementThreshold, LargeStructureLodLevels, MesoscaleExample, MesoscaleExamples, NearClipAfterCameraReset, RepresentationMode, getBlobSurfaceTypeParams, getDefaultPostprocessingProps, getPetworldGroups, getSpacefillTypeParams } from './catalog';
 import { ThemeCycle, type ThemeRouteSettings } from './theme-cycle';
 import { commitInChunks, StructureSyncGate, ThemeSwapChunk } from './theme-commit';
 import { createStructureColorThemeParams } from '../../mol-plugin-state/helpers/structure-representation-params';
+import { AutoClip } from './auto-clip';
 import { getClipPlaneProps, sameClip, type ClipPlane } from './clip-plane';
 import { AxisCycleTarget, LoadedEntry, VirusOnTheRockState, createInitialState, getAssemblyOrderFromCycleTarget, getAxisAnimationPatch, getAxisOptions, getDefaultCycleTargets, getEnabledCycleOptions, getLocalAxisFromCycleTarget, getMotionTargetState, getPresetAnimationPatch, isLocalCycleTarget, sanitizeCycleTargets } from './state';
 import { createRouteMotionsFollower } from './route-motions';
@@ -200,6 +201,8 @@ export class VirusOnTheRockApp {
         this.subscriptions.add(this.viewer.plugin.managers.structure.hierarchy.behaviors.selection.subscribe(() => {
             if (!this.syncSuspended) this.syncGate.request();
         }));
+        // a preset replaces the routes: Clip's own comes back
+        this.subscriptions.add(this.viewer.plugin.managers.audioReactive.state.routes.subscribe(() => this.autoClip.routesChanged()));
         this.subscriptions.add(this.viewer.plugin.managers.audioReactive.state.status.subscribe(status => {
             void this.updateAxisCycle(status);
             // without the stream's titles, new songs are estimated from the sound
@@ -283,7 +286,7 @@ export class VirusOnTheRockApp {
 
         viewer.plugin.canvas3d?.setProps({
             illumination: { enabled: false },
-            postprocessing: getDefaultMultiScaleOcclusionProps(),
+            postprocessing: getDefaultPostprocessingProps(),
         });
 
         viewer.plugin.config.set(
@@ -362,6 +365,7 @@ export class VirusOnTheRockApp {
         if (await this.openShared()) {
             // a shared link opens its own model: Random would replace it at the next song
             this.patchState({ randomPerSong: false });
+            await this.startTitleReader();
             return;
         }
         // the effect scales and beat threshold are the user's knobs, kept across presets: set once here. The preset
@@ -385,8 +389,8 @@ export class VirusOnTheRockApp {
         } catch (error) {
             this.viewer.plugin.log.error(`Failed to load default audio ${DefaultAudioLabel}: ${error}`);
         }
-        // Random is on at startup (Ludo, 2026-12-03): the stream's titles tell the next song
-        if (this.state.value.randomPerSong) await this.startTitleReader();
+        // the stream's titles: the song shown under the bar, and the next song for Random
+        await this.startTitleReader();
     }
 
     /** holds the motion loop at phase 0 (every part home) until the music is first heard */
@@ -1095,11 +1099,9 @@ export class VirusOnTheRockApp {
     async setRandomPerSong(on: boolean) {
         this.patchState({ randomPerSong: on, songChangeNote: on ? 'Next model at the next song.' : void 0 });
         this.songDetector.reset();
-        if (!on) {
-            this.titleReader.stop();
-            return;
-        }
-        await this.startTitleReader();
+        // the titles go on: they name the song shown under the bar too
+        if (!on) return;
+        if (!this.titleReaderActive) await this.startTitleReader();
         // a Clear scene (or Random off) during the stream's header fetch must not get a model after it
         if (!this.state.value.randomPerSong) return;
         await this.loadRandomModel();
@@ -1108,15 +1110,29 @@ export class VirusOnTheRockApp {
     /** the stream's titles where the server allows reading them; the estimate from the sound otherwise */
     private async startTitleReader() {
         this.titleReader.stop();
+        this.titleReaderActive = false;
+        this.patchState({ songTitle: void 0 });
+        const start = ++this.titleReaderStart;
         const audio = this.viewer.plugin.managers.audioReactive.state.audioPlayer.value;
         const src = audio?.src;
-        if (!src || !/^https?:/.test(src) || !this.state.value.randomPerSong) return;
+        if (!src || !/^https?:/.test(src)) return;
         const audioReactive = this.viewer.plugin.managers.audioReactive;
-        const reading = await this.titleReader.start(src, title => void this.onSongChange('title', title),
-            () => getAudioDelaySeconds(audioReactive.state.params.value) * 1000);
-        this.titleReaderActive = reading;
+        const reading = await this.titleReader.start(src, title => {
+            this.patchState({ songTitle: title });
+            void this.onSongChange('title', title);
+        }, () => getAudioDelaySeconds(audioReactive.state.params.value) * 1000, {
+            current: title => this.patchState({ songTitle: title }),
+            // the connection dropped: no stale title, and the estimate from the sound takes over
+            ended: () => {
+                this.titleReaderActive = false;
+                this.patchState({ songTitle: void 0 });
+            },
+        });
+        // a newer source started its own reader meanwhile
+        if (start === this.titleReaderStart) this.titleReaderActive = reading;
     }
     private titleReaderActive = false;
+    private titleReaderStart = 0;
 
     private async onSongChange(reason: SongChangeReason, title?: string) {
         if (!this.state.value.randomPerSong || this.songChangeBusy) return;
@@ -1208,7 +1224,6 @@ export class VirusOnTheRockApp {
 
     /** a new song by definition: a new model where Random is on, and the titles of the new stream */
     private async onNewAudioSource() {
-        if (!this.state.value.randomPerSong) return;
         await this.startTitleReader();
         await this.onSongChange('source');
     }
@@ -1301,6 +1316,7 @@ export class VirusOnTheRockApp {
         if (cells.length === 0) return;
 
         const clip = getClipPlaneProps(this.state.value.clipPlane, this.getSceneSphere());
+        this.autoClip.fit();
         // the component manager writes its own clip on every representation it updates (updateReprParams): give it the
         // plane, or its next update puts the old one back; the loop below covers representations it does not manage
         const components = plugin.managers.structure.component;
@@ -1435,8 +1451,26 @@ export class VirusOnTheRockApp {
         return first && plugin.canvas3d ? Sphere3D.clone(plugin.canvas3d.boundingSphere) : out;
     }
 
-    /** the Clipping card's plane: every representation gets it (and every one loaded later, through the structure sync) */
-    async setClipPlane(patch: Partial<ClipPlane>) {
+    /** the plane set in the Clipping card */
+    setClipPlane(patch: Partial<ClipPlane>) {
+        this.autoClip.userPlane();
+        return this.applyClipPlane(patch);
+    }
+
+    private readonly autoClip = new AutoClip({
+        plane: () => this.state.value.clipPlane,
+        setPlane: patch => void this.applyClipPlane(patch),
+        routes: () => this.viewer.plugin.managers.audioReactive.state.routes.value,
+        setRoutes: routes => this.viewer.plugin.managers.audioReactive.setRoutes(routes),
+        radius: () => this.getSceneSphere().radius,
+        towardViewer: () => {
+            const camera = this.viewer.plugin.canvas3d?.camera.state;
+            return camera ? Vec3.sub(Vec3(), camera.position, camera.target) : Vec3.create(0, 0, 1);
+        },
+    });
+
+    /** every representation gets the plane (and every one loaded later, through the structure sync) */
+    private async applyClipPlane(patch: Partial<ClipPlane>) {
         this.patchState({ clipPlane: { ...this.state.value.clipPlane, ...patch } });
         // a slider drag sends many: one commit at a time, the last one reads the latest plane
         if (this.clipPlaneApplying) {
@@ -1491,6 +1525,8 @@ export class VirusOnTheRockApp {
     }
 
     setAudioClipEnabled(enabled: boolean) {
+        if (enabled) this.autoClip.enable();
+        else this.autoClip.disable();
         this.channels.setClipEnabled(enabled);
         this.patchState({ audioClipEnabled: enabled });
     }

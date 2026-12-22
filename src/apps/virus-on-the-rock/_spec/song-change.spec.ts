@@ -138,4 +138,28 @@ describe('stream titles (Ludo, 2026-12-01: the new model came 25 s early)', () =
         expect(heard).toEqual(['B']);
         reader.stop();
     });
+
+    it('the song already playing is given at once, apart from the changes; the end of the stream when it is heard (Ludo, 2026-12-21)', async () => {
+        jest.useFakeTimers();
+        serve(['A', 'B']);
+        const reader = new IcyTitleReader();
+        const log: string[] = [];
+        await reader.start('http://radio', t => log.push(`new ${t}`), () => 25000, { current: t => log.push(`now ${t}`), ended: () => log.push('ended') });
+        await flush();
+        expect(log).toEqual(['now A']);
+        jest.advanceTimersByTime(25100);
+        expect(log).toEqual(['now A', 'new B', 'ended']);
+        reader.stop();
+    });
+
+    it('a title keeps its apostrophes', async () => {
+        serve(["Queen - Don't Stop Me Now", "Guns N' Roses - Sweet Child O' Mine"]);
+        const reader = new IcyTitleReader();
+        const log: string[] = [];
+        await reader.start('http://radio', t => log.push(t), () => 0, { current: t => log.push(t) });
+        await flush();
+        await new Promise(r => setTimeout(r, 0));
+        expect(log).toEqual(["Queen - Don't Stop Me Now", "Guns N' Roses - Sweet Child O' Mine"]);
+        reader.stop();
+    });
 });
