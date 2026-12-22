@@ -8,14 +8,18 @@ queue ([TODO.md](../TODO.md)).
 
 Two lanes at a time (Ludo, 2026-12-02); a lane is cleared once merged.
 
-- zen-toolbar ([PR #110](https://github.com/corredD/molstar-proto/pull/110)): the song heard now under the bar, a close button on the entry card, Zen hides the Mol* toolbar, shadows by default (36 steps, 256 A), Clip in one click, clip planes move the right way. **Live on autinlab.org from the branch** at 22450c33ab (site cc2caf1), waiting for Ludo's merge. Not built: render styles (Illustrate, QuteMol), prototyped 2026-12-21 and set aside by Ludo.
-
-Next in the queue: a fast offline export (a song stretch rendered off-screen at a fixed fps with WebCodecs, audio analysis offline; Ludo chose live Rec first, 2026-12-03).
+None. Next in the queue: a fast offline export (a song stretch rendered off-screen at a fixed fps with WebCodecs, audio analysis offline; Ludo chose live Rec first, 2026-12-03).
 
 ## Waiting on Ludo
 
 - **Rec: a "Leave page?" prompt while recording** (a reload loses the take; [rec-live](2026-12-03-rec-live.md)).
 - **P1, approximate spheres** ([perf review](2026-11-30-perf-review.md)): HIV 53 → 19 ms with ring artifacts; a look call. Screenshots in `~/molstar-votr-lanes/_notes/perf-overnight-2026-11-30/scratch/hiv-*.png`.
+
+## Merged 2026-12-22
+
+Published to autinlab.org/playground/virus-on-the-rock/ at 22450c33ab (site cc2caf1), the same code as the merge 78b7f2de29.
+
+- #110 zen-toolbar: the song heard now under the bar, a close button on the entry card, Zen hides the Mol* toolbar, shadows by default (36 steps, 256 A), Clip in one click (`auto-clip.ts`), clip planes across X and Z move the right way. No reviewer/skeptic pass. Set aside by Ludo: render styles (Illustrate's shading as a post pass, QuteMol looks), prototyped 2026-12-21.
 
 ## Merged 2026-12-20
 
