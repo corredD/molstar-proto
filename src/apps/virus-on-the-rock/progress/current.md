@@ -8,7 +8,9 @@ queue ([TODO.md](../TODO.md)).
 
 Two lanes at a time (Ludo, 2026-12-02); a lane is cleared once merged.
 
-None. Next in the queue: a fast offline export (a song stretch rendered off-screen at a fixed fps with WebCodecs, audio analysis offline; Ludo chose live Rec first, 2026-12-03).
+- zen-toolbar ([PR #110](https://github.com/corredD/molstar-proto/pull/110)): the song heard now under the bar, a close button on the entry card, Zen hides the Mol* toolbar, shadows by default (36 steps, 256 A), Clip in one click, clip planes move the right way. **Live on autinlab.org from the branch** at 22450c33ab (site cc2caf1), waiting for Ludo's merge. Not built: render styles (Illustrate, QuteMol), prototyped 2026-12-21 and set aside by Ludo.
+
+Next in the queue: a fast offline export (a song stretch rendered off-screen at a fixed fps with WebCodecs, audio analysis offline; Ludo chose live Rec first, 2026-12-03).
 
 ## Waiting on Ludo
 
